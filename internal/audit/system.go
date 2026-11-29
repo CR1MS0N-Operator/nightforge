@@ -358,6 +358,8 @@ func sshArgs(v string) []string {
 	inQ, have := false, false
 	for _, c := range v {
 		switch {
+		case c == '#' && !inQ && !have:
+			return args // sshd stops at a comment on a token boundary
 		case c == '"':
 			inQ, have = !inQ, true
 		case (c == ' ' || c == '\t') && !inQ:

@@ -327,15 +327,11 @@ func checkRepoDependencies(e *Env, r *Result) {
 			return ids, firstLine(out), err
 		}},
 		{"package-lock.json", "npm", "install Node.js", func(dir string) ([]string, string, error) {
-			out, _, err := e.cmdOutT(depScanTimeout, "npm", "audit", "--prefix", dir, "--omit=dev", "--audit-level=high")
-			var ids []string
-			for _, l := range nonEmptyLines(out) {
-				if strings.Contains(l, "severity vulnerabilit") {
-					ids = append(ids, strings.TrimSpace(l))
-				}
-			}
-			if len(ids) > 0 || strings.Contains(out, "found 0 vulnerabilities") {
-				err = nil
+			out, _, err := e.cmdOutT(depScanTimeout, "npm", "audit", "--prefix", dir, "--omit=dev", "--json")
+			// Advisory ids are stable across runs; the counts npm prints are not.
+			ids := uniq(regexp.MustCompile(`GHSA-[23456789cfghjmpqrvwx]{4}-[23456789cfghjmpqrvwx]{4}-[23456789cfghjmpqrvwx]{4}`).FindAllString(out, -1))
+			if strings.Contains(out, `"vulnerabilities"`) {
+				err = nil // npm audit exits nonzero when it finds vulnerabilities
 			}
 			return ids, firstLine(out), err
 		}},
@@ -359,30 +355,13 @@ func checkRepoDependencies(e *Env, r *Result) {
 			r.evidence("%s %s: %d finding(s)", sc.tool, loc, len(ids))
 			for _, id := range ids {
 				// The advisory id is part of the location so a baseline diff tracks each one.
-				r.add(advisorySeverity(id), "Known vulnerability in a dependency", loc+"#"+id, sc.tool+": "+id, "upgrade the affected dependency and re-run "+sc.tool)
+				r.add(SevHigh, "Known vulnerability in a dependency", loc+"#"+id, sc.tool+": "+id, "upgrade the affected dependency and re-run "+sc.tool)
 			}
 		}
 	}
 	if projects == 0 {
 		r.skip("no supported manifest (go.mod, Cargo.lock, package-lock.json)")
 	}
-}
-
-// advisorySeverity maps npm's "N <level> severity vulnerabilities" summary
-// to a Severity; govulncheck and cargo-audit ids are reachable or known
-// vulnerabilities and count as high.
-func advisorySeverity(id string) Severity {
-	switch {
-	case strings.Contains(id, "critical"):
-		return SevCritical
-	case strings.Contains(id, " high "):
-		return SevHigh
-	case strings.Contains(id, "moderate"):
-		return SevMedium
-	case strings.Contains(id, " low "):
-		return SevLow
-	}
-	return SevHigh
 }
 
 func uniq(s []string) []string {
