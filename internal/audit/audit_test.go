@@ -215,3 +215,21 @@ func TestReportTextIsSafe(t *testing.T) {
 		t.Error("quoted JSON key not detected")
 	}
 }
+
+func TestSSHArgsAndAdvisorySeverity(t *testing.T) {
+	got := sshArgs(`"/etc/ssh/my dir/*.conf" other.conf`)
+	if len(got) != 2 || got[0] != "/etc/ssh/my dir/*.conf" || got[1] != "other.conf" {
+		t.Errorf("sshArgs = %q", got)
+	}
+	for id, want := range map[string]Severity{
+		"1 moderate severity vulnerability": SevMedium,
+		"2 low severity vulnerabilities":    SevLow,
+		"3 high severity vulnerabilities":   SevHigh,
+		"1 critical severity vulnerability": SevCritical,
+		"GO-2026-1234":                      SevHigh,
+	} {
+		if got := advisorySeverity(id); got != want {
+			t.Errorf("advisorySeverity(%q) = %s, want %s", id, got, want)
+		}
+	}
+}

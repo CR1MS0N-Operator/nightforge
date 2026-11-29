@@ -332,7 +332,7 @@ func (c *sshdConfig) parse(path string, depth int) {
 		case "match":
 			return // everything after Match up to EOF belongs to that block
 		case "include":
-			for _, pat := range strings.Fields(v) {
+			for _, pat := range sshArgs(v) {
 				if !filepath.IsAbs(pat) {
 					pat = filepath.Join("/etc/ssh", pat)
 				}
@@ -348,6 +348,33 @@ func (c *sshdConfig) parse(path string, depth int) {
 			c.set[k] = strings.ToLower(strings.TrimSpace(v))
 		}
 	}
+}
+
+// sshArgs splits an sshd_config argument list the way sshd does: on
+// whitespace, with double quotes grouping an argument and then removed.
+func sshArgs(v string) []string {
+	var args []string
+	var cur strings.Builder
+	inQ, have := false, false
+	for _, c := range v {
+		switch {
+		case c == '"':
+			inQ, have = !inQ, true
+		case (c == ' ' || c == '\t') && !inQ:
+			if have {
+				args = append(args, cur.String())
+				cur.Reset()
+				have = false
+			}
+		default:
+			cur.WriteRune(c)
+			have = true
+		}
+	}
+	if have {
+		args = append(args, cur.String())
+	}
+	return args
 }
 
 func checkSSHD(e *Env, r *Result) {

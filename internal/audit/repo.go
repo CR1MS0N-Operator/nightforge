@@ -358,13 +358,31 @@ func checkRepoDependencies(e *Env, r *Result) {
 			ran++
 			r.evidence("%s %s: %d finding(s)", sc.tool, loc, len(ids))
 			for _, id := range ids {
-				r.add(SevHigh, "Known vulnerability in a dependency", loc, sc.tool+": "+id, "upgrade the affected dependency and re-run "+sc.tool)
+				// The advisory id is part of the location so a baseline diff tracks each one.
+				r.add(advisorySeverity(id), "Known vulnerability in a dependency", loc+"#"+id, sc.tool+": "+id, "upgrade the affected dependency and re-run "+sc.tool)
 			}
 		}
 	}
 	if projects == 0 {
 		r.skip("no supported manifest (go.mod, Cargo.lock, package-lock.json)")
 	}
+}
+
+// advisorySeverity maps npm's "N <level> severity vulnerabilities" summary
+// to a Severity; govulncheck and cargo-audit ids are reachable or known
+// vulnerabilities and count as high.
+func advisorySeverity(id string) Severity {
+	switch {
+	case strings.Contains(id, "critical"):
+		return SevCritical
+	case strings.Contains(id, " high "):
+		return SevHigh
+	case strings.Contains(id, "moderate"):
+		return SevMedium
+	case strings.Contains(id, " low "):
+		return SevLow
+	}
+	return SevHigh
 }
 
 func uniq(s []string) []string {
