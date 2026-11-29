@@ -70,11 +70,13 @@ were loaded at boot and nothing was audited.
 sudo systemctl enable --now apparmor.service
 sudo aa-status | head -5          # profiles loaded / enforced / complain
 
+sudo install -d -m755 /etc/pacman.d/hooks   # watched dirs must exist when the rules load
 sudo install -Dm640 system/hardening/audit/50-nightforge.rules /etc/audit/rules.d/50-nightforge.rules
 sudo systemctl enable --now auditd.service
 sudo augenrules --check && sudo augenrules --load
 sudo auditctl -s | grep -E 'enabled|backlog_limit'   # expect enabled 1
 sudo ausearch -k root-cmd -ts recent | tail            # commands run via sudo appear here
+sudo touch /etc/pacman.d/hooks/.t && sudo rm /etc/pacman.d/hooks/.t && sudo ausearch -k pacman-hooks -ts recent | tail -3
 ```
 
 The audit rules record commands run as root by a logged-in user (key `root-cmd`) and
@@ -213,5 +215,7 @@ sudo timeout 20 tcpdump -ni any 'port 53 and not host 127.0.0.1 and not net 172.
 ```
 
 Docker containers keep using `172.17.0.1`, which resolved forwards the same way.
-To undo: restore `blocky.yml.bak`, remove the resolved drop-in, and set
-`ipv4.ignore-auto-dns no` on the connection.
+To undo: restore `blocky.yml.bak` as `/etc/blocky/blocky.yml`, remove the resolved drop-in,
+restart `blocky` and `systemd-resolved`, then run
+`sudo nmcli con mod "<name>" ipv4.ignore-auto-dns no ipv6.ignore-auto-dns no && sudo nmcli con up "<name>"`
+for each connection changed above and check `resolvectl status`.
