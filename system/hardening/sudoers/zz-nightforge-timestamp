@@ -1,0 +1,4 @@
+# /etc/sudoers.d/zz-nightforge-timestamp  (mode 0440, root:root)
+# Ask for the password on every sudo, so nothing running as the user can ride
+# an earlier sudo. Overrides timestamp_timeout=10 set earlier in sudoers.
+Defaults timestamp_timeout=0
