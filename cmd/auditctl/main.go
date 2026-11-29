@@ -165,12 +165,36 @@ func write(dir string, rep *audit.Report, diff *audit.Diff, min audit.Severity) 
 	sort.Strings(names)
 	for _, n := range names {
 		// Reports name credential locations, so they stay owner-only.
-		if err := os.WriteFile(filepath.Join(dir, n), files[n], 0o600); err != nil {
+		if err := writePrivate(filepath.Join(dir, n), files[n]); err != nil {
 			return err
 		}
 	}
 	fmt.Fprintf(os.Stderr, "auditctl: wrote %s\n", filepath.Join(dir, "audit-"+stamp+".{json,md}"))
 	return nil
+}
+
+// writePrivate replaces path with a new 0600 file. It writes a temp file in
+// the same directory and renames it over path, so an existing file's mode is
+// not kept and a symlink planted at path is replaced rather than followed.
+func writePrivate(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".auditctl-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Chmod(0o600); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 func printDiff(w interface{ Write([]byte) (int, error) }, d *audit.Diff) {

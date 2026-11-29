@@ -83,7 +83,7 @@ func checkSecretFiles(e *Env, r *Result) {
 			}
 			r.add(sev, "Credential path is more permissive than required", sp.rel,
 				fmt.Sprintf("mode %04o, expected %04o or tighter", fi.Mode().Perm(), sp.mode),
-				fmt.Sprintf("chmod %04o %s", sp.mode, p))
+				fmt.Sprintf("chmod %04o %s", sp.mode, shq(p)))
 		}
 	}
 	// .env style files anywhere in the config tree.
@@ -101,10 +101,10 @@ func checkSecretFiles(e *Env, r *Result) {
 			if groupOrWorld(fi.Mode()) && len(hits) > 0 {
 				r.add(SevHigh, "Secret-bearing file is group/world readable", rel(e.Home, p),
 					fmt.Sprintf("mode %04o, matched %s", fi.Mode().Perm(), ruleNames(hits)),
-					"chmod 600 "+p)
+					"chmod 600 "+shq(p))
 			} else if groupOrWorld(fi.Mode()) {
 				r.add(SevLow, "Environment file is group/world readable", rel(e.Home, p),
-					fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+p)
+					fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+shq(p))
 			}
 		})
 	}
@@ -210,7 +210,7 @@ func checkAgentConfig(e *Env, r *Result) {
 				sev = SevHigh
 			}
 			r.add(sev, "Agent configuration is group/world readable", rp,
-				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+p)
+				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+shq(p))
 		}
 		if len(hits) > 0 {
 			r.add(SevHigh, "Agent configuration holds a plaintext credential", rp,
@@ -244,10 +244,10 @@ func checkSSHIdentity(e *Env, r *Result) {
 		switch {
 		case isPriv && fi.Mode().Perm()&0o177 != 0:
 			r.add(SevHigh, "Private key is readable beyond the owner", ".ssh/"+d.Name(),
-				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+p)
+				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+shq(p))
 		case !isPriv && worldWritable(fi.Mode()):
 			r.add(SevMedium, "SSH file is world writable", ".ssh/"+d.Name(),
-				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 644 "+p)
+				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 644 "+shq(p))
 		}
 		if isPriv && !strings.Contains(body, "ENCRYPTED") && !strings.Contains(body, "bcrypt") {
 			// OpenSSH keys store the KDF name in the base64 body; "none" means no passphrase.
@@ -300,34 +300,61 @@ var sshdDirectives = map[string]struct {
 	"pubkeyauthentication":            {"yes", SevMedium, "PubkeyAuthentication yes"},
 }
 
-func checkSSHD(e *Env, r *Result) {
-	files := []string{"/etc/ssh/sshd_config"}
-	if ents, err := os.ReadDir("/etc/ssh/sshd_config.d"); err == nil {
-		for _, d := range ents {
-			if strings.HasSuffix(d.Name(), ".conf") {
-				files = append(files, filepath.Join("/etc/ssh/sshd_config.d", d.Name()))
-			}
-		}
+// sshdConfig resolves sshd_config the way sshd does for the global
+// section: the first value of a directive wins, Include is expanded at its
+// position (relative paths under /etc/ssh), and Match blocks are ignored
+// because they apply only to the connections they match.
+type sshdConfig struct {
+	set   map[string]string
+	files []string
+}
+
+func (c *sshdConfig) parse(path string, depth int) {
+	if depth > 8 {
+		return
 	}
-	set := map[string]string{}
-	read := 0
-	for _, f := range files {
-		body := readSmall(f)
-		if body == "" {
+	body := readSmall(path)
+	if body == "" {
+		return
+	}
+	c.files = append(c.files, path)
+	for _, l := range strings.Split(body, "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" || strings.HasPrefix(l, "#") {
 			continue
 		}
-		read++
-		for _, l := range strings.Split(body, "\n") {
-			l = strings.TrimSpace(l)
-			if l == "" || strings.HasPrefix(l, "#") {
-				continue
-			}
-			k, v, ok := strings.Cut(l, " ")
-			if !ok {
-				continue
-			}
-			set[strings.ToLower(k)] = strings.ToLower(strings.TrimSpace(v))
+		k, v, ok := strings.Cut(strings.Join(strings.Fields(strings.Replace(l, "=", " ", 1)), " "), " ")
+		if !ok {
+			continue
 		}
+		k = strings.ToLower(k)
+		switch k {
+		case "match":
+			return // everything after Match up to EOF belongs to that block
+		case "include":
+			for _, pat := range strings.Fields(v) {
+				if !filepath.IsAbs(pat) {
+					pat = filepath.Join("/etc/ssh", pat)
+				}
+				matches, _ := filepath.Glob(pat)
+				sort.Strings(matches)
+				for _, m := range matches {
+					c.parse(m, depth+1)
+				}
+			}
+			continue
+		}
+		if _, seen := c.set[k]; !seen {
+			c.set[k] = strings.ToLower(strings.TrimSpace(v))
+		}
+	}
+}
+
+func checkSSHD(e *Env, r *Result) {
+	cfg := &sshdConfig{set: map[string]string{}}
+	cfg.parse("/etc/ssh/sshd_config", 0)
+	set, read := cfg.set, len(cfg.files)
+	for _, f := range cfg.files {
 		r.evidence("read %s", f)
 	}
 	if read == 0 {
@@ -428,8 +455,8 @@ func checkFirewall(e *Env, r *Result) {
 		r.add(SevHigh, "No firewall tooling installed", "host",
 			"neither ufw, nft nor iptables is present", "install and enable ufw with a default-deny inbound policy")
 	}
-	if !active {
-		r.evidence("no firewall ruleset readable without root")
+	if !active && len(r.Findings) == 0 {
+		r.skip("firewall rules are not readable without root; run the firewall entry under Needs root")
 	}
 }
 
@@ -457,7 +484,7 @@ func checkShellHistory(e *Env, r *Result) {
 		r.evidence("%s mode=%04o size=%d secrets=%d", rp, fi.Mode().Perm(), fi.Size(), len(hits))
 		if groupOrWorld(fi.Mode()) {
 			r.add(SevMedium, "Shell history is group/world readable", rp,
-				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+p)
+				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+shq(p))
 		}
 		if len(hits) > 0 {
 			r.add(SevHigh, "Shell history contains credential material", rp,
@@ -503,7 +530,7 @@ func checkKeyring(e *Env, r *Result) {
 		r.evidence("keyring %s mode=%04o", d.Name(), fi.Mode().Perm())
 		if groupOrWorld(fi.Mode()) {
 			r.add(SevHigh, "Keyring file is group/world readable", ".local/share/keyrings/"+d.Name(),
-				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+filepath.Join(dir, d.Name()))
+				fmt.Sprintf("mode %04o", fi.Mode().Perm()), "chmod 600 "+shq(filepath.Join(dir, d.Name())))
 		}
 		if strings.HasSuffix(d.Name(), ".keyring") && strings.Contains(readSmall(filepath.Join(dir, d.Name())), "[keyring]") {
 			r.add(SevMedium, "Keyring is stored unencrypted", ".local/share/keyrings/"+d.Name(),
@@ -520,7 +547,9 @@ func checkLoopbackServices(e *Env, r *Result) {
 	if len(eps) == 0 {
 		eps = DefaultEndpoints
 	}
-	client := &http.Client{Timeout: 3 * time.Second}
+	client := &http.Client{Timeout: 3 * time.Second,
+		// Never follow a redirect: a probed service must not send the audit off-host.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	reached := 0
 	for _, ep := range eps {
 		req, err := http.NewRequest(http.MethodGet, ep.URL, nil)
@@ -709,10 +738,10 @@ var wantedSysctl = []struct {
 	sev            Severity
 }{
 	{"kernel/randomize_va_space", "2", "full ASLR", SevHigh},
-	{"kernel/kptr_restrict", "1", "kernel pointers hidden from unprivileged readers", SevMedium},
+	{"kernel/kptr_restrict", "1|2", "kernel pointers hidden from unprivileged readers", SevMedium},
 	{"kernel/dmesg_restrict", "1", "kernel log restricted to root", SevMedium},
 	{"kernel/unprivileged_bpf_disabled", "1|2", "unprivileged BPF disabled", SevMedium},
-	{"kernel/yama/ptrace_scope", "1", "ptrace restricted to descendants", SevMedium},
+	{"kernel/yama/ptrace_scope", "1|2|3", "ptrace restricted to descendants", SevMedium},
 	{"net/ipv4/tcp_syncookies", "1", "SYN flood protection", SevLow},
 	{"net/ipv4/conf/all/rp_filter", "1|2", "reverse path filtering", SevLow},
 	{"net/ipv4/ip_forward", "0", "no routing between interfaces", SevLow},

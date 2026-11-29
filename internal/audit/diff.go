@@ -49,8 +49,14 @@ func Compare(base, rep *Report, basePath string) Diff {
 			d.New = append(d.New, v)
 		}
 	}
+	reran := map[string]bool{}
+	for _, r := range rep.Results {
+		if r.Status == StatusPass || r.Status == StatusFail {
+			reran[r.ID+"\x00"+r.Target] = true
+		}
+	}
 	for k, v := range b {
-		if _, ok := c[k]; !ok {
+		if _, ok := c[k]; !ok && reran[v.Check+"\x00"+v.Target] {
 			d.Resolved = append(d.Resolved, v)
 		}
 	}

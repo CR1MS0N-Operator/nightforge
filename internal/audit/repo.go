@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -150,7 +151,7 @@ func checkRepoGitignore(e *Env, r *Result) {
 		if (base == ".env" || strings.HasPrefix(base, ".env.") && !exampleFile.MatchString(base)) ||
 			strings.HasSuffix(base, ".pem") || strings.HasSuffix(base, ".key") || base == "id_rsa" || base == "id_ed25519" {
 			r.add(SevHigh, "Secret-bearing file is tracked", f, "file type normally holds credentials",
-				"git rm --cached "+f+" and add it to .gitignore")
+				"git rm --cached -- "+shq(f)+" and add it to .gitignore")
 		}
 	}
 }
@@ -165,10 +166,10 @@ func checkRepoPermissions(e *Env, r *Result) {
 		n++
 		m := fi.Mode()
 		if worldWritable(m) && m&fs.ModeSymlink == 0 {
-			r.add(SevMedium, "World-writable file in the work tree", f, fmt.Sprintf("mode %04o", m.Perm()), "chmod o-w "+f)
+			r.add(SevMedium, "World-writable file in the work tree", f, fmt.Sprintf("mode %04o", m.Perm()), "chmod o-w -- "+shq(f))
 		}
 		if m&(fs.ModeSetuid|fs.ModeSetgid) != 0 {
-			r.add(SevHigh, "setuid/setgid file in the work tree", f, m.String(), "chmod ug-s "+f)
+			r.add(SevHigh, "setuid/setgid file in the work tree", f, m.String(), "chmod ug-s -- "+shq(f))
 		}
 	}
 	r.evidence("checked modes of %d tracked files", n)
@@ -228,12 +229,12 @@ func checkRepoWorkflows(e *Env, r *Result) {
 					unpinned++
 				} else {
 					r.add(SevMedium, "Third-party action pinned to a mutable ref, not a SHA", fmt.Sprintf("%s:%d", rp, i+1),
-						m[1]+"@"+m[2], "pin to the full commit SHA (keep the tag in a comment)")
+						snippet(m[1]+"@"+m[2]), "pin to the full commit SHA (keep the tag in a comment)")
 				}
 			}
 			if injectionRe.MatchString(l) {
 				r.add(SevHigh, "Untrusted event data interpolated into a workflow", fmt.Sprintf("%s:%d", rp, i+1),
-					strings.TrimSpace(l), "pass the value through env: and quote it in the script")
+					snippet(l), "pass the value through env: and quote it in the script")
 			}
 		}
 		if unpinned > 0 {
@@ -272,9 +273,9 @@ func checkRepoContainers(e *Env, r *Result) {
 			case strings.HasPrefix(up, "USER ") && !strings.HasSuffix(up, " ROOT") && !strings.HasSuffix(up, " 0"):
 				hasUser = true
 			case strings.HasPrefix(up, "FROM ") && (strings.HasSuffix(t, ":latest") || !strings.Contains(strings.Fields(t)[1], ":") && !strings.Contains(t, "@sha256") && strings.Fields(t)[1] != "scratch"):
-				r.add(SevMedium, "Base image is not pinned", fmt.Sprintf("%s:%d", f, i+1), t, "pin to an exact version or digest")
+				r.add(SevMedium, "Base image is not pinned", fmt.Sprintf("%s:%d", f, i+1), snippet(t), "pin to an exact version or digest")
 			case (strings.Contains(t, "curl") || strings.Contains(t, "wget")) && strings.Contains(t, "| sh") || strings.Contains(t, "| bash"):
-				r.add(SevMedium, "Remote script piped to a shell at build time", fmt.Sprintf("%s:%d", f, i+1), t, "download, verify a checksum, then execute")
+				r.add(SevMedium, "Remote script piped to a shell at build time", fmt.Sprintf("%s:%d", f, i+1), snippet(t), "download, verify a checksum, then execute")
 			case strings.HasPrefix(up, "ARG ") || strings.HasPrefix(up, "ENV "):
 				if regexp.MustCompile(`(?i)(password|secret|token|api_?key)`).MatchString(t) && strings.Contains(t, "=") {
 					r.add(SevMedium, "Secret passed through ARG/ENV", fmt.Sprintf("%s:%d", f, i+1), "build args and env are stored in the image metadata", "use RUN --mount=type=secret")
@@ -290,54 +291,79 @@ func checkRepoContainers(e *Env, r *Result) {
 	}
 }
 
+// depProjects returns the directories (relative to the repo) holding a
+// manifest of kind name, from the tracked files, skipping vendored trees.
+func (e *Env) depProjects(name string) []string {
+	var dirs []string
+	for _, f := range e.trackedFiles() {
+		if filepath.Base(f) != name || strings.Contains("/"+f, "/vendor/") || strings.Contains("/"+f, "/node_modules/") || strings.Contains("/"+f, "/testdata/") {
+			continue
+		}
+		dirs = append(dirs, filepath.Dir(f))
+	}
+	sort.Strings(dirs)
+	return dirs
+}
+
 func checkRepoDependencies(e *Env, r *Result) {
-	ran := 0
-	if exists(filepath.Join(e.Repo, "go.mod")) {
-		if have("govulncheck") {
-			ran++
-			out, _, err := e.cmdOutT(depScanTimeout, "govulncheck", "-C", e.Repo, "./...")
-			ids := regexp.MustCompile(`GO-\d{4}-\d+`).FindAllString(out, -1)
-			r.evidence("govulncheck: %d reachable vulnerability id(s)", len(uniq(ids)))
-			for _, id := range uniq(ids) {
-				r.add(SevHigh, "Reachable Go vulnerability", id, "reported by govulncheck", "go get -u the affected module and go mod tidy")
+	scanners := []struct {
+		manifest, tool, install string
+		run                     func(dir string) (ids []string, detail string, err error)
+	}{
+		{"go.mod", "govulncheck", "go install golang.org/x/vuln/cmd/govulncheck@latest", func(dir string) ([]string, string, error) {
+			out, _, err := e.cmdOutT(depScanTimeout, "govulncheck", "-C", dir, "./...")
+			ids := uniq(regexp.MustCompile(`GO-\d{4}-\d+`).FindAllString(out, -1))
+			if len(ids) > 0 {
+				err = nil // govulncheck exits 3 when it finds vulnerabilities
 			}
-			if err != nil && len(ids) == 0 {
-				r.evidence("govulncheck error: %s", firstLine(out))
+			return ids, firstLine(out), err
+		}},
+		{"Cargo.lock", "cargo-audit", "cargo install cargo-audit", func(dir string) ([]string, string, error) {
+			out, _, err := e.cmdOutT(depScanTimeout, "cargo-audit", "audit", "--file", filepath.Join(dir, "Cargo.lock"))
+			ids := uniq(regexp.MustCompile(`RUSTSEC-\d{4}-\d+`).FindAllString(out, -1))
+			if len(ids) > 0 {
+				err = nil
 			}
-		} else {
-			r.evidence("go.mod present but govulncheck is not installed (go install golang.org/x/vuln/cmd/govulncheck@latest)")
-		}
-	}
-	if exists(filepath.Join(e.Repo, "Cargo.lock")) {
-		if have("cargo-audit") {
-			ran++
-			out, _, _ := e.cmdOutT(depScanTimeout, "cargo-audit", "audit", "--file", filepath.Join(e.Repo, "Cargo.lock"))
-			for _, id := range uniq(regexp.MustCompile(`RUSTSEC-\d{4}-\d+`).FindAllString(out, -1)) {
-				r.add(SevHigh, "Vulnerable Rust crate", id, "reported by cargo audit", "cargo update the affected crate")
-			}
-		} else {
-			r.evidence("Cargo.lock present but cargo-audit is not installed")
-		}
-	}
-	if exists(filepath.Join(e.Repo, "package-lock.json")) {
-		if have("npm") {
-			ran++
-			out, _, _ := e.cmdOutT(depScanTimeout, "npm", "audit", "--prefix", e.Repo, "--omit=dev", "--audit-level=high")
+			return ids, firstLine(out), err
+		}},
+		{"package-lock.json", "npm", "install Node.js", func(dir string) ([]string, string, error) {
+			out, _, err := e.cmdOutT(depScanTimeout, "npm", "audit", "--prefix", dir, "--omit=dev", "--audit-level=high")
+			var ids []string
 			for _, l := range nonEmptyLines(out) {
-				if strings.Contains(l, "severity vulnerabilit") || strings.HasPrefix(l, "found ") {
-					sev := SevMedium
-					if strings.Contains(l, "critical") || strings.Contains(l, "high") {
-						sev = SevHigh
-					}
-					r.add(sev, "npm dependencies have known vulnerabilities", "package-lock.json", strings.TrimSpace(l), "npm audit fix, then review breaking upgrades")
+				if strings.Contains(l, "severity vulnerabilit") {
+					ids = append(ids, strings.TrimSpace(l))
 				}
 			}
-		} else {
-			r.evidence("package-lock.json present but npm is not installed")
+			if len(ids) > 0 || strings.Contains(out, "found 0 vulnerabilities") {
+				err = nil
+			}
+			return ids, firstLine(out), err
+		}},
+	}
+	projects, ran := 0, 0
+	for _, sc := range scanners {
+		for _, rel := range e.depProjects(sc.manifest) {
+			projects++
+			loc := filepath.Join(rel, sc.manifest)
+			if !have(sc.tool) {
+				r.add(SevLow, "Dependency scan not run: "+sc.tool+" is not installed", loc,
+					"this project's dependencies were not checked for known vulnerabilities", sc.install)
+				continue
+			}
+			ids, detail, err := sc.run(filepath.Join(e.Repo, rel))
+			if err != nil {
+				r.add(SevLow, "Dependency scan failed", loc, sc.tool+": "+snippet(detail), "run "+sc.tool+" by hand in "+shq(rel))
+				continue
+			}
+			ran++
+			r.evidence("%s %s: %d finding(s)", sc.tool, loc, len(ids))
+			for _, id := range ids {
+				r.add(SevHigh, "Known vulnerability in a dependency", loc, sc.tool+": "+id, "upgrade the affected dependency and re-run "+sc.tool)
+			}
 		}
 	}
-	if ran == 0 && len(r.Evidence) == 0 {
-		r.skip("no supported lockfile (go.mod, Cargo.lock, package-lock.json)")
+	if projects == 0 {
+		r.skip("no supported manifest (go.mod, Cargo.lock, package-lock.json)")
 	}
 }
 

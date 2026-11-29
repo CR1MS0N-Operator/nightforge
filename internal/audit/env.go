@@ -104,7 +104,7 @@ var secretRules = []secretRule{
 	{"bitwarden-access-token", SevHigh, regexp.MustCompile(`\b0\.[0-9a-f-]{36}\.[A-Za-z0-9+/:=]{40,}`)},
 	{"jwt", SevMedium, regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`)},
 	{"url-credentials", SevHigh, regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://[^\s:/@"'<>]+:[^\s@/"'<>]{3,}@[^\s"'<>]+`)},
-	{"assigned-secret", SevMedium, regexp.MustCompile(`(?i)\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|ACCESS_KEY)[A-Z0-9_]*\s*[:=]\s*["']?[A-Za-z0-9+/_.~-]{16,}["']?`)},
+	{"assigned-secret", SevMedium, regexp.MustCompile(`(?i)\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|ACCESS_KEY)[A-Z0-9_]*["']?\s*[:=]\s*["']?[A-Za-z0-9+/_.~-]{16,}["']?`)},
 }
 
 // placeholder values that assigned-secret and url-credentials must ignore.
@@ -143,6 +143,28 @@ func scanSecrets(r io.Reader) []secretHit {
 		}
 	}
 	return hits
+}
+
+// shq quotes s for a POSIX shell, so a path from a repository or home
+// directory cannot inject commands into a remediation the operator pastes.
+func shq(s string) string {
+	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./~+@%:,=") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// snippet returns a source line fit for a report: trimmed, cut to 160
+// characters, and withheld entirely when it matches a credential rule.
+func snippet(line string) string {
+	t := strings.TrimSpace(line)
+	if len(scanSecrets(strings.NewReader(t))) > 0 {
+		return "(line withheld: it matches a credential pattern)"
+	}
+	if len(t) > 160 {
+		t = t[:160] + "…"
+	}
+	return t
 }
 
 func assignedValue(m string) string {

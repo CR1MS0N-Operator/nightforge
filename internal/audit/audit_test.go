@@ -155,7 +155,7 @@ func TestSecretFilePermissions(t *testing.T) {
 
 func TestCompare(t *testing.T) {
 	a := &Report{Results: []Result{{ID: "x", Findings: []Finding{{Severity: SevLow, Title: "old", Location: "a"}, {Severity: SevLow, Title: "kept", Location: "b"}}}}}
-	b := &Report{Results: []Result{{ID: "x", Findings: []Finding{{Severity: SevLow, Title: "kept", Location: "b", Detail: "drifted"}, {Severity: SevHigh, Title: "new", Location: "c"}}}}}
+	b := &Report{Results: []Result{{ID: "x", Status: StatusFail, Findings: []Finding{{Severity: SevLow, Title: "kept", Location: "b", Detail: "drifted"}, {Severity: SevHigh, Title: "new", Location: "c"}}}}}
 	d := Compare(a, b, "base.json")
 	if len(d.New) != 1 || d.New[0].Finding.Title != "new" || len(d.Resolved) != 1 || d.Resolved[0].Finding.Title != "old" {
 		t.Errorf("Compare = %+v", d)
@@ -171,5 +171,47 @@ func TestRootCommandsCoverRequestedAreas(t *testing.T) {
 		if !strings.Contains(all.String(), want) {
 			t.Errorf("root commands do not cover %s", want)
 		}
+	}
+}
+
+func TestSSHDConfigFirstValueWins(t *testing.T) {
+	dir := t.TempDir()
+	drop := filepath.Join(dir, "10-weak.conf")
+	_ = os.WriteFile(drop, []byte("PasswordAuthentication yes\n"), 0o644)
+	main := filepath.Join(dir, "sshd_config")
+	_ = os.WriteFile(main, []byte("Include "+filepath.Join(dir, "*.conf")+"\nPasswordAuthentication no\nPermitRootLogin=no\nMatch User guest\n  X11Forwarding yes\n"), 0o644)
+	c := &sshdConfig{set: map[string]string{}}
+	c.parse(main, 0)
+	if c.set["passwordauthentication"] != "yes" {
+		t.Errorf("included earlier value must win, got %q", c.set["passwordauthentication"])
+	}
+	if c.set["permitrootlogin"] != "no" {
+		t.Errorf("key=value form not parsed: %q", c.set["permitrootlogin"])
+	}
+	if _, ok := c.set["x11forwarding"]; ok {
+		t.Error("Match block leaked into the global section")
+	}
+}
+
+func TestCompareIgnoresChecksThatDidNotRerun(t *testing.T) {
+	base := &Report{Results: []Result{{ID: "a", Status: StatusFail, Findings: []Finding{{Title: "x"}}}, {ID: "b", Status: StatusFail, Findings: []Finding{{Title: "y"}}}}}
+	cur := &Report{Results: []Result{{ID: "a", Status: StatusSkip}}}
+	if d := Compare(base, cur, ""); len(d.Resolved) != 0 {
+		t.Errorf("skipped or unselected checks reported resolved: %+v", d.Resolved)
+	}
+}
+
+func TestReportTextIsSafe(t *testing.T) {
+	if got := shq("a b;$(rm -rf ~)'x"); got != `'a b;$(rm -rf ~)'\''x'` {
+		t.Errorf("shq = %s", got)
+	}
+	if shq("dir/file.env") != "dir/file.env" {
+		t.Error("shq quoted a plain path")
+	}
+	if s := snippet("RUN curl -H 'Authorization: token " + ghToken + "' https://x | sh"); strings.Contains(s, ghToken) {
+		t.Error("snippet kept a credential")
+	}
+	if hits := scanSecrets(strings.NewReader(`  "apiKey": "` + "q8Zr4Lm2Xv9Tn5Wp7Ky3" + `",`)); len(hits) == 0 {
+		t.Error("quoted JSON key not detected")
 	}
 }
