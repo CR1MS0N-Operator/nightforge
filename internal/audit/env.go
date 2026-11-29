@@ -32,6 +32,16 @@ func (e *Env) cmdOut(name string, args ...string) (out string, ok bool, err erro
 
 // cmdOutT is cmdOut with its own timeout, for slow scanners.
 func (e *Env) cmdOutT(timeout time.Duration, name string, args ...string) (out string, ok bool, err error) {
+	return e.run(timeout, true, name, args...)
+}
+
+// cmdStdoutT is cmdOutT without stderr, for tools whose stdout is a
+// machine-readable report that diagnostics would corrupt.
+func (e *Env) cmdStdoutT(timeout time.Duration, name string, args ...string) (out string, ok bool, err error) {
+	return e.run(timeout, false, name, args...)
+}
+
+func (e *Env) run(timeout time.Duration, stderr bool, name string, args ...string) (out string, ok bool, err error) {
 	if _, lerr := exec.LookPath(name); lerr != nil {
 		return "", false, lerr
 	}
@@ -39,7 +49,12 @@ func (e *Env) cmdOutT(timeout time.Duration, name string, args ...string) (out s
 	defer cancel()
 	c := exec.CommandContext(ctx, name, args...)
 	c.Env = append(os.Environ(), "LC_ALL=C", "NO_COLOR=1")
-	b, err := c.CombinedOutput()
+	var b []byte
+	if stderr {
+		b, err = c.CombinedOutput()
+	} else {
+		b, err = c.Output()
+	}
 	if ctx.Err() != nil {
 		err = ctx.Err()
 	}

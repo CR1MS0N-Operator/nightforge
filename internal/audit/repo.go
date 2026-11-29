@@ -331,7 +331,7 @@ func checkRepoDependencies(e *Env, r *Result) {
 			return idScan(`RUSTSEC-\d{4}-\d+`, SevHigh, out, err)
 		}},
 		{"package-lock.json", "npm", "install Node.js", func(dir string) ([]advisory, string, error) {
-			out, _, err := e.cmdOutT(depScanTimeout, "npm", "audit", "--prefix", dir, "--omit=dev", "--json")
+			out, _, err := e.cmdStdoutT(depScanTimeout, "npm", "audit", "--prefix", dir, "--omit=dev", "--json")
 			advs, perr := parseNpmAudit([]byte(out))
 			if perr != nil {
 				return nil, firstLine(out), errors.Join(err, perr)
