@@ -1,0 +1,96 @@
+# auditctl — reproducible host and repository security audit
+
+`auditctl` (`cmd/auditctl`, checks in `internal/audit`) runs the NightForge deep
+system audit and the repository audit in one read-only pass, without root, and
+writes the result as JSON evidence plus a Markdown report. Every run on the same
+machine produces the same checks in the same order, so two reports can be diffed.
+It replaces the ad-hoc audit scripts and one-off agent sessions behind earlier
+reports; `scripts/audit/*.sh` stay until they are retired.
+
+Standard library only. Host checks touch the network only for the loopback probes; the dependency checks call govulncheck, cargo-audit and npm audit, which fetch advisory databases (skip them offline with `--skip repo.dependencies`).
+
+## Install
+
+```bash
+go install github.com/CR1MS0N-Operator/nightforge/cmd/auditctl@latest   # needs read access to the repo
+# or, from a checkout:
+go build -o ~/.local/bin/auditctl ./cmd/auditctl/
+```
+
+## Run
+
+```bash
+auditctl --list                                    # every check and the audit item it covers
+auditctl --repos-under ~/Projects --out ~/security-audit/runs
+auditctl --out ~/security-audit/runs --repos-under ~/Projects \
+         --baseline ~/security-audit/runs/latest.json   # what changed since last run
+auditctl --only system --format md                 # host only, Markdown to stdout
+auditctl --repos ~/Projects/c4 --only repo --format json
+```
+
+| Flag | Meaning |
+|---|---|
+| `--repos a,b` / `--repos-under dir` | repositories to audit (each git repo directly inside `dir`) |
+| `--only` / `--skip` | check ids (`sys.sshd`) or categories (`system`, `repo`) |
+| `--out dir` | writes `audit-<UTC>.json/.md`, `latest.json/.md` (and `diff-<UTC>.json` with `--baseline`), mode 0600 |
+| `--format md\|json` | stdout format when `--out` is not set |
+| `--min-severity` | lowest severity shown in Markdown (JSON always has everything) |
+| `--fail-on high` | exit 1 when a finding reaches this severity; `none` always exits 0 |
+| `--probe name=url,...` | loopback endpoints to probe instead of the NightForge defaults |
+| `--home` | home directory to audit (default: yours) |
+
+Exit status: 0 clean, 1 a finding at or above `--fail-on`, 2 usage error.
+
+## What it checks
+
+System (once per host): secret-bearing files and permissions (S1, S2, S8, S9),
+plaintext tokens in the home directory, agent/MCP config permissions, SSH keys,
+agent and known_hosts, effective sshd config and unit failure reason, firewall
+(ufw/nftables), shell history, keyring, auth and CORS on loopback services
+(harness, Langfuse, Prometheus, Grafana, node-exporter), container stack
+defaults and resource limits, CPU vulnerability mitigations, fwupd, kernel
+command line, sysctl, AppArmor/auditd/USBGuard/AIDE/arch-audit/Tetragon/bubblewrap,
+and pending package and CVE updates.
+
+Repository (once per repo): credentials in tracked files and in the last 2000
+commits, `.gitignore` coverage, file modes, credentials in remotes, GitHub
+Actions hardening (pinning, `pull_request_target`, script injection, token
+permissions), Dockerfile/compose hardening, dependency CVEs (govulncheck,
+cargo-audit, npm audit when installed) and SECURITY.md/Dependabot.
+
+A check whose tool or file is missing reports `skip` with the reason, never a
+silent pass.
+
+## Secrets are never written
+
+Credential checks record the rule name, file and line number only — never the
+matched value. Values that are environment references (`${VAR}`), paths,
+placeholders or low-entropy identifiers are ignored. The reports still name where
+credentials live, so `--out` writes them owner-only; do not commit them.
+
+## Root-only checks
+
+`auditctl` never escalates. Every report ends with a **Needs root** section
+(`root_commands` in JSON): `/boot` and bootloader, `crypttab`, LUKS header,
+`sudoers.d`, polkit rules, AppArmor profiles, auditd rules, setuid binaries,
+firewall rules, listening sockets, effective sshd config, and Tailscale lock and
+prefs. Each entry has the command and what to look for. All are read-only except
+the clearly marked LUKS header backup.
+
+## JSON schema
+
+`schema_version` is bumped on any incompatible change. Top level: `tool`,
+`schema_version`, `started_at`, `finished_at`, `host`, `home`, `repos`,
+`results[]` (`id`, `title`, `category`, `target`, `status`
+pass|fail|skip|error, `summary`, `findings[]`, `evidence[]`, `duration_ms`),
+`counts` per severity, `root_commands[]`. A finding is `severity`
+(info|low|medium|high|critical), `title`, `location`, `detail`, `remediation`.
+`--baseline` matches findings on check, target, title and location.
+
+## Adding a check
+
+Add a function `func(e *Env, r *Result)` to `internal/audit/system.go` or
+`repo.go`, register it in `systemChecks()`/`repoChecks()` with a stable id, and
+add a case to `audit_test.go`. Use `e.cmdOut` (timeout, no shell) for external
+commands, `r.skip` when the input is absent, and never put a secret value in a
+finding.

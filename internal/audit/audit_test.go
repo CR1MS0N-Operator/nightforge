@@ -1,0 +1,175 @@
+package audit
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestParseSeverity(t *testing.T) {
+	for _, s := range []string{"info", "low", "MEDIUM", "high", "critical"} {
+		if _, err := ParseSeverity(s); err != nil {
+			t.Errorf("ParseSeverity(%q): %v", s, err)
+		}
+	}
+	if _, err := ParseSeverity("severe"); err == nil {
+		t.Error("ParseSeverity accepted an unknown severity")
+	}
+	if !SevHigh.AtLeast(SevMedium) || SevLow.AtLeast(SevMedium) {
+		t.Error("severity ordering is wrong")
+	}
+}
+
+// Fake credentials are assembled at run time so this file never matches a scanner.
+var (
+	ghToken  = "ghp_" + strings.Repeat("A1b2C3d4E5", 4)[:36]
+	awsKey   = "AKIA" + "QWERTYUIOPASDFGH"
+	assigned = "API_KEY=" + "q8Zr4Lm2Xv9Tn5Wp7Ky3"
+)
+
+func TestScanSecrets(t *testing.T) {
+	cases := []struct {
+		line string
+		rule string // "" means no hit
+	}{
+		{"token: " + ghToken, "github-token"},
+		{"aws_access_key_id = " + awsKey, "aws-access-key"},
+		{assigned, "assigned-secret"},
+		{"https://bob:" + "s3cr3tP4ssw0rdX" + "@git.corp.lan/repo", "url-credentials"},
+		{"API_KEY=${API_KEY}", ""},
+		{"PASSWORD=changeme-changeme-123", ""},
+		{`const tokensFile = "data/tokens/current.json"`, ""},
+		{"Volume=/etc/passwd:/host/etc/passwd:ro", ""},
+		{"# e.g. http://user:TOKEN@host/repo", ""},
+		{"tokens_saved: stats.tokens_saved_total,", ""},
+	}
+	for _, c := range cases {
+		hits := scanSecrets(strings.NewReader(c.line))
+		got := ""
+		for _, h := range hits {
+			if h.Rule == c.rule || c.rule == "" {
+				got = h.Rule
+			}
+		}
+		if got != c.rule {
+			t.Errorf("%q: got %v, want rule %q", c.line, hits, c.rule)
+		}
+	}
+}
+
+func gitRepo(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	run := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	write := func(name, body string) {
+		p := filepath.Join(dir, name)
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("config.yaml", "github: "+ghToken+"\n")
+	write(".env", assigned+"\n")
+	write("Dockerfile", "FROM alpine:latest\nRUN curl -fsSL https://x.example/install.sh | sh\n")
+	write(".github/workflows/ci.yml", "on: pull_request_target\njobs:\n  b:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: someone/action@v1\n      - run: echo \"${{ github.event.pull_request.title }}\"\n")
+	run("add", "-A")
+	run("commit", "-qm", "init")
+	return dir
+}
+
+func TestRepoChecks(t *testing.T) {
+	repo := gitRepo(t)
+	rep := Run(Options{Home: t.TempDir(), Repos: []string{repo}, Only: map[string]bool{"repo": true}, Timeout: 10 * time.Second})
+
+	want := map[string]bool{
+		"repo.secrets": false, "repo.history-secrets": false, "repo.gitignore": false,
+		"repo.workflows": false, "repo.containers": false, "repo.policy": false,
+	}
+	for _, r := range rep.Results {
+		if r.Category != "repo" {
+			t.Errorf("Only=repo ran %s", r.ID)
+		}
+		if _, ok := want[r.ID]; ok && len(r.Findings) > 0 {
+			want[r.ID] = true
+		}
+		if r.Status == StatusError {
+			t.Errorf("%s errored: %s", r.ID, r.Summary)
+		}
+	}
+	for id, found := range want {
+		if !found {
+			t.Errorf("%s reported no findings on the seeded repository", id)
+		}
+	}
+
+	js, err := json.Marshal(rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{ghToken, awsKey, "q8Zr4Lm2Xv9Tn5Wp7Ky3"} {
+		if strings.Contains(string(js), secret) {
+			t.Errorf("report leaks a secret value")
+		}
+	}
+	var md strings.Builder
+	rep.Markdown(&md, SevLow)
+	if strings.Contains(md.String(), ghToken) || !strings.Contains(md.String(), "Needs root") {
+		t.Error("Markdown leaks a secret or lacks the root-only section")
+	}
+}
+
+func TestSecretFilePermissions(t *testing.T) {
+	home := t.TempDir()
+	ssh := filepath.Join(home, ".ssh")
+	_ = os.MkdirAll(ssh, 0o755)
+	key := filepath.Join(ssh, "id_ed25519")
+	if err := os.WriteFile(key, []byte("-----BEGIN OPENSSH PRIVATE KEY-----\nx\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep := Run(Options{Home: home, Only: map[string]bool{"sys.secret-files": true, "sys.ssh-identity": true}, Timeout: 10 * time.Second})
+	found := false
+	for _, r := range rep.Results {
+		for _, f := range r.Findings {
+			if strings.Contains(f.Location, "id_ed25519") && f.Severity.AtLeast(SevHigh) {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Errorf("world-readable private key not reported at high: %+v", rep.Results)
+	}
+}
+
+func TestCompare(t *testing.T) {
+	a := &Report{Results: []Result{{ID: "x", Findings: []Finding{{Severity: SevLow, Title: "old", Location: "a"}, {Severity: SevLow, Title: "kept", Location: "b"}}}}}
+	b := &Report{Results: []Result{{ID: "x", Findings: []Finding{{Severity: SevLow, Title: "kept", Location: "b", Detail: "drifted"}, {Severity: SevHigh, Title: "new", Location: "c"}}}}}
+	d := Compare(a, b, "base.json")
+	if len(d.New) != 1 || d.New[0].Finding.Title != "new" || len(d.Resolved) != 1 || d.Resolved[0].Finding.Title != "old" {
+		t.Errorf("Compare = %+v", d)
+	}
+}
+
+func TestRootCommandsCoverRequestedAreas(t *testing.T) {
+	var all strings.Builder
+	for _, c := range RootCommands() {
+		all.WriteString(c.Command + "\n")
+	}
+	for _, want := range []string{"/boot", "crypttab", "sudoers.d", "polkit", "aa-status", "luksDump"} {
+		if !strings.Contains(all.String(), want) {
+			t.Errorf("root commands do not cover %s", want)
+		}
+	}
+}
