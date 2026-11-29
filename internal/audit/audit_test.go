@@ -225,3 +225,20 @@ func TestSSHArgs(t *testing.T) {
 		t.Errorf("comment not stripped: %q", got)
 	}
 }
+
+func TestParseNpmAudit(t *testing.T) {
+	js := `{"vulnerabilities":{
+	  "lodash":{"via":[{"source":1096,"url":"https://registry.corp.lan/a/1096","severity":"critical"}]},
+	  "minimist":{"via":[{"source":"GHSA-xvch-5gv4-984h","severity":"moderate"},"lodash"]},
+	  "wrapper":{"via":["lodash"]}}}`
+	advs, err := parseNpmAudit([]byte(js))
+	if err != nil || len(advs) != 2 {
+		t.Fatalf("parseNpmAudit = %+v, %v", advs, err)
+	}
+	if advs[0] != (advisory{"lodash@1096", SevCritical}) || advs[1] != (advisory{"minimist@GHSA-xvch-5gv4-984h", SevMedium}) {
+		t.Errorf("parseNpmAudit = %+v", advs)
+	}
+	if _, err := parseNpmAudit([]byte("npm ERR! network")); err == nil {
+		t.Error("non-JSON output must be an error, not a clean scan")
+	}
+}

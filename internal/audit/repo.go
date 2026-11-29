@@ -2,6 +2,8 @@ package audit
 
 import (
 	"bufio"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -306,34 +308,35 @@ func (e *Env) depProjects(name string) []string {
 }
 
 func checkRepoDependencies(e *Env, r *Result) {
+	idScan := func(re string, sev Severity, out string, err error) ([]advisory, string, error) {
+		var advs []advisory
+		for _, id := range uniq(regexp.MustCompile(re).FindAllString(out, -1)) {
+			advs = append(advs, advisory{id, sev})
+		}
+		if len(advs) > 0 {
+			err = nil // scanners exit nonzero when they find vulnerabilities
+		}
+		return advs, firstLine(out), err
+	}
 	scanners := []struct {
 		manifest, tool, install string
-		run                     func(dir string) (ids []string, detail string, err error)
+		run                     func(dir string) (advs []advisory, detail string, err error)
 	}{
-		{"go.mod", "govulncheck", "go install golang.org/x/vuln/cmd/govulncheck@latest", func(dir string) ([]string, string, error) {
+		{"go.mod", "govulncheck", "go install golang.org/x/vuln/cmd/govulncheck@latest", func(dir string) ([]advisory, string, error) {
 			out, _, err := e.cmdOutT(depScanTimeout, "govulncheck", "-C", dir, "./...")
-			ids := uniq(regexp.MustCompile(`GO-\d{4}-\d+`).FindAllString(out, -1))
-			if len(ids) > 0 {
-				err = nil // govulncheck exits 3 when it finds vulnerabilities
-			}
-			return ids, firstLine(out), err
+			return idScan(`GO-\d{4}-\d+`, SevHigh, out, err)
 		}},
-		{"Cargo.lock", "cargo-audit", "cargo install cargo-audit", func(dir string) ([]string, string, error) {
+		{"Cargo.lock", "cargo-audit", "cargo install cargo-audit", func(dir string) ([]advisory, string, error) {
 			out, _, err := e.cmdOutT(depScanTimeout, "cargo-audit", "audit", "--file", filepath.Join(dir, "Cargo.lock"))
-			ids := uniq(regexp.MustCompile(`RUSTSEC-\d{4}-\d+`).FindAllString(out, -1))
-			if len(ids) > 0 {
-				err = nil
-			}
-			return ids, firstLine(out), err
+			return idScan(`RUSTSEC-\d{4}-\d+`, SevHigh, out, err)
 		}},
-		{"package-lock.json", "npm", "install Node.js", func(dir string) ([]string, string, error) {
+		{"package-lock.json", "npm", "install Node.js", func(dir string) ([]advisory, string, error) {
 			out, _, err := e.cmdOutT(depScanTimeout, "npm", "audit", "--prefix", dir, "--omit=dev", "--json")
-			// Advisory ids are stable across runs; the counts npm prints are not.
-			ids := uniq(regexp.MustCompile(`GHSA-[23456789cfghjmpqrvwx]{4}-[23456789cfghjmpqrvwx]{4}-[23456789cfghjmpqrvwx]{4}`).FindAllString(out, -1))
-			if strings.Contains(out, `"vulnerabilities"`) {
-				err = nil // npm audit exits nonzero when it finds vulnerabilities
+			advs, perr := parseNpmAudit([]byte(out))
+			if perr != nil {
+				return nil, firstLine(out), errors.Join(err, perr)
 			}
-			return ids, firstLine(out), err
+			return advs, "", nil // npm audit exits nonzero when it finds vulnerabilities
 		}},
 	}
 	projects, ran := 0, 0
@@ -346,22 +349,71 @@ func checkRepoDependencies(e *Env, r *Result) {
 					"this project's dependencies were not checked for known vulnerabilities", sc.install)
 				continue
 			}
-			ids, detail, err := sc.run(filepath.Join(e.Repo, rel))
+			advs, detail, err := sc.run(filepath.Join(e.Repo, rel))
 			if err != nil {
 				r.add(SevLow, "Dependency scan failed", loc, sc.tool+": "+snippet(detail), "run "+sc.tool+" by hand in "+shq(rel))
 				continue
 			}
 			ran++
-			r.evidence("%s %s: %d finding(s)", sc.tool, loc, len(ids))
-			for _, id := range ids {
+			r.evidence("%s %s: %d advisory(ies)", sc.tool, loc, len(advs))
+			for _, a := range advs {
 				// The advisory id is part of the location so a baseline diff tracks each one.
-				r.add(SevHigh, "Known vulnerability in a dependency", loc+"#"+id, sc.tool+": "+id, "upgrade the affected dependency and re-run "+sc.tool)
+				r.add(a.sev, "Known vulnerability in a dependency", loc+"#"+a.id, sc.tool+": "+a.id, "upgrade the affected dependency and re-run "+sc.tool)
 			}
 		}
 	}
 	if projects == 0 {
 		r.skip("no supported manifest (go.mod, Cargo.lock, package-lock.json)")
 	}
+}
+
+type advisory struct {
+	id  string
+	sev Severity
+}
+
+// parseNpmAudit reads `npm audit --json` (v7+). Each package's `via` list
+// holds advisory objects (with a registry source id) or names of other
+// vulnerable packages; only the objects are advisories.
+func parseNpmAudit(b []byte) ([]advisory, error) {
+	var rep struct {
+		Vulnerabilities map[string]struct {
+			Via []json.RawMessage `json:"via"`
+		} `json:"vulnerabilities"`
+	}
+	if err := json.Unmarshal(b, &rep); err != nil || rep.Vulnerabilities == nil {
+		return nil, fmt.Errorf("npm audit did not return a JSON report")
+	}
+	sevs := map[string]Severity{"info": SevInfo, "low": SevLow, "moderate": SevMedium, "high": SevHigh, "critical": SevCritical}
+	seen := map[string]bool{}
+	var advs []advisory
+	for pkg, v := range rep.Vulnerabilities {
+		for _, raw := range v.Via {
+			var a struct {
+				Source   json.RawMessage `json:"source"`
+				URL      string          `json:"url"`
+				Severity string          `json:"severity"`
+			}
+			if json.Unmarshal(raw, &a) != nil {
+				continue // a string: the advisory is reported on that package
+			}
+			id := pkg + "@" + strings.Trim(string(a.Source), `"`)
+			if len(a.Source) == 0 {
+				id = pkg + "@" + a.URL
+			}
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			sev, ok := sevs[a.Severity]
+			if !ok {
+				sev = SevHigh
+			}
+			advs = append(advs, advisory{id, sev})
+		}
+	}
+	sort.Slice(advs, func(i, j int) bool { return advs[i].id < advs[j].id })
+	return advs, nil
 }
 
 func uniq(s []string) []string {
