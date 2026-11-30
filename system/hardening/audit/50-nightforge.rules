@@ -1,0 +1,44 @@
+## /etc/audit/rules.d/50-nightforge.rules
+## Small audit trail: what ran as root on a user's behalf, and changes to
+## authentication, boot, service and security configuration.
+-b 8192
+-f 1
+
+## Commands run as root by a logged-in user (sudo, pkexec, su ...)
+-a always,exit -F arch=b64 -S execve,execveat -F euid=0 -F auid>=1000 -F auid!=unset -k root-cmd
+-a always,exit -F arch=b32 -S execve,execveat -F euid=0 -F auid>=1000 -F auid!=unset -k root-cmd
+
+## Identity and privilege configuration
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/sudoers -p wa -k sudoers
+-w /etc/sudoers.d/ -p wa -k sudoers
+-w /etc/polkit-1/rules.d/ -p wa -k polkit
+-w /etc/pam.d/ -p wa -k pam
+
+## Remote access and network trust
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd
+-w /home/cr1ms0n/.ssh/authorized_keys -p wa -k sshd
+-w /var/lib/tailscale/ -p wa -k tailscale
+
+## Boot chain and kernel
+-w /boot/ -p wa -k boot
+-w /etc/mkinitcpio.conf -p wa -k boot
+-w /etc/mkinitcpio.conf.d/ -p wa -k boot
+-w /usr/local/bin/ -p wa -k local-bin
+-w /etc/sysctl.d/ -p wa -k sysctl
+-w /etc/modprobe.d/ -p wa -k modprobe
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k modules
+
+## Persistence locations
+-w /etc/systemd/system/ -p wa -k systemd
+-w /home/cr1ms0n/.config/systemd/user/ -p wa -k systemd-user
+-w /etc/pacman.d/hooks/ -p wa -k pacman-hooks
+-w /etc/ld.so.preload -p wa -k ld-preload
+
+## Mandatory access control and audit configuration
+-w /etc/apparmor.d/ -p wa -k apparmor
+-w /etc/audit/ -p wa -k audit-config

@@ -1,0 +1,14 @@
+# /etc/pacman.d/hooks/zz-btop-no-caps.hook
+# btop is installed with cap_dac_read_search,cap_perfmon, which lets anyone
+# running it read any file through a btop bug. Strip them after every install
+# or upgrade; btop then only shows data for this user's processes.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = btop
+
+[Action]
+Description = Removing file capabilities from btop...
+When = PostTransaction
+Exec = /usr/bin/setcap -r /usr/bin/btop
