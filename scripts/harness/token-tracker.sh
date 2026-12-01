@@ -17,15 +17,6 @@ DAYS=30
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
-PER_MODEL_ALL="$TMPDIR/per_model.jsonl"
-DAILY_ALL="$TMPDIR/daily.jsonl"
-TOTALS_ALL="$TMPDIR/totals.jsonl"
-: > "$PER_MODEL_ALL"
-: > "$DAILY_ALL"
-: > "$TOTALS_ALL"
-
-# sqlite3 -json pretty-prints one multi-line JSON array per query, so each
-# profile's output lands in its own file and Python loads whole files.
 FOUND_DB=0
 i=0
 for DB in "$HOME"/.hermes/profiles/*/state.db; do
@@ -134,9 +125,9 @@ for DB in "$HOME"/.hermes/profiles/*/state.db; do
         OR COALESCE(s.estimated_cost_usd, 0) <> 0);
   " > "$TT" 2>/dev/null || true
 
-  cat "$PM" >> "$PER_MODEL_ALL"
-  cat "$DY" >> "$DAILY_ALL"
-  cat "$TT" >> "$TOTALS_ALL"
+  for f in "$PM" "$DY" "$TT"; do
+    [ -s "$f" ] || printf '[]\n' > "$f"
+  done
 done
 
 if [ "$FOUND_DB" -eq 0 ]; then
@@ -144,104 +135,62 @@ if [ "$FOUND_DB" -eq 0 ]; then
   exit 1
 fi
 
-# Merge across profiles in Python
-python3 - "$TMPDIR" "$OUT" "$NOW" "$DAYS" <<'PYEOF'
-import json, glob, sys
+# Merge profile rollups with jq; aggregation stays in SQL/jq, not Python.
+jq -s '
+  (map(select(type == "array")) | add) // [] |
+  group_by([.model, (.provider // "")]) |
+  map({
+    model: .[0].model,
+    provider: (.[0].provider | if . == "" or . == null then null else . end),
+    tokens_in: (map(.tokens_in // 0) | add),
+    tokens_out: (map(.tokens_out // 0) | add),
+    cache_read: (map(.cache_read // 0) | add),
+    cache_write: (map(.cache_write // 0) | add),
+    reasoning: (map(.reasoning // 0) | add),
+    cost_usd: (map(.cost_usd // 0) | add),
+    requests: (map(.requests // 0) | add),
+    sessions: (map(.sessions // 0) | add)
+  }) |
+  sort_by(-.tokens_in)
+' "$TMPDIR"/pm.*.json > "$TMPDIR/per_model.json"
 
-tmpdir, out, now, days = sys.argv[1:]
+jq -s '
+  (map(select(type == "array")) | add) // [] |
+  group_by(.date) |
+  map({
+    date: .[0].date,
+    tokens_in: (map(.tokens_in // 0) | add),
+    tokens_out: (map(.tokens_out // 0) | add),
+    cost_usd: (map(.cost_usd // 0) | add),
+    sessions: (map(.sessions // 0) | add)
+  }) |
+  sort_by(.date) | reverse
+' "$TMPDIR"/dy.*.json > "$TMPDIR/daily.json"
 
-def load_rows(pattern):
-    rows = []
-    for path in sorted(glob.glob(pattern)):
-        try:
-            with open(path) as f:
-                v = json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError):
-            continue
-        if isinstance(v, list):
-            rows.extend(v)
-        elif isinstance(v, dict):
-            rows.append(v)
-    return rows
+jq -s '
+  (map(select(type == "array")) | add) // [] |
+  {
+    total_tokens_in: ((map(.total_tokens_in // 0) | add) // 0),
+    total_tokens_out: ((map(.total_tokens_out // 0) | add) // 0),
+    total_cost_usd: ((map(.total_cost_usd // 0) | add) // 0),
+    total_sessions: ((map(.total_sessions // 0) | add) // 0)
+  }
+' "$TMPDIR"/tt.*.json > "$TMPDIR/totals.json"
 
-per_model = load_rows(f"{tmpdir}/pm.*.json")
-daily = load_rows(f"{tmpdir}/dy.*.json")
-totals = load_rows(f"{tmpdir}/tt.*.json")
+jq -n \
+  --arg last_updated "$NOW" \
+  --argjson period_days "$DAYS" \
+  --slurpfile totals "$TMPDIR/totals.json" \
+  --slurpfile per_model "$TMPDIR/per_model.json" \
+  --slurpfile daily "$TMPDIR/daily.json" \
+  '{
+    last_updated: $last_updated,
+    period_days: $period_days,
+    totals: $totals[0],
+    per_model: $per_model[0],
+    daily: $daily[0]
+  }' > "$TMPDIR/current.json"
 
-# Merge per model/provider: sum numerics for the same provider+model pair
-merged = {}
-for m in per_model:
-    model = m.get('model')
-    if not model:
-        continue
-    provider = m.get('provider') or ''
-    key = (model, provider)
-    cur = merged.setdefault(key, {
-        'model': model, 'provider': provider or None, 'tokens_in': 0,
-        'tokens_out': 0, 'cache_read': 0, 'cache_write': 0,
-        'reasoning': 0, 'cost_usd': 0.0, 'requests': 0, 'sessions': 0,
-    })
-    for field in ('tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'reasoning'):
-        cur[field] += int(m.get(field, 0) or 0)
-    cur['cost_usd'] += float(m.get('cost_usd', 0) or 0)
-    cur['requests'] += int(m.get('requests', 0) or 0)
-    cur['sessions'] += int(m.get('sessions', 0) or 0)
+mv "$TMPDIR/current.json" "$OUT"
 
-per_model_out = []
-for key in sorted(merged, key=lambda k: merged[k]['tokens_in'], reverse=True):
-    m = merged[key]
-    per_model_out.append({
-        'model': m['model'],
-        'tokens_in': m['tokens_in'],
-        'tokens_out': m['tokens_out'],
-        'cache_read': m['cache_read'],
-        'cache_write': m['cache_write'],
-        'reasoning': m['reasoning'],
-        'cost_usd': round(m['cost_usd'], 6),
-        'requests': m['requests'],
-        'sessions': m['sessions'],
-        'provider': m['provider'],
-    })
-
-# Merge daily
-merged_daily = {}
-for d in daily:
-    key = d.get('date')
-    if not key:
-        continue
-    cur = merged_daily.setdefault(key, {'date': key, 'tokens_in': 0, 'tokens_out': 0, 'cost_usd': 0.0, 'sessions': 0})
-    cur['tokens_in'] += int(d.get('tokens_in', 0) or 0)
-    cur['tokens_out'] += int(d.get('tokens_out', 0) or 0)
-    cur['cost_usd'] += float(d.get('cost_usd', 0) or 0)
-    cur['sessions'] += int(d.get('sessions', 0) or 0)
-
-daily_out = []
-for key in sorted(merged_daily, reverse=True):
-    d = merged_daily[key]
-    daily_out.append({k: d[k] for k in ('date', 'tokens_in', 'tokens_out', 'cost_usd', 'sessions')})
-    daily_out[-1]['cost_usd'] = round(daily_out[-1]['cost_usd'], 6)
-
-# Merge totals
-t = {'total_tokens_in': 0, 'total_tokens_out': 0, 'total_cost_usd': 0.0, 'total_sessions': 0}
-for row in totals:
-    t['total_tokens_in'] += int(row.get('total_tokens_in', 0) or 0)
-    t['total_tokens_out'] += int(row.get('total_tokens_out', 0) or 0)
-    t['total_cost_usd'] += float(row.get('total_cost_usd', 0) or 0)
-    t['total_sessions'] += int(row.get('total_sessions', 0) or 0)
-t['total_cost_usd'] = round(t['total_cost_usd'], 6)
-
-output = {
-    'last_updated': now,
-    'period_days': int(days),
-    'totals': t,
-    'per_model': per_model_out,
-    'daily': daily_out,
-}
-
-with open(out, 'w') as f:
-    json.dump(output, f, indent=2)
-    f.write('\n')
-
-print(f'Written {len(per_model_out)} models, {len(daily_out)} days to {out}')
-print(f'Totals: {t["total_sessions"]} sessions, ${t["total_cost_usd"]:.4f}')
-PYEOF
+printf 'Written token rollup to %s\n' "$OUT"
