@@ -1,61 +1,31 @@
-# Niri Keybindings Cheatsheet
-**NightForge** — Quick reference guide
+# Omarchy / Hyprland Keybindings
 
-Generated automatically from `keybinds.kdl`
+NightForge keeps Omarchy's default Hyprland bindings and adds only a small
+operator layer in `dotfiles/hypr/.config/hypr/bindings.lua`.
 
----
-
-## Applications
+## NightForge additions
 
 | Key | Action |
 |-----|--------|
-Super+Return| ghostty |
+| `Super+B` | Open the Omarchy default browser |
+| `Super+Shift+Ctrl+E` | Edit engagement context |
+| `Super+Ctrl+Shift+G` | Show engagement context |
+| `Super+Ctrl+Shift+T` | `podman ps` |
+| `Super+Alt+R` | Rotate wallpaper |
 
-## Window Management
-
-| Key | Action |
-|-----|--------|
-| Super+Q | Close window |
-| Super+Space | Toggle floating |
-| Super+Shift+F | Fullscreen |
-| Super+Shift+X | Maximize column |
-| Super+W | Toggle tabbed mode |
-
-## Navigation
+## Omarchy defaults to know
 
 | Key | Action |
 |-----|--------|
-| Super+H/J/K/L | Focus left/down/up/right |
-| Super+Shift+H/J/K/L | Move window |
-| Super+Ctrl+H/J/K/L | Resize window |
+| `Super+Space` | Omarchy menu |
+| `Super+Return` | Terminal |
+| `Super+Q` / `Super+W` | Close window |
+| `Super+Shift+B` | Browser (Omarchy default; `Super+B` is the NightForge alias) |
+| `Super+1..0` | Switch workspace |
+| `Super+Shift+1..0` | Move window to workspace |
+| `Super+ArrowKeys` | Focus window directionally |
+| `Super+Shift+ArrowKeys` | Swap window directionally |
+| `Print` | Screenshot |
+| `Super+Ctrl+L` | Lock system |
 
-## Workspaces
-
-| Key | Action |
-|-----|--------|
-| Super+1-5 | Switch to workspace |
-| Super+Shift+1-5 | Move window to workspace |
-| Super+U/I | Previous/Next workspace |
-| Super+O | Toggle overview |
-
-## Columns & Tiling
-
-| Key | Action |
-|-----|--------|
-| Super+[ | Merge window left |
-| Super+] | Merge window right |
-| Super+, | Pull window into column |
-| Super+. | Push window out of column |
-| Super+R | Cycle column width |
-
-## Media & System
-
-| Key | Action |
-|-----|--------|
-| Print | Screenshot |
-| Shift+Print | Screenshot screen |
-| F1-F12 | Volume, brightness controls |
-| Super+Shift+Q | Quit Niri |
-
----
-*Last updated: Sun Mar  1 05:46:28 PM PST 2026*
+The authoritative live list is `omarchy menu keybindings --print`.

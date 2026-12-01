@@ -40,7 +40,7 @@ less manifests/aur-packages.txt
 
 ## Manual Install
 
-See [scripts/deploy.sh](../scripts/deploy.sh) for dotfile deployment.
+See [scripts/apply-dotfiles.sh](../scripts/apply-dotfiles.sh) for dotfile deployment.
 See [modules/container/scripts/container.sh](../modules/container/scripts/container.sh) for container management.
 
 ## Profiles

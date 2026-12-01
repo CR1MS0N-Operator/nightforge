@@ -113,7 +113,7 @@ print_status "Step 4: Categorizing packages..."
     # Common categories for offensive security workstation
     categories=(
         "Desktop Environment"
-        "Window Manager (Niri/Sway)"
+        "Window Manager (Hyprland/Omarchy)"
         "Terminal & Shell"
         "Development Tools"
         "Network Tools"
@@ -129,7 +129,7 @@ print_status "Step 4: Categorizing packages..."
         # This is a heuristic - you'll need to refine based on actual package names
         case "${category}" in
             "Desktop Environment") pacman -Q | grep -E 'gnome|kde|xfce|mate|cinnamon' | sort || echo "None identified";;
-            "Window Manager (Niri/Sway)") pacman -Q | grep -E 'niri|sway|wlroots|wayland' | sort || echo "None identified";;
+            "Window Manager (Hyprland/Omarchy)") pacman -Q | grep -E 'hyprland|niri|sway|wlroots|wayland' | sort || echo "None identified";;
             "Terminal & Shell") pacman -Q | grep -E 'zsh|bash|fish|tmux|alacritty|kitty' | sort || echo "None identified";;
             "Development Tools") pacman -Q | grep -E 'gcc|clang|make|cmake|python|rust|go|node|npm|yarn' | sort || echo "None identified";;
             "Network Tools") pacman -Q | grep -E 'nmap|wireshark|tcpdump|netcat|socat|openvpn|wireguard' | sort || echo "None identified";;

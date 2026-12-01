@@ -16,7 +16,7 @@ type Layer struct {
 }
 
 var layers = []Layer{
-	{ID: "L1", Name: "Hardware/Infra", Status: "complete", Description: "Arch Linux, Niri, NightForge"},
+	{ID: "L1", Name: "Hardware/Infra", Status: "complete", Description: "Arch Linux, Hyprland/Omarchy, NightForge"},
 	{ID: "L2", Name: "Gateway/Cost", Status: "not-applicable", Description: "Flat-rate pricing, no tracking needed"},
 	{ID: "L3", Name: "Routing", Status: "complete", Description: "v5 routing matrix in AGENTS.md"},
 	{ID: "L4", Name: "Failure Mining", Status: "complete", Description: "549 entries classified"},
