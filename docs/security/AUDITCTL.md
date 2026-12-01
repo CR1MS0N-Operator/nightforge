@@ -41,6 +41,20 @@ auditctl --repos ~/Projects/c4 --only repo --format json
 
 Exit status: 0 clean, 1 a finding at or above `--fail-on`, 2 usage error.
 
+## Local-agent wrapper
+
+`scripts/audit/local-agent-audit.sh` is the standard entry point for a local
+agent. It refuses to run as root, uses `~/security-audit/runs` (override with
+`SECURITY_AUDIT_OUT`), audits repositories directly under `~/Projects` when that
+directory exists (override with `SECURITY_AUDIT_REPOS_UNDER`), and passes
+`--fail-on none` so evidence collection does not stop on findings. It adds
+`--baseline latest.json` automatically when a previous report exists.
+
+The intended split is a collector model running only this read-only script, a
+reviewer model assessing `latest.md` and `latest.json`, and the operator running
+the report's **Needs root** commands. The skill at
+`.agents/skills/security-audit/SKILL.md` carries the same workflow for agents.
+
 ## What it checks
 
 System (once per host): secret-bearing files and permissions (S1, S2, S8, S9),

@@ -1,6 +1,6 @@
 ---
 name: security-audit
-description: Run the reproducible NightForge deep system and repository security audit with auditctl, compare it with the last run, and report the findings plus the root-only commands. Use when asked to audit, re-audit or harden a workstation or a set of repositories, re-check earlier audit items (S1-S9), or produce audit evidence.
+description: Run the reproducible NightForge deep system and repository security audit with auditctl, compare it with the last run, and report the findings plus the root-only commands. Use when asked to audit, re-audit or harden a workstation or a set of repositories, re-check earlier audit items (S1-S9), produce audit evidence, or run the local-agent audit split.
 ---
 
 # Security audit (auditctl)
@@ -27,6 +27,28 @@ gets the same checks and comparable evidence. Full reference:
    - the **Needs root** commands, for the operator to run by hand.
 4. Keep the JSON: it is the evidence. Never paste a report into a public place;
    it names where credentials live.
+
+## Local-agent run
+
+Use `scripts/audit/local-agent-audit.sh` for the normal local-agent pass. It
+runs `auditctl` as the operator's user, refuses root, writes under
+`~/security-audit/runs`, and compares against `latest.json` when one exists.
+
+Split the work by role:
+
+- **Collector model:** run the script, then read `latest.md` and `latest.json`
+  only enough to confirm the run completed and to list skipped or errored
+  checks. Do not run root commands, change files, or remediate.
+- **Reviewer model:** audit the JSON and Markdown evidence, rank confirmed
+  findings, separate new and resolved items, and write the owner-facing
+  report. It may propose fixes but must not apply them.
+- **Operator:** run every command in **Needs root** and approve any change.
+
+Keep the evidence local: the reviewer role is for the local model, not a hosted
+API. Model names and endpoints stay out of the skill; the live agent routing
+table decides which local model fills each role. If a role is unavailable, stop
+after collection and hand the report paths to the operator rather than letting
+the collector model improvise privileged or mutating steps.
 
 ## Rules
 
