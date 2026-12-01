@@ -73,8 +73,10 @@ flags or `SECURITY_AUDIT_*` environment variables (flags win):
 
 `--archive-reviewer FILE` is a flag-only mode: it files `FILE` as
 `reviewer-<run-id>.md` next to the evidence `latest.json` names, without
-re-running the audit. The run id comes from `latest.json` itself, never from
-file timestamps, and an existing review file is never overwritten.
+re-running the audit. The run id comes from `latest.json` itself
+(`provenance.run_id`, else `started_at`); only when `latest.json` is missing
+or unreadable does it fall back to the newest timestamped evidence file, and
+an existing review file is never overwritten.
 
 The wrapper passes provenance to auditctl inline before the audit starts, so
 overlapping runs cannot cross inputs. auditctl then stamps its own version

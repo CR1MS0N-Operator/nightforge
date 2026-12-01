@@ -171,26 +171,34 @@ func runEnv(getenv func(string) string, stdout, stderr io.Writer, getuid func() 
 		}
 	}
 
-	// The reviewer report is filed even when the audit failed: the evidence
-	// on disk is still the run the reviewer assessed, and --fail-on none is
-	// not the only way a run can end non-zero. The run id is re-read from the
-	// evidence auditctl just wrote, so it matches the timestamped files even
-	// if the pre-launch estimate crossed a second boundary.
+	// File the reviewer report only against evidence this run actually
+	// published: a failed auditctl can exit before writing latest.json, and
+	// the stale report there belongs to an earlier run.
 	if reviewerReport != "" {
-		runID, idErr := latestRunID(latest, outDir)
-		if idErr != nil {
-			fmt.Fprintln(stderr, "local-agent-audit: reviewer report:", idErr)
+		published, pubErr := publishedThisRun(latest, prov)
+		if pubErr != nil {
+			fmt.Fprintln(stderr, "local-agent-audit: reviewer report:", pubErr)
 			if exitCode == 0 {
 				exitCode = 1
 			}
-		} else if err := fileReviewerReport(reviewerReport, outDir, runID); err != nil {
-			fmt.Fprintln(stderr, "local-agent-audit: reviewer report:", err)
-			if exitCode == 0 {
-				exitCode = 1
+		} else if !published {
+			fmt.Fprintln(stderr, "local-agent-audit: WARNING: auditctl did not publish new evidence; not filing reviewer report against a previous run")
+		} else {
+			runID, idErr := latestRunID(latest, outDir)
+			if idErr != nil {
+				fmt.Fprintln(stderr, "local-agent-audit: reviewer report:", idErr)
+				if exitCode == 0 {
+					exitCode = 1
+				}
+			} else if err := fileReviewerReport(reviewerReport, outDir, runID); err != nil {
+				fmt.Fprintln(stderr, "local-agent-audit: reviewer report:", err)
+				if exitCode == 0 {
+					exitCode = 1
+				}
 			}
 		}
 	}
-	if runErr != nil {
+	if runErr != nil || exitCode != 0 {
 		return exitCode
 	}
 
@@ -250,6 +258,28 @@ func buildProvenance(getenv func(string) string, stderr io.Writer, kind, model, 
 		}
 	}
 	return p
+}
+
+// publishedThisRun reports whether latest.json is evidence this run wrote:
+// its provenance.model must match what we sent auditctl. A findings-based
+// failure still publishes, so exit code alone is not the signal.
+func publishedThisRun(latest string, prov *audit.Provenance) (bool, error) {
+	b, err := os.ReadFile(latest)
+	if err != nil {
+		return false, err
+	}
+	var rep audit.Report
+	if err := json.Unmarshal(b, &rep); err != nil {
+		return false, err
+	}
+	if rep.Provenance == nil {
+		return false, nil
+	}
+	// Match on the caller-controlled fields; auditctl overwrites run_id and
+	// tool_version, and kind defaults to "auditctl" so it is never empty.
+	return rep.Provenance.Kind == prov.Kind &&
+		rep.Provenance.Model == prov.Model &&
+		rep.Provenance.PromptSHA == prov.PromptSHA, nil
 }
 
 // latestRunID resolves the run a reviewer report belongs to: the

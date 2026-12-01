@@ -35,6 +35,9 @@ done
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 if [ -n "$prov" ]; then
+  # Mimic auditctl: it overwrites run_id (from started_at) and tool_version,
+  # so the wrapper's pre-launch estimate is replaced by the real one.
+  prov=$(printf '%s' "$prov" | sed "s/\"run_id\": *\"[^\"]*\"/\"run_id\":\"$stamp\"/; s/\"tool_version\": *\"[^\"]*\"/\"tool_version\":\"auditctl 0.0.0-test\"/")
   printf '{"started_at":"%s","provenance":%s,"results":[]}' "$iso" "$prov" > "$out/audit-$stamp.json"
   cp "$out/audit-$stamp.json" "$out/latest.json"
   printf '%s\n' "$prov" > "$out/provenance.json"
@@ -289,5 +292,100 @@ func TestArchiveReviewerReportRefusesSymlinkAndExisting(t *testing.T) {
 func TestBuildRevisionNonEmpty(t *testing.T) {
 	if rev := buildRevision(); rev == "(devel)" {
 		t.Skip("no build info in test binary")
+	}
+}
+
+func TestRunIDsMatchAcrossHandoff(t *testing.T) {
+	_, _, projects, out, _, _ := setupRunEnv(t)
+	var stdout, stderr strings.Builder
+	if code := run(runGetenv(out, projects), &stdout, &stderr, func() int { return 1000 }); code != 0 {
+		t.Fatalf("run = %d, stderr = %q", code, stderr.String())
+	}
+	// The fake auditctl stamps its own run_id (=$stamp) and tool_version,
+	// overwriting the wrapper's pre-launch estimate. latestRunID must resolve
+	// to the stamp auditctl actually used, proving the handoff.
+	id, err := latestRunID(filepath.Join(out, "latest.json"), out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(id) != 16 || id[8] != 'T' {
+		t.Fatalf("run id %q is not a UTC stamp", id)
+	}
+	// And the timestamped file for that id exists.
+	if _, err := os.Stat(filepath.Join(out, "audit-"+id+".json")); err != nil {
+		t.Errorf("no timestamped evidence for run id %s: %v", id, err)
+	}
+	// provenance.json and latest.json agree on run_id.
+	var rep audit.Report
+	b, _ := os.ReadFile(filepath.Join(out, "latest.json"))
+	if err := json.Unmarshal(b, &rep); err != nil {
+		t.Fatal(err)
+	}
+	if rep.Provenance == nil || rep.Provenance.RunID != id {
+		t.Errorf("embedded run_id = %+v, want %s", rep.Provenance, id)
+	}
+}
+
+func TestReviewerReportFiledOnAuditFailure(t *testing.T) {
+	tmp := t.TempDir()
+	home := filepath.Join(tmp, "home")
+	projects := filepath.Join(home, "Projects")
+	out := filepath.Join(tmp, "runs")
+	bin := filepath.Join(tmp, "bin")
+	for _, d := range []string{projects, out, bin} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// auditctl publishes evidence then exits 1 (findings failure).
+	script := "#!/bin/sh\nout=\"$2\"\nstamp=$(date -u +%Y%m%dT%H%M%SZ)\niso=$(date -u +%Y-%m-%dT%H:%M:%SZ)\nprintf '{\"started_at\":\"%s\",\"results\":[]}' \"$iso\" > \"$out/audit-$stamp.json\"\ncp \"$out/audit-$stamp.json\" \"$out/latest.json\"\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(bin, "auditctl"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	review := filepath.Join(tmp, "review.md")
+	if err := os.WriteFile(review, []byte("review"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr strings.Builder
+	code := runEnv(runGetenv(out, projects), &stdout, &stderr, func() int { return 1000 },
+		"", "", "", "", "", "", review)
+	if code != 1 {
+		t.Fatalf("runEnv = %d, want 1 (auditctl exit)", code)
+	}
+	// The published run had no provenance, so the reviewer report must NOT be
+	// filed against it.
+	ents, _ := os.ReadDir(out)
+	for _, e := range ents {
+		if strings.HasPrefix(e.Name(), "reviewer-") {
+			t.Errorf("reviewer report filed against unpublished-provenance run: %s", e.Name())
+		}
+	}
+	if !strings.Contains(stderr.String(), "did not publish") {
+		t.Errorf("stderr lacks unpublished warning: %q", stderr.String())
+	}
+}
+
+func TestFileReviewerReportRefusesOverwrite(t *testing.T) {
+	tmp := t.TempDir()
+	out := filepath.Join(tmp, "runs")
+	if err := os.MkdirAll(out, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(tmp, "review.md")
+	if err := os.WriteFile(src, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(out, "reviewer-20261201T090000Z.md")
+	if err := os.WriteFile(dst, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := fileReviewerReport(src, out, "20261201T090000Z"); err == nil {
+		t.Fatal("fileReviewerReport overwrote an existing review")
+	}
+	b, _ := os.ReadFile(dst)
+	if string(b) != "old" {
+		t.Error("existing review was overwritten")
 	}
 }
