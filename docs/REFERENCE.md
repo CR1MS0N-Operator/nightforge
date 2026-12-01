@@ -141,34 +141,13 @@ Collector that fed it were retired on
 
 ---
 
-## CUE Config Migration
-
-NightForge configs are being migrated to [CUE](https://cuelang.org/) schemas
-(`cue/nightforge.cue`, `cue/schema.cue`) with a Go toolchain under `cmd/`:
-
-| Tool | Purpose |
-|------|---------|
-| `cmd/cue-to-kdl` | Export CUE config → staged Niri KDL |
-| `cmd/cue-validate` | Validate CUE schemas + config |
-| `cmd/fidelity-check` | Compare exported config against live state |
-| `cmd/niri-backup` | Checksummed backup of tracked Niri config |
-| `cmd/niri-staging-validate` | Validate staged config against CUE before apply |
-
-Scripts in `scripts/` (`cue-to-kdl.sh`, `cue-validate.sh`, `fidelity-check.sh`,
-`niri-staging-validate.sh`, `backup-niri-config.sh`) are thin launchers that
-build into `build/bin/` on demand. See [docs/CUE-MIGRATION.md](CUE-MIGRATION.md).
-
----
 
 ## Desktop Stack
 
-These operator desktop notes are retained from the previous overview, not a
-record of a desktop deployed during this documentation pass. The repository
-also includes a Niri configuration path; the CUE tools above target Niri KDL.
-
-Wayland desktop built around Hyprland on Omarchy with Omarchy shell (Quickshell-based
-bar + overlay). `~/.config/hypr/hyprland.lua` autostart: Omarchy shell, Podman
-restart service, wallpaper rotation timer, MPD service.
+Wayland desktop built on Omarchy: Hyprland for window management and the
+Omarchy shell for bar/overlay/widgets. NightForge dotfiles live in
+`dotfiles/hypr/.config/hypr/` and `dotfiles/omarchy-user/.config/omarchy/`;
+`scripts/apply-dotfiles.sh` is the only supported deployment path.
 
 | Component | Role |
 |-----------|------|
@@ -185,8 +164,9 @@ restart service, wallpaper rotation timer, MPD service.
   Lua config, auto-reload on save.
 - **Omarchy shell over eww/AGS** — GPU-accelerated QML, watcher-based scripts
   (no polling loops), live Omarchy color sync.
-- **Omarchy theming** — HCT tonal palette extraction, one wallpaper → configs
-  for Ghostty/GTK/Qt/Neovim/btop/Mako/Rofi/Starship/Quickshell.
+- **Omarchy theming** — `nightforge` user theme in
+  `dotfiles/omarchy-user/.config/omarchy/themes/` keeps the crimson identity;
+  Omarchy generates themed configs for Ghostty/GTK/Qt/Neovim/btop/Mako/Rofi/Starship.
 - **Rootless Podman over Docker** — no daemon, `--userns=keep-id`, local
   images only, export/import for air-gapped work.
 - **Ghostty over Kitty/Alacritty/WezTerm** — multi-config dark/light maps to

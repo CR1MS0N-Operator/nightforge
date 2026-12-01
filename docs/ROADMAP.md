@@ -35,9 +35,8 @@ observability, measurement). Completed items are recorded in
 - Ghostty terminal with OPSEC theme switching
 
 ### Phase 5 — Config Management (NEXT)
-- Finish CUE migration of Niri config (`cue/` + `cmd/cue-*`)
-- Extend CUE schemas to more config surfaces (Quickshell, Ghostty)
-- Keep `fidelity-check` green on the live workstation
+- Validate the Omarchy/Hyprland dotfiles on a live Omarchy session
+- Keep `scripts/apply-dotfiles.sh` as the only dotfile deployment path
 
 ### Phase 6 — archiso Build (planned)
 - Convert profiles → archiso profile

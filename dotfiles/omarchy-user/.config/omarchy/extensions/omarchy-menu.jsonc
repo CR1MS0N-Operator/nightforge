@@ -1,0 +1,8 @@
+{
+  // NightForge entries for the Omarchy menu.
+  "nightforge": {"icon":"󰚩","label":"NightForge"},
+  "nightforge.engagement": {"icon":"󰈔","label":"Engagement context","action":"omarchy-launch-or-focus-tui "engagement-edit""},
+  "nightforge.containers": {"icon":"","label":"Containers","action":"omarchy-launch-or-focus-tui "podman ps""},
+  "nightforge.wallpaper": {"icon":"","label":"Rotate wallpaper","action":"uwsm-app -- ~/.local/bin/wallpaper-rotate.sh"},
+  "nightforge.focus": {"icon":"󰉩","label":"Focus mode","action":"omarchy-launch-or-focus-tui "focus-mode""}
+}
