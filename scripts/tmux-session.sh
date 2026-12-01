@@ -13,7 +13,7 @@ choose_session() {
   shopt -s nullglob
   for dir in "$ENGAGE_ROOT"/*/; do
     name="$(basename "$dir")"
-    [[ "$name" == "current" ]] && continue
+    [[ "$name" == "current" || "$name" == "archive" || "$name" == "templates" ]] && continue
     options+=("$name")
   done
   shopt -u nullglob

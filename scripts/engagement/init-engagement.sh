@@ -51,4 +51,4 @@ fi
 ln -sfn "$ENGAGE_ROOT/$NAME" "$ENGAGE_ROOT/current"
 
 echo "Current engagement: $ENGAGE_ROOT/current -> $ENGAGE_ROOT/$NAME"
-echo "Next: $REPO_ROOT/scripts/tmux-engage.sh $NAME"
+printf 'Next: %q %q\n' "$REPO_ROOT/scripts/tmux-engage.sh" "$NAME"
