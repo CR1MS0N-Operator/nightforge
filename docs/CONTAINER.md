@@ -71,7 +71,7 @@ Each build creates two tags:
 - `localhost/offsec-ad:0.1.0` - Stable version reference
 - `localhost/offsec-ad:20260214` - Date-stamped snapshot
 
-Update `VERSION` in `container.sh` to bump versions.
+Update the `version` constant in `cmd/containerctl/main.go` to bump versions.
 
 ### Air-Gapped Workflows
 ```bash
@@ -81,6 +81,18 @@ Update `VERSION` in `container.sh` to bump versions.
 
 # Import on target
 ./modules/container/scripts/container.sh import offsec-ad-0.1.0-20260214.tar
+```
+
+The commands are implemented in Go (`cmd/containerctl`); `container.sh` is a
+thin wrapper. With a working Go toolchain the wrapper builds the CLI and runs
+the binary directly, so container exit codes pass through unchanged. On an
+air-gapped target without Go — or where `go build` fails — the wrapper falls
+back to a prebuilt binary; build one beforehand and copy it with the repo:
+
+```bash
+go build -o bin/containerctl ./cmd/containerctl
+# on the target: the wrapper uses bin/containerctl, or set
+# NIGHTFORGE_CONTAINERCTL=/path/to/containerctl
 ```
 
 ## Design Principles
