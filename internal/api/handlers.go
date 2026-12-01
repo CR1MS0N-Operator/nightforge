@@ -133,6 +133,9 @@ func logsHandler(w http.ResponseWriter, r *http.Request) {
 
 func usageHandler(w http.ResponseWriter, r *http.Request) {
 	usage := collector.GetUsage()
+	if usage == nil {
+		usage = []model.UsageRecord{}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"records": usage,
 	})

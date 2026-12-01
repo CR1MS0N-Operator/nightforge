@@ -28,19 +28,6 @@ func historyDir() string {
 	return filepath.Join(nfDataDir(), "history")
 }
 
-// nfDataDir returns the NightForge data directory, honouring
-// NIGHTFORGE_DATA_DIR and falling back to $HOME/nightforge/data.
-func nfDataDir() string {
-	if dir := os.Getenv("NIGHTFORGE_DATA_DIR"); dir != "" {
-		return dir
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "data"
-	}
-	return filepath.Join(home, "nightforge", "data")
-}
-
 // HistoryRetentionDays is how long we keep history files.
 const HistoryRetentionDays = 7
 
