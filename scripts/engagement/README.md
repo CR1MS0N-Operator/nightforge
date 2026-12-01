@@ -40,7 +40,7 @@ It is idempotent: existing metadata and notes are kept unless `--force` is used.
 ./scripts/engagement/init-engagement.sh acme-corp-2026 192.0.2.0/24
 ```
 
-If an older migration left `~/engage/current` as a real directory, the initializer moves it intact to `~/engage/archive/current-<timestamp>-<pid>` before creating the active-engagement symlink. A regular file named `current` still fails closed.
+If an older migration left `~/engage/current` as a real directory, the initializer moves it intact to `~/engage/.archive/current-<timestamp>-<pid>` before creating the active-engagement symlink. A regular file named `current` still fails closed.
 
 If your interactive shell sources the zsh aliases, `new-engagement` is a convenience
 function for the same initializer.
@@ -61,7 +61,7 @@ For the base operator session instead, use:
 
 ## Directory roots
 
-`current` is a reserved engagement name because `~/engage/current` is the active-engagement pointer. Relative root overrides are resolved to absolute paths before directories and links are created.
+`current`, `base`, and `ops` are reserved engagement names: `current` is the active-engagement pointer, while `base` and `ops` are tmux launcher shortcuts. Relative root overrides are resolved to absolute paths before directories and links are created.
 
 Override the standard roots with environment variables when needed:
 

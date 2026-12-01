@@ -37,7 +37,7 @@ if [[ -z "$NAME" ]]; then
   exit 1
 fi
 
-if [[ "$NAME" == "current" || ! "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+if [[ "$NAME" == "current" || "$NAME" == "base" || "$NAME" == "ops" || ! "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
   echo "Invalid or reserved engagement name: $NAME" >&2
   exit 1
 fi

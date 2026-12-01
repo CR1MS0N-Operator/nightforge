@@ -25,7 +25,7 @@ if [[ ${#POSITIONAL[@]} -lt 1 || ${#POSITIONAL[@]} -gt 2 ]]; then
 fi
 
 NAME="${POSITIONAL[0]}"
-if [[ "$NAME" == "current" || ! "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+if [[ "$NAME" == "current" || "$NAME" == "base" || "$NAME" == "ops" || ! "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
   echo "Invalid or reserved engagement name: $NAME" >&2
   exit 1
 fi
@@ -40,7 +40,7 @@ fi
 "$SCRIPT_DIR/create-engagement.sh" "$@"
 
 if [[ -e "$ENGAGE_ROOT/current" && ! -L "$ENGAGE_ROOT/current" ]]; then
-  ARCHIVE_ROOT="$ENGAGE_ROOT/archive"
+  ARCHIVE_ROOT="$ENGAGE_ROOT/.archive"
   ARCHIVE_DIR="$ARCHIVE_ROOT/current-$(date +%Y%m%d-%H%M%S)-$$"
   mkdir -p "$ARCHIVE_ROOT"
   chmod 700 "$ARCHIVE_ROOT" 2>/dev/null || true
