@@ -83,6 +83,17 @@ Update the `version` constant in `cmd/containerctl/main.go` to bump versions.
 ./modules/container/scripts/container.sh import offsec-ad-0.1.0-20260214.tar
 ```
 
+The commands are implemented in Go (`cmd/containerctl`); `container.sh` is a
+thin wrapper. With a Go toolchain on PATH the wrapper runs the CLI via
+`go run`, so source edits take effect immediately. On an air-gapped target
+without Go, build a static binary beforehand and copy it with the repo:
+
+```bash
+go build -o bin/containerctl ./cmd/containerctl
+# on the target: the wrapper falls back to bin/containerctl (or set
+# NIGHTFORGE_CONTAINERCTL=/path/to/containerctl)
+```
+
 ## Design Principles
 
 ### No Kitchen Sink

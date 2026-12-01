@@ -29,6 +29,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -192,6 +193,16 @@ func mustGetwd() string {
 	return wd
 }
 
+// absFromCaller resolves p against the caller's directory, so relative
+// paths keep their meaning even though the wrapper runs the CLI from the
+// repo root. Absolute paths pass through unchanged.
+func absFromCaller(p string) string {
+	if filepath.IsAbs(p) {
+		return filepath.Clean(p)
+	}
+	return filepath.Join(callerDir(), p)
+}
+
 func podman(args ...string) error {
 	cmd := exec.Command("podman", args...)
 	cmd.Stdin = os.Stdin
@@ -283,10 +294,9 @@ func buildAll() int {
 func timeNow() string { return time.Now().Format("20060102") }
 
 func inEngagementDir() bool {
-	wd, err := os.Getwd()
-	if err != nil {
-		return false
-	}
+	// Check the caller's directory, not the process cwd: the wrapper runs
+	// the CLI from the repo root.
+	wd := callerDir()
 	// Matches the former Bash check: cwd is <something>/engage/<name>.
 	if filepath.Base(filepath.Dir(wd)) == "engage" {
 		return true
@@ -307,7 +317,7 @@ func runProfile(profile string) int {
 		return 1
 	}
 
-	workDir := envOr("WORK_DIR", callerDir())
+	workDir := absFromCaller(envOr("WORK_DIR", callerDir()))
 	if !inEngagementDir() {
 		warn("Not in an engagement directory")
 		info("Current: %s", workDir)
@@ -341,6 +351,12 @@ func runProfile(profile string) int {
 	)
 	if err != nil {
 		fail("Run failed: %v", err)
+		// Propagate the container's exit status so scripts can tell a
+		// container failure apart from a Podman startup failure.
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			return exitErr.ExitCode()
+		}
 		return 1
 	}
 	return 0
@@ -354,7 +370,7 @@ func exportImage(profile string) int {
 		return 1
 	}
 
-	exportDir := envOr("EXPORT_DIR", callerDir())
+	exportDir := absFromCaller(envOr("EXPORT_DIR", callerDir()))
 	if err := os.MkdirAll(exportDir, 0o755); err != nil {
 		fail("Cannot create export dir %s: %v", exportDir, err)
 		return 1
@@ -412,6 +428,7 @@ func imageTags(image, profile string) ([]string, error) {
 }
 
 func importImage(tarPath string) int {
+	tarPath = absFromCaller(tarPath)
 	if st, err := os.Stat(tarPath); err != nil || st.IsDir() {
 		fail("Archive not found: %s", tarPath)
 		return 1

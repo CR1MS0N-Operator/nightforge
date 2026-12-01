@@ -123,3 +123,6 @@ package-lock.json
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Prebuilt containerctl binary (go build -o bin/containerctl ./cmd/containerctl)
+bin/containerctl
