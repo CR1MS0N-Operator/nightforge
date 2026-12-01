@@ -20,6 +20,10 @@ func main() {
 }
 
 func run(getenv func(string) string, stdout, stderr io.Writer, getuid func() int) int {
+	if getuid() == 0 {
+		fmt.Fprintln(stderr, "local-agent-audit: run as the operator's user, not root")
+		return 2
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		fmt.Fprintln(stderr, "local-agent-audit:", err)
@@ -28,11 +32,6 @@ func run(getenv func(string) string, stdout, stderr io.Writer, getuid func() int
 	outDir := envOr(getenv, "SECURITY_AUDIT_OUT", filepath.Join(home, "security-audit", "runs"))
 	reposUnder := envOr(getenv, "SECURITY_AUDIT_REPOS_UNDER", filepath.Join(home, "Projects"))
 	failOn := envOr(getenv, "SECURITY_AUDIT_FAIL_ON", "none")
-
-	if getuid() == 0 {
-		fmt.Fprintln(stderr, "local-agent-audit: run as the operator's user, not root")
-		return 2
-	}
 	if _, err := exec.LookPath("auditctl"); err != nil {
 		fmt.Fprintln(stderr, "local-agent-audit: auditctl not found; build or install cmd/auditctl first")
 		return 2
