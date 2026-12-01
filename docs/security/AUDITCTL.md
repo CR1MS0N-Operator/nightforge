@@ -17,6 +17,9 @@ go install github.com/CR1MS0N-Operator/nightforge/cmd/auditctl@latest   # needs 
 go build -o ~/.local/bin/auditctl ./cmd/auditctl/
 ```
 
+For the local-agent split, install `cmd/local-agent-audit` the same way; it is a
+thin Go wrapper around `auditctl`.
+
 ## Run
 
 ```bash
@@ -32,7 +35,7 @@ auditctl --repos ~/Projects/c4 --only repo --format json
 |---|---|
 | `--repos a,b` / `--repos-under dir` | repositories to audit (each git repo directly inside `dir`) |
 | `--only` / `--skip` | check ids (`sys.sshd`) or categories (`system`, `repo`) |
-| `--out dir` | writes `audit-<UTC>.json/.md`, `latest.json/.md` (and `diff-<UTC>.json` with `--baseline`), mode 0600 |
+| `--out dir` | writes `audit-<UTC>.json/.md`, `latest.json/.md` (and `diff-<UTC>.json` plus `baseline-<UTC>.json` with `--baseline`), mode 0600 |
 | `--format md\|json` | stdout format when `--out` is not set |
 | `--min-severity` | lowest severity shown in Markdown (JSON always has everything) |
 | `--fail-on high` | exit 1 when a finding reaches this severity; `none` always exits 0 |
@@ -43,16 +46,17 @@ Exit status: 0 clean, 1 a finding at or above `--fail-on`, 2 usage error.
 
 ## Local-agent wrapper
 
-`scripts/audit/local-agent-audit.sh` is the standard entry point for a local
-agent. It refuses to run as root, uses `~/security-audit/runs` (override with
-`SECURITY_AUDIT_OUT`), audits repositories directly under `~/Projects` when that
-directory exists (override with `SECURITY_AUDIT_REPOS_UNDER`), and passes
+`local-agent-audit` (`cmd/local-agent-audit`) is the standard entry point for a
+local agent. It refuses to run as root, uses `~/security-audit/runs` (override
+with `SECURITY_AUDIT_OUT`), audits repositories directly under `~/Projects` when
+that directory exists (override with `SECURITY_AUDIT_REPOS_UNDER`), and passes
 `--fail-on none` so evidence collection does not stop on findings. It adds
 `--baseline latest.json` automatically when a previous report exists.
 
-The intended split is a collector model running only this read-only script, a
+The intended split is a collector model running only this read-only command, a
 reviewer model assessing `latest.md` and `latest.json`, and the operator running
-the report's **Needs root** commands. The skill at
+the report's read-only **Needs root** commands. The LUKS header backup is a
+separate optional write, not part of the read-only audit. The skill at
 `.agents/skills/security-audit/SKILL.md` carries the same workflow for agents.
 
 ## What it checks
@@ -99,7 +103,9 @@ the clearly marked LUKS header backup.
 pass|fail|skip|error, `summary`, `findings[]`, `evidence[]`, `duration_ms`),
 `counts` per severity, `root_commands[]`. A finding is `severity`
 (info|low|medium|high|critical), `title`, `location`, `detail`, `remediation`.
-`--baseline` matches findings on check, target, title and location.
+`--baseline` matches findings on check, target, title and location. With `--out`,
+a baseline run also writes `baseline-<UTC>.json`, the exact baseline copy the
+saved diff references.
 
 ## Adding a check
 

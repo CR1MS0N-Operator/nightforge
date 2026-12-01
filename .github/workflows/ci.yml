@@ -15,8 +15,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26'
-      - run: go build ./cmd/harnessd/ ./cmd/auditctl/
-      - run: go test ./internal/audit/ ./cmd/auditctl/
+      - run: go build ./cmd/harnessd/ ./cmd/auditctl/ ./cmd/local-agent-audit/
+      - run: go test ./internal/audit/ ./cmd/auditctl/ ./cmd/local-agent-audit/
       - run: go vet ./...
       - run: go install golang.org/x/vuln/cmd/govulncheck@latest
       - run: govulncheck ./...

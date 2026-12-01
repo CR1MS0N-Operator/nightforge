@@ -53,7 +53,7 @@ func (rep *Report) Markdown(w io.Writer, min Severity) {
 		}
 	}
 
-	p("\n## Needs root (run manually)\n\nauditctl never escalates. Run these read-only commands and keep the output with this report.\n\n")
+	p("\n## Needs root (run manually)\n\nauditctl never escalates. Run the read-only commands and keep the output with this report. The LUKS header backup is an optional write, not part of the read-only audit.\n\n")
 	for _, c := range rep.RootCommands {
 		p("- **%s**: `%s`\n  - Look for: %s\n", c.Area, c.Command, c.Look)
 	}

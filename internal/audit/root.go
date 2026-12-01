@@ -8,8 +8,8 @@ type RootCommand struct {
 	Look    string `json:"look_for"`
 }
 
-// RootCommands lists the privileged checks, in the order to run them. All
-// are read-only.
+// RootCommands lists the privileged checks, in the order to run them. All but
+// the LUKS header backup are read-only; that one is an optional write.
 func RootCommands() []RootCommand {
 	return []RootCommand{
 		{"firewall", "sudo ufw status verbose; sudo nft list ruleset", "default deny incoming; every ALLOW scoped to tailscale0 or 127.0.0.1"},
