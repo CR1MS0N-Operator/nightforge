@@ -206,6 +206,8 @@ func GetGates() []model.GateResult {
 			}
 		}
 		status := normalizeGateStatus(gate.Status)
+		// gate-check.sh leaves zero-evaluation gates as PASS; report SKIP so an
+		// empty run is not shown as a successful validation.
 		if status == "PASS" && gate.TotalEvaluated == 0 && gate.PassCount == 0 && gate.FailCount == 0 {
 			status = "SKIP"
 		}
