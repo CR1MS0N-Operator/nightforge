@@ -91,13 +91,14 @@ type Snapshot struct {
 
 // UsageRecord tracks API usage for a provider/model combination over a period.
 type UsageRecord struct {
-	Provider  string  `json:"provider"`
-	Model     string  `json:"model"`
-	TokensIn  int64   `json:"tokens_in"`
-	TokensOut int64   `json:"tokens_out"`
-	Cost      float64 `json:"cost"`
-	Period    string  `json:"period"` // "day", "week", or "month"
-	Sessions  int64   `json:"sessions"`
+	Provider     string  `json:"provider"`
+	Model        string  `json:"model"`
+	TokensIn     int64   `json:"tokens_in"`
+	TokensOut    int64   `json:"tokens_out"`
+	Cost         float64 `json:"cost"`
+	Period       string  `json:"period"` // "day", "week", or "month"
+	RequestCount int64   `json:"request_count"`
+	Sessions     int64   `json:"sessions"`
 }
 
 // HistoryPoint is a time-series health snapshot stored in history.

@@ -36,53 +36,102 @@ for DB in "$HOME"/.hermes/profiles/*/state.db; do
   DY="$TMPDIR/dy.$i.json"
   TT="$TMPDIR/tt.$i.json"
 
-  # Per-model rollup (last N days)
+  # Per-model/provider rollup (last N days). Prefer session_model_usage for
+  # provider attribution; fall back to session totals only when a session has
+  # no usage-bearing model rows.
   sqlite3 -json "$DB" "
+    WITH usage AS (
+      SELECT
+        COALESCE(NULLIF(sm.model, ''), NULLIF(s.model, ''), 'unknown') AS model,
+        COALESCE(NULLIF(sm.billing_provider, ''), NULLIF(s.billing_provider, ''), '') AS provider,
+        sm.session_id AS session_id,
+        COALESCE(sm.input_tokens, 0) AS tokens_in,
+        COALESCE(sm.output_tokens, 0) AS tokens_out,
+        COALESCE(sm.cache_read_tokens, 0) AS cache_read,
+        COALESCE(sm.cache_write_tokens, 0) AS cache_write,
+        COALESCE(sm.reasoning_tokens, 0) AS reasoning,
+        COALESCE(sm.estimated_cost_usd, 0) AS cost_usd,
+        COALESCE(sm.api_call_count, 0) AS requests
+      FROM session_model_usage sm
+      JOIN sessions s ON s.id = sm.session_id
+      WHERE s.started_at > unixepoch('now', '-$DAYS days')
+        AND (COALESCE(sm.input_tokens, 0) > 0
+          OR COALESCE(sm.output_tokens, 0) > 0
+          OR COALESCE(sm.estimated_cost_usd, 0) <> 0)
+
+      UNION ALL
+
+      SELECT
+        COALESCE(NULLIF(s.model, ''), 'unknown') AS model,
+        COALESCE(NULLIF(s.billing_provider, ''), '') AS provider,
+        s.id AS session_id,
+        COALESCE(s.input_tokens, 0) AS tokens_in,
+        COALESCE(s.output_tokens, 0) AS tokens_out,
+        COALESCE(s.cache_read_tokens, 0) AS cache_read,
+        COALESCE(s.cache_write_tokens, 0) AS cache_write,
+        COALESCE(s.reasoning_tokens, 0) AS reasoning,
+        COALESCE(s.estimated_cost_usd, 0) AS cost_usd,
+        COALESCE(s.api_call_count, 0) AS requests
+      FROM sessions s
+      WHERE s.started_at > unixepoch('now', '-$DAYS days')
+        AND (COALESCE(s.input_tokens, 0) > 0
+          OR COALESCE(s.output_tokens, 0) > 0
+          OR COALESCE(s.estimated_cost_usd, 0) <> 0)
+        AND NOT EXISTS (
+          SELECT 1
+          FROM session_model_usage sm
+          WHERE sm.session_id = s.id
+            AND (COALESCE(sm.input_tokens, 0) > 0
+              OR COALESCE(sm.output_tokens, 0) > 0
+              OR COALESCE(sm.estimated_cost_usd, 0) <> 0)
+        )
+    )
     SELECT
-      s.model,
-      COALESCE(SUM(sm.input_tokens), SUM(s.input_tokens)) AS tokens_in,
-      COALESCE(SUM(sm.output_tokens), SUM(s.output_tokens)) AS tokens_out,
-      COALESCE(SUM(sm.cache_read_tokens), SUM(s.cache_read_tokens)) AS cache_read,
-      COALESCE(SUM(sm.cache_write_tokens), SUM(s.cache_write_tokens)) AS cache_write,
-      COALESCE(SUM(sm.reasoning_tokens), SUM(s.reasoning_tokens)) AS reasoning,
-      COALESCE(SUM(sm.estimated_cost_usd), SUM(s.estimated_cost_usd)) AS cost_usd,
-      COUNT(DISTINCT s.id) AS sessions,
-      COALESCE(sm.billing_provider, s.billing_provider) AS provider
-    FROM sessions s
-    LEFT JOIN session_model_usage sm ON sm.session_id = s.id
-    WHERE s.started_at > unixepoch('now', '-$DAYS days')
-      AND (s.input_tokens > 0 OR sm.input_tokens > 0)
-    GROUP BY s.model, COALESCE(sm.billing_provider, s.billing_provider)
+      model,
+      provider,
+      SUM(tokens_in) AS tokens_in,
+      SUM(tokens_out) AS tokens_out,
+      SUM(cache_read) AS cache_read,
+      SUM(cache_write) AS cache_write,
+      SUM(reasoning) AS reasoning,
+      SUM(cost_usd) AS cost_usd,
+      SUM(requests) AS requests,
+      COUNT(DISTINCT session_id) AS sessions
+    FROM usage
+    GROUP BY model, provider
     ORDER BY tokens_in DESC;
   " > "$PM" 2>/dev/null || true
 
-  # Daily rollup
+  # Daily rollup from session totals so daily and overall totals cannot
+  # double-count sessions that have multiple model/provider rows.
   sqlite3 -json "$DB" "
     SELECT
       date(s.started_at, 'unixepoch') AS date,
-      COALESCE(SUM(sm.input_tokens), SUM(s.input_tokens)) AS tokens_in,
-      COALESCE(SUM(sm.output_tokens), SUM(s.output_tokens)) AS tokens_out,
-      COALESCE(SUM(sm.estimated_cost_usd), SUM(s.estimated_cost_usd)) AS cost_usd,
-      COUNT(DISTINCT s.id) AS sessions
+      COALESCE(SUM(COALESCE(s.input_tokens, 0)), 0) AS tokens_in,
+      COALESCE(SUM(COALESCE(s.output_tokens, 0)), 0) AS tokens_out,
+      COALESCE(SUM(COALESCE(s.estimated_cost_usd, 0)), 0) AS cost_usd,
+      COUNT(*) AS sessions
     FROM sessions s
-    LEFT JOIN session_model_usage sm ON sm.session_id = s.id
     WHERE s.started_at > unixepoch('now', '-$DAYS days')
-      AND (s.input_tokens > 0 OR sm.input_tokens > 0)
+      AND (COALESCE(s.input_tokens, 0) > 0
+        OR COALESCE(s.output_tokens, 0) > 0
+        OR COALESCE(s.estimated_cost_usd, 0) <> 0)
     GROUP BY date(s.started_at, 'unixepoch')
     ORDER BY date DESC;
   " > "$DY" 2>/dev/null || true
 
-  # Totals
+  # Totals from session totals for the same reason as the daily rollup.
   sqlite3 -json "$DB" "
     SELECT
-      COALESCE(SUM(sm.input_tokens), SUM(s.input_tokens)) AS total_tokens_in,
-      COALESCE(SUM(sm.output_tokens), SUM(s.output_tokens)) AS total_tokens_out,
-      COALESCE(SUM(sm.estimated_cost_usd), SUM(s.estimated_cost_usd)) AS total_cost_usd,
-      COUNT(DISTINCT s.id) AS total_sessions
+      COALESCE(SUM(COALESCE(s.input_tokens, 0)), 0) AS total_tokens_in,
+      COALESCE(SUM(COALESCE(s.output_tokens, 0)), 0) AS total_tokens_out,
+      COALESCE(SUM(COALESCE(s.estimated_cost_usd, 0)), 0) AS total_cost_usd,
+      COUNT(*) AS total_sessions
     FROM sessions s
-    LEFT JOIN session_model_usage sm ON sm.session_id = s.id
     WHERE s.started_at > unixepoch('now', '-$DAYS days')
-      AND (s.input_tokens > 0 OR sm.input_tokens > 0);
+      AND (COALESCE(s.input_tokens, 0) > 0
+        OR COALESCE(s.output_tokens, 0) > 0
+        OR COALESCE(s.estimated_cost_usd, 0) <> 0);
   " > "$TT" 2>/dev/null || true
 
   cat "$PM" >> "$PER_MODEL_ALL"
@@ -130,11 +179,12 @@ for m in per_model:
     cur = merged.setdefault(key, {
         'model': model, 'provider': provider or None, 'tokens_in': 0,
         'tokens_out': 0, 'cache_read': 0, 'cache_write': 0,
-        'reasoning': 0, 'cost_usd': 0.0, 'sessions': 0,
+        'reasoning': 0, 'cost_usd': 0.0, 'requests': 0, 'sessions': 0,
     })
     for field in ('tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'reasoning'):
         cur[field] += int(m.get(field, 0) or 0)
     cur['cost_usd'] += float(m.get('cost_usd', 0) or 0)
+    cur['requests'] += int(m.get('requests', 0) or 0)
     cur['sessions'] += int(m.get('sessions', 0) or 0)
 
 per_model_out = []
@@ -148,6 +198,7 @@ for key in sorted(merged, key=lambda k: merged[k]['tokens_in'], reverse=True):
         'cache_write': m['cache_write'],
         'reasoning': m['reasoning'],
         'cost_usd': round(m['cost_usd'], 6),
+        'requests': m['requests'],
         'sessions': m['sessions'],
         'provider': m['provider'],
     })

@@ -38,8 +38,8 @@ func writePipelineFixture(t *testing.T, dir string) {
 			"period_days": 30,
 			"totals": {"total_tokens_in":300,"total_tokens_out":100,"total_cost_usd":1.5,"total_sessions":2},
 			"per_model": [
-				{"model":"model-b","tokens_in":200,"tokens_out":75,"cost_usd":1.0,"sessions":1,"provider":"beta"},
-				{"model":"model-a","tokens_in":100,"tokens_out":25,"cost_usd":0.5,"sessions":1,"provider":"alpha"}
+				{"model":"model-b","tokens_in":200,"tokens_out":75,"cost_usd":1.0,"requests":5,"sessions":1,"provider":"beta"},
+				{"model":"model-a","tokens_in":100,"tokens_out":25,"cost_usd":0.5,"requests":3,"sessions":1,"provider":"alpha"}
 			]
 		}`,
 	}
@@ -185,7 +185,7 @@ func TestGetUsageReadsTokenTrackerOutput(t *testing.T) {
 	if first.Provider != "alpha" || first.Model != "model-a" || first.Period != "month" {
 		t.Errorf("unexpected first usage record: %+v", first)
 	}
-	if first.TokensIn != 100 || first.TokensOut != 25 || first.Cost != 0.5 || first.Sessions != 1 {
+	if first.TokensIn != 100 || first.TokensOut != 25 || first.Cost != 0.5 || first.RequestCount != 3 || first.Sessions != 1 {
 		t.Errorf("unexpected first usage values: %+v", first)
 	}
 	if second.Provider != "beta" || second.Model != "model-b" {
@@ -259,5 +259,34 @@ func TestLayerSevenUsesSnapshotDirFallback(t *testing.T) {
 	}
 	if snapshots := GetSnapshots(); len(snapshots) != 1 {
 		t.Errorf("GetSnapshots() len = %d, want 1", len(snapshots))
+	}
+}
+
+func TestLayerSevenIgnoresMalformedSnapshotLog(t *testing.T) {
+	dir := t.TempDir()
+	snapshotsDir := filepath.Join(dir, "snapshots")
+	if err := os.MkdirAll(filepath.Join(snapshotsDir, "snap-1"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(snapshotsDir, "snapshot-log.json"), []byte("{not json"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	useDataDir(t, dir)
+
+	status, lastRun := "", ""
+	for _, layer := range GetLayers() {
+		if layer.ID == 7 {
+			status, lastRun = layer.Status, layer.LastRun
+		}
+	}
+	if status != "implemented" {
+		t.Errorf("L7 status = %q, want implemented", status)
+	}
+	snapshots := GetSnapshots()
+	if len(snapshots) != 1 {
+		t.Fatalf("GetSnapshots() len = %d, want 1", len(snapshots))
+	}
+	if lastRun != snapshots[0].Timestamp {
+		t.Errorf("L7 LastRun = %q, want snapshot timestamp %q", lastRun, snapshots[0].Timestamp)
 	}
 }

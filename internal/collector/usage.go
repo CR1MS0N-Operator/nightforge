@@ -29,6 +29,7 @@ type tokenTrackerModel struct {
 	CacheWrite int64   `json:"cache_write"`
 	Reasoning  int64   `json:"reasoning"`
 	CostUSD    float64 `json:"cost_usd"`
+	Requests   int64   `json:"requests"`
 	Sessions   int64   `json:"sessions"`
 	Provider   string  `json:"provider"`
 }
@@ -54,13 +55,14 @@ func GetUsage() []model.UsageRecord {
 			modelName = "unknown"
 		}
 		records = append(records, model.UsageRecord{
-			Provider:  provider,
-			Model:     modelName,
-			TokensIn:  entry.TokensIn,
-			TokensOut: entry.TokensOut,
-			Cost:      entry.CostUSD,
-			Period:    period,
-			Sessions:  entry.Sessions,
+			Provider:     provider,
+			Model:        modelName,
+			TokensIn:     entry.TokensIn,
+			TokensOut:    entry.TokensOut,
+			Cost:         entry.CostUSD,
+			Period:       period,
+			RequestCount: entry.Requests,
+			Sessions:     entry.Sessions,
 		})
 	}
 
