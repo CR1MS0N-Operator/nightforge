@@ -100,18 +100,27 @@ func run() int {
 	rep := audit.Run(opts)
 
 	var diff *audit.Diff
+	var base *audit.Report
+	var baseJSON []byte
 	if *baseline != "" {
-		base, err := audit.LoadReport(*baseline)
+		var err error
+		baseJSON, err = os.ReadFile(*baseline)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "auditctl: baseline:", err)
 			return 2
 		}
+		var baseRep audit.Report
+		if err := json.Unmarshal(baseJSON, &baseRep); err != nil {
+			fmt.Fprintln(os.Stderr, "auditctl: baseline:", err)
+			return 2
+		}
+		base = &baseRep
 		d := audit.Compare(base, rep, *baseline)
 		diff = &d
 	}
 
 	if *out != "" {
-		if err := write(*out, rep, diff, min); err != nil {
+		if err := write(*out, rep, diff, min, baseJSON); err != nil {
 			fmt.Fprintln(os.Stderr, "auditctl:", err)
 			return 2
 		}
@@ -138,11 +147,18 @@ func run() int {
 	return 0
 }
 
-func write(dir string, rep *audit.Report, diff *audit.Diff, min audit.Severity) error {
+func write(dir string, rep *audit.Report, diff *audit.Diff, min audit.Severity, baselineJSON []byte) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	stamp := rep.StartedAt.Format("20060102T150405Z")
+	baselineName := ""
+	if diff != nil && baselineJSON != nil {
+		// latest.json is overwritten by this run, so keep the baseline it
+		// diffed against as its own timestamped evidence file.
+		baselineName = "baseline-" + stamp + ".json"
+		diff.Baseline = baselineName
+	}
 	js, err := json.MarshalIndent(rep, "", "  ")
 	if err != nil {
 		return err
@@ -153,6 +169,9 @@ func write(dir string, rep *audit.Report, diff *audit.Diff, min audit.Severity) 
 	files := map[string][]byte{
 		"audit-" + stamp + ".json": js, "latest.json": js,
 		"audit-" + stamp + ".md": []byte(md.String()), "latest.md": []byte(md.String()),
+	}
+	if baselineName != "" {
+		files[baselineName] = baselineJSON
 	}
 	if diff != nil {
 		dj, _ := json.MarshalIndent(diff, "", "  ")
