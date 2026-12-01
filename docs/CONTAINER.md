@@ -71,7 +71,7 @@ Each build creates two tags:
 - `localhost/offsec-ad:0.1.0` - Stable version reference
 - `localhost/offsec-ad:20260214` - Date-stamped snapshot
 
-Update `VERSION` in `container.sh` to bump versions.
+Update the `version` constant in `cmd/containerctl/main.go` to bump versions.
 
 ### Air-Gapped Workflows
 ```bash
