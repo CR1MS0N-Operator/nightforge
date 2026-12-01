@@ -16,10 +16,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: local-agent-audit")
 		os.Exit(2)
 	}
-	os.Exit(run(os.Getenv, os.Stdout, os.Stderr))
+	os.Exit(run(os.Getenv, os.Stdout, os.Stderr, os.Getuid))
 }
 
-func run(getenv func(string) string, stdout, stderr io.Writer) int {
+func run(getenv func(string) string, stdout, stderr io.Writer, getuid func() int) int {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		fmt.Fprintln(stderr, "local-agent-audit:", err)
@@ -29,7 +29,7 @@ func run(getenv func(string) string, stdout, stderr io.Writer) int {
 	reposUnder := envOr(getenv, "SECURITY_AUDIT_REPOS_UNDER", filepath.Join(home, "Projects"))
 	failOn := envOr(getenv, "SECURITY_AUDIT_FAIL_ON", "none")
 
-	if os.Getuid() == 0 {
+	if getuid() == 0 {
 		fmt.Fprintln(stderr, "local-agent-audit: run as the operator's user, not root")
 		return 2
 	}

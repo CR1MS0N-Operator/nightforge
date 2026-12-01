@@ -35,12 +35,9 @@ func TestWriteArchivesBaseline(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
 	rep := &audit.Report{StartedAt: now, FinishedAt: now, Results: []audit.Result{}}
-	base := &audit.Report{StartedAt: now.Add(-time.Hour), Results: []audit.Result{{
-		ID: "sys.old", Title: "old", Category: "system", Status: audit.StatusFail,
-		Findings: []audit.Finding{{Severity: audit.SevHigh, Title: "old finding", Location: "a"}},
-	}}}
+	baselineJSON := []byte(`{"tool":"auditctl","results":[{"id":"sys.old","findings":[{"title":"old finding"}]}],"diff":{"baseline":"previous"}}`)
 	d := audit.Diff{Baseline: "latest.json", New: []audit.Change{}, Resolved: []audit.Change{}}
-	if err := write(dir, rep, &d, audit.SevLow, base); err != nil {
+	if err := write(dir, rep, &d, audit.SevLow, baselineJSON); err != nil {
 		t.Fatal(err)
 	}
 
@@ -61,8 +58,8 @@ func TestWriteArchivesBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(bb), "old finding") {
-		t.Error("archived baseline does not contain the baseline report")
+	if string(bb) != string(baselineJSON) {
+		t.Error("archived baseline is not the exact baseline JSON")
 	}
 	latest, err := os.ReadFile(filepath.Join(dir, "latest.json"))
 	if err != nil {

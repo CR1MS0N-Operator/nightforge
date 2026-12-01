@@ -49,7 +49,7 @@ func TestRunInvokesAuditctl(t *testing.T) {
 		return ""
 	}
 	var stdout, stderr strings.Builder
-	if code := run(getenv, &stdout, &stderr); code != 0 {
+	if code := run(getenv, &stdout, &stderr, func() int { return 1000 }); code != 0 {
 		t.Fatalf("run = %d, stderr = %q", code, stderr.String())
 	}
 	b, err := os.ReadFile(argsFile)
@@ -63,5 +63,16 @@ func TestRunInvokesAuditctl(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "read-only Needs root") {
 		t.Errorf("stdout lacks operator handoff: %q", stdout.String())
+	}
+}
+
+func TestRunRefusesRoot(t *testing.T) {
+	getenv := func(string) string { return "" }
+	var stdout, stderr strings.Builder
+	if code := run(getenv, &stdout, &stderr, func() int { return 0 }); code != 2 {
+		t.Fatalf("run as root = %d, want 2", code)
+	}
+	if !strings.Contains(stderr.String(), "not root") {
+		t.Errorf("stderr lacks root refusal: %q", stderr.String())
 	}
 }
