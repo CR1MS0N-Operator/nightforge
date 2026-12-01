@@ -185,7 +185,7 @@ func TestGetUsageReadsTokenTrackerOutput(t *testing.T) {
 	if first.Provider != "alpha" || first.Model != "model-a" || first.Period != "month" {
 		t.Errorf("unexpected first usage record: %+v", first)
 	}
-	if first.TokensIn != 100 || first.TokensOut != 25 || first.Cost != 0.5 || first.RequestCount != 3 || first.Sessions != 1 {
+	if first.TokensIn != 100 || first.TokensOut != 25 || first.Cost != 0.5 || first.Requests != 3 || first.Sessions != 1 || first.RequestCount != 1 {
 		t.Errorf("unexpected first usage values: %+v", first)
 	}
 	if second.Provider != "beta" || second.Model != "model-b" {

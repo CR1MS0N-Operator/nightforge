@@ -97,9 +97,10 @@ type UsageRecord struct {
 	TokensOut int64   `json:"tokens_out"`
 	Cost      float64 `json:"cost"`
 	Period    string  `json:"period"` // "day", "week", or "month"
-	// Deprecated: retained for older usage clients; new clients should use Sessions.
+	Requests  int64   `json:"requests"`
+	Sessions  int64   `json:"sessions"`
+	// Deprecated: retained for older usage clients; it historically carried session counts. Use Sessions for session counts or Requests for API call counts.
 	RequestCount int64 `json:"request_count"`
-	Sessions     int64 `json:"sessions"`
 }
 
 // HistoryPoint is a time-series health snapshot stored in history.

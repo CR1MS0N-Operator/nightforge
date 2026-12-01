@@ -61,8 +61,9 @@ func GetUsage() []model.UsageRecord {
 			TokensOut:    entry.TokensOut,
 			Cost:         entry.CostUSD,
 			Period:       period,
-			RequestCount: entry.Requests,
+			Requests:     entry.Requests,
 			Sessions:     entry.Sessions,
+			RequestCount: entry.Sessions,
 		})
 	}
 
