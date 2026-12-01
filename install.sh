@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$REPO_ROOT"
+
 usage() {
   cat <<'USAGE'
   ./install.sh --profile local-only|solo-operator|team-operator [--with-container] [--yes] [--dry-run]
@@ -12,6 +15,7 @@ Options:
 
 Notes:
 - Installs pacman packages defined in profiles/*.profile (which reference manifests/*.pacman.txt)
+- Links NIGHTFORGE_ROOT (default ~/.local/share/nightforge) to this repo for user commands
 - Does NOT apply dotfiles. Use scripts/apply-dotfiles.sh for that.
 USAGE
 }
@@ -20,6 +24,7 @@ PROFILE=""
 YES=0
 WITH_CONTAINER=0
 DRY_RUN=0
+NIGHTFORGE_ROOT="${NIGHTFORGE_ROOT:-$HOME/.local/share/nightforge}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -46,6 +51,7 @@ echo "[*] Profile: $PROFILE"
 echo "[*] Profile file: $PROFILE_FILE"
 echo "[*] Container module: $([[ "$WITH_CONTAINER" -eq 1 ]] && echo ENABLED || echo disabled)"
 echo "[*] Mode: $([[ "$DRY_RUN" -eq 1 ]] && echo DRY-RUN || echo APPLY)"
+echo "[*] NightForge root link: $NIGHTFORGE_ROOT"
 echo "[*] pacman install args: ${PACMAN_INSTALL_ARGS[*]}"
 
 # Gather manifests listed in the profile (+ optional container manifest)
@@ -71,9 +77,23 @@ for manifest in "${MANIFESTS[@]}"; do
   done < "$manifest"
 done
 
+declare -A SEEN_PKGS=()
+UNIQUE_PKGS=()
+for pkg in ${PKGS[@]+"${PKGS[@]}"}; do
+  if [[ -z "${SEEN_PKGS[$pkg]:-}" ]]; then
+    SEEN_PKGS[$pkg]=1
+    UNIQUE_PKGS+=("$pkg")
+  fi
+done
+PKGS=("${UNIQUE_PKGS[@]}")
+
 echo
 echo "[*] Packages to install (${#PKGS[@]}):"
-printf '  - %s\n' "${PKGS[@]}"
+if [[ "${#PKGS[@]}" -gt 0 ]]; then
+  printf '  - %s\n' "${PKGS[@]}"
+else
+  echo "  (none)"
+fi
 echo
 
 echo "[*] Standard directories to ensure:"
@@ -82,6 +102,7 @@ echo "  - $HOME/loot (chmod 700)"
 echo "  - $HOME/notes"
 echo "  - $HOME/exploitdev"
 echo "  - $HOME/projects"
+echo "  - $NIGHTFORGE_ROOT -> $REPO_ROOT"
 echo
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -104,10 +125,21 @@ fi
 mkdir -p "$HOME/engage" "$HOME/loot" "$HOME/notes" "$HOME/exploitdev" "$HOME/projects"
 chmod 700 "$HOME/loot" || true
 
+if [[ ! -x "$NIGHTFORGE_ROOT/scripts/engagement/init-engagement.sh" ]]; then
+  if [[ -e "$NIGHTFORGE_ROOT" && ! -L "$NIGHTFORGE_ROOT" ]]; then
+    echo "Cannot link NightForge root: $NIGHTFORGE_ROOT exists and is not a NightForge checkout" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$NIGHTFORGE_ROOT")"
+  ln -sfn "$REPO_ROOT" "$NIGHTFORGE_ROOT"
+  echo "[*] Linked NightForge root: $NIGHTFORGE_ROOT -> $REPO_ROOT"
+fi
+
 echo
 echo "[*] Installation complete."
 echo "[*] Next steps:"
 echo "    1) scripts/apply-dotfiles.sh"
 echo "    2) Restart shell"
-echo "    3) Run scripts/tmux-layout.sh"
+echo "    3) new-engagement <name> [target]"
+echo "    4) scripts/tmux-engage.sh <name>"
 

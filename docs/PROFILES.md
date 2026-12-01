@@ -22,8 +22,9 @@ Install:
 
 Includes:
 - zsh + core CLI stack
-- neovim (minimal)
+- neovim
 - yazi/fzf/rg/fd/zoxide/bat
+- tmux, starship, and stow for workflows and dotfile deployment
 
 ### 2) solo-operator
 Purpose:
@@ -38,7 +39,7 @@ Install:
 
 Includes:
 - local-only + Ghostty
-- tmux is expected as a workflow tool (already installed on many systems; included in team profile)
+- tmux is part of the base manifest for all profiles
 
 ### 3) team-operator
 Purpose:
@@ -52,7 +53,7 @@ Install:
 - `./install.sh --profile team-operator`
 
 Includes:
-- local-only + Kitty + tmux
+- local-only + Kitty
 - standardized tmux layouts and directory contract
 
 ## Notes on install behavior

@@ -1,4 +1,7 @@
 # shellcheck disable=SC2148
+# NightForge repo root is linked by install.sh; override with NIGHTFORGE_ROOT.
+: ${NIGHTFORGE_ROOT:=$HOME/.local/share/nightforge}
+
 # === MODERN COMMAND REPLACEMENTS ===
 alias ls='eza --icons --group-directories-first'
 alias ll='eza -l --icons --group-directories-first'
@@ -26,7 +29,7 @@ alias recon='cd ~/engage/current/recon'
 alias notes='cd ~/engage/current/notes'
 
 # Container management
-alias ctb='~/Github/nightforge/modules/container/scripts/container.sh'
+ctb() { "$NIGHTFORGE_ROOT/modules/container/scripts/container.sh" "$@"; }
 alias cad='ctb run ad'
 alias cre='ctb run re'
 alias cweb='ctb run web'
@@ -77,16 +80,16 @@ alias ops='cd ~/Documents/azrael-ops'
 alias research='cd ~/Github/security-research'
 
 # === STOW ===
-alias stow='stow --dir ~/Github/nightforge/dotfiles --target ~'
+stow() { command stow --dir "$NIGHTFORGE_ROOT/dotfiles" --target "$HOME" "$@"; }
 
 # Tmux shortcuts
-alias ts='~/Github/nightforge/scripts/tmux-session.sh'
+ts() { "$NIGHTFORGE_ROOT/scripts/tmux-layout.sh" "$@"; }
 alias ta='tmux attach -t'
 alias tl='tmux list-sessions'
 alias tn='tmux new-session -s'
 
 # Engagement initialization
-alias new-engagement='~/Github/nightforge/scripts/engagement/init-engagement.sh'
+new-engagement() { "$NIGHTFORGE_ROOT/scripts/engagement/init-engagement.sh" "$@"; }
 
 # System update
 alias update='sudo reflector --latest 10 --protocol https --sort rate --save /etc/pacman.d/mirrorlist && sudo pacman -Syu && paru -Sua'
