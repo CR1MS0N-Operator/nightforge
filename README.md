@@ -22,8 +22,8 @@ repeat, and validate their security workflows.
 ### 01 / An environment you can inspect
 
 Desktop and terminal configuration live beside package manifests and deployment
-profiles. Hyprland / Omarchy configuration and Niri experiments are kept in the
-repository; use the [system configuration guide](docs/SYSTEM-CONFIGURATION.md)
+profiles. Hyprland / Omarchy configuration is kept in `dotfiles/hypr` and
+`dotfiles/omarchy-user`; use the [system configuration guide](docs/SYSTEM-CONFIGURATION.md)
 to choose what you deploy.
 
 [Dotfiles](dotfiles/) · [Deployment profiles](docs/PROFILES.md) · [Operator terminal](docs/OPERATOR-TERMINAL.md)

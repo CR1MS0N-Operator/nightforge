@@ -1,0 +1,198 @@
+package collector
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writePipelineFixture(t *testing.T, dir string) {
+	t.Helper()
+	files := map[string]string{
+		"failures/failures.json": `{
+			"failures": [],
+			"categories": [{"id":"rate-limit","label":"Rate limit","severity":"high","count":3}],
+			"total_failures": 3,
+			"last_updated": "2026-12-01T08:00:00Z"
+		}`,
+		"proposals/proposals.json": `{
+			"proposals": [{"id":"prop-1","title":"Add retries","impact":"high","effort":"low","status":"pending"}],
+			"total_proposals": 1,
+			"last_updated": "2026-12-01T08:05:00Z"
+		}`,
+		"gates/gates.json": `{
+			"gates": [
+				{"id":"syntax","name":"Syntax check","status":"PASS","pass_count":4,"fail_count":0,"total_evaluated":4},
+				{"id":"tests","name":"Go tests","status":"FAIL","pass_count":1,"fail_count":2,"total_evaluated":3}
+			],
+			"total_proposals_evaluated": 1,
+			"last_updated": "2026-12-01T08:10:00Z"
+		}`,
+		"snapshots/snapshot-log.json": `{
+			"snapshots": [{"name":"snap-1","timestamp":"2026-12-01T08:15:00Z","label":"baseline","type":"config"}],
+			"rollbacks": []
+		}`,
+		"tokens/current.json": `{
+			"last_updated": "2026-12-01T08:20:00Z",
+			"period_days": 30,
+			"totals": {"total_tokens_in":300,"total_tokens_out":100,"total_cost_usd":1.5,"total_sessions":2},
+			"per_model": [
+				{"model":"model-b","tokens_in":200,"tokens_out":75,"cost_usd":1.0,"sessions":1,"provider":"beta"},
+				{"model":"model-a","tokens_in":100,"tokens_out":25,"cost_usd":0.5,"sessions":1,"provider":"alpha"}
+			]
+		}`,
+	}
+	for rel, contents := range files {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(contents), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func useDataDir(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv(dataDirEnv, dir)
+	SetDataDir("")
+	t.Cleanup(func() { SetDataDir("") })
+}
+
+func TestPipelinePathsUseDataDirEnv(t *testing.T) {
+	dir := t.TempDir()
+	useDataDir(t, dir)
+
+	paths := pipelinePaths()
+	if paths.DataDir != dir {
+		t.Fatalf("DataDir = %q, want %q", paths.DataDir, dir)
+	}
+	wantFailures := filepath.Join(dir, "failures", "failures.json")
+	if paths.Failures != wantFailures {
+		t.Errorf("Failures = %q, want %q", paths.Failures, wantFailures)
+	}
+	wantTokens := filepath.Join(dir, "tokens", "current.json")
+	if paths.Tokens != wantTokens {
+		t.Errorf("Tokens = %q, want %q", paths.Tokens, wantTokens)
+	}
+}
+
+func TestSetDataDirOverridesEnv(t *testing.T) {
+	envDir := t.TempDir()
+	configDir := t.TempDir()
+	t.Setenv(dataDirEnv, envDir)
+	SetDataDir(configDir)
+	t.Cleanup(func() { SetDataDir("") })
+
+	if got := nfDataDir(); got != configDir {
+		t.Errorf("nfDataDir() = %q, want configured dir %q", got, configDir)
+	}
+}
+
+func TestPipelineCollectorsReadRepoOutputs(t *testing.T) {
+	dir := t.TempDir()
+	writePipelineFixture(t, dir)
+	useDataDir(t, dir)
+
+	layers := GetLayers()
+	statusByID := make(map[int]string)
+	for _, layer := range layers {
+		statusByID[layer.ID] = layer.Status
+	}
+	for _, id := range []int{4, 5, 6, 7, 8} {
+		if statusByID[id] != "implemented" {
+			t.Errorf("layer %d status = %q, want implemented", id, statusByID[id])
+		}
+	}
+	for _, id := range []int{9, 10} {
+		if statusByID[id] != "not_implemented" {
+			t.Errorf("layer %d status = %q, want not_implemented", id, statusByID[id])
+		}
+	}
+
+	failures := GetFailureReports()
+	if len(failures) != 1 {
+		t.Fatalf("GetFailureReports() len = %d, want 1", len(failures))
+	}
+	if failures[0].ID != "rate-limit" || failures[0].Category != "Rate limit" || failures[0].Count != 3 {
+		t.Errorf("unexpected failure report: %+v", failures[0])
+	}
+	if !strings.Contains(failures[0].Summary, "high") {
+		t.Errorf("failure summary = %q, want severity", failures[0].Summary)
+	}
+
+	proposals := GetProposals()
+	if len(proposals) != 1 {
+		t.Fatalf("GetProposals() len = %d, want 1", len(proposals))
+	}
+	if proposals[0].ImpactScore != 3 || proposals[0].EffortScore != 1 {
+		t.Errorf("proposal scores = impact %d effort %d, want 3/1", proposals[0].ImpactScore, proposals[0].EffortScore)
+	}
+
+	gates := GetGates()
+	if len(gates) != 2 {
+		t.Fatalf("GetGates() len = %d, want 2", len(gates))
+	}
+	if gates[0].Status != "PASS" {
+		t.Errorf("gate[0].Status = %q, want PASS", gates[0].Status)
+	}
+	if gates[1].Status != "FAIL" || !strings.Contains(gates[1].Error, "2 gate checks failed") {
+		t.Errorf("gate[1] = %+v, want FAIL with error", gates[1])
+	}
+
+	snapshots := GetSnapshots()
+	if len(snapshots) != 1 {
+		t.Fatalf("GetSnapshots() len = %d, want 1", len(snapshots))
+	}
+	if snapshots[0].ID != "snap-1" || snapshots[0].Timestamp != "2026-12-01T08:15:00Z" {
+		t.Errorf("unexpected snapshot: %+v", snapshots[0])
+	}
+	if snapshots[0].Path != filepath.Join(dir, "snapshots", "snap-1") {
+		t.Errorf("snapshot path = %q", snapshots[0].Path)
+	}
+}
+
+func TestGetUsageReadsTokenTrackerOutput(t *testing.T) {
+	dir := t.TempDir()
+	writePipelineFixture(t, dir)
+	useDataDir(t, dir)
+
+	records := GetUsage()
+	if len(records) != 2 {
+		t.Fatalf("GetUsage() len = %d, want 2", len(records))
+	}
+	// Sorted by provider: alpha before beta.
+	first, second := records[0], records[1]
+	if first.Provider != "alpha" || first.Model != "model-a" || first.Period != "month" {
+		t.Errorf("unexpected first usage record: %+v", first)
+	}
+	if first.TokensIn != 100 || first.TokensOut != 25 || first.Cost != 0.5 || first.RequestCount != 1 {
+		t.Errorf("unexpected first usage values: %+v", first)
+	}
+	if second.Provider != "beta" || second.Model != "model-b" {
+		t.Errorf("unexpected second usage record: %+v", second)
+	}
+}
+
+func TestGetUsageReturnsEmptyWithoutPipelineOutput(t *testing.T) {
+	dir := t.TempDir()
+	useDataDir(t, dir)
+
+	if records := GetUsage(); len(records) != 0 {
+		t.Fatalf("GetUsage() = %+v, want empty slice", records)
+	}
+}
+
+func TestLayerStatusUsesLastUpdated(t *testing.T) {
+	dir := t.TempDir()
+	writePipelineFixture(t, dir)
+	useDataDir(t, dir)
+
+	for _, layer := range GetLayers() {
+		if layer.ID == 4 && layer.LastRun != "2026-12-01T08:00:00Z" {
+			t.Errorf("L4 LastRun = %q, want pipeline last_updated", layer.LastRun)
+		}
+	}
+}

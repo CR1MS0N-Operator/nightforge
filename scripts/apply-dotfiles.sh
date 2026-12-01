@@ -1,57 +1,77 @@
 #!/bin/bash
-# apply-dotfiles.sh - Deploy dotfiles using GNU Stow
-# Usage: ./apply-dotfiles.sh [--dry-run]
+# apply-dotfiles.sh - canonical NightForge dotfile deployment
+# Usage: scripts/apply-dotfiles.sh [--dry-run] [--uninstall]
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOTFILES_DIR="$REPO_ROOT/dotfiles"
+DRY_RUN=""
+ACTION="stow"
 
-# Colors
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-RED='\033[0;31m'
-NC='\033[0m'
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run) DRY_RUN="--dry-run" ;;
+        --uninstall) ACTION="unstow" ;;
+        -h|--help)
+            echo "Usage: $0 [--dry-run] [--uninstall]"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $arg" >&2
+            exit 1
+            ;;
+    esac
+done
 
-# Check if stow is installed
-if ! command -v stow &>/dev/null; then
-    echo -e "${RED}Error: stow is not installed.${NC}"
-    echo "Install with: sudo pacman -S stow"
+# Explicit package list keeps deployment reproducible and avoids stowing
+# non-dotfile directories. Package names are directories under dotfiles/.
+PACKAGES=(
+    "btop"
+    "fish"
+    "fontconfig"
+    "fuzzel"
+    "ghostty"
+    "gtk-3.0"
+    "gtk-4.0"
+    "gtklock"
+    "hypr"
+    "kitty"
+    "mako"
+    "nvim"
+    "omarchy-user"
+    "opencode"
+    "operator-terminal"
+    "qt6ct"
+    "rofi"
+    "satty"
+    "scripts"
+    "ssh-agent"
+    "starship"
+    "swaylock"
+    "swayosd"
+    "systemd"
+    "tmux"
+    "zsh"
+)
+
+if ! command -v stow >/dev/null 2>&1; then
+    echo "[-] GNU Stow is required: sudo pacman -S stow" >&2
     exit 1
 fi
 
-# Check for --dry-run flag
-DRY_RUN=""
-if [[ "${1:-}" == "--dry-run" ]]; then
-    DRY_RUN="-n"
-    echo -e "${YELLOW}Dry run mode - no changes will be made${NC}"
-fi
-
-# Change to dotfiles directory
-cd "$DOTFILES_DIR" || exit 1
-
-# List of packages to stow
-PACKAGES=(
-    "niri"
-    "ghostty"
-    "tmux"
-    "swappy"
-    "operator-terminal"
-    "zsh"
-    "starship"
-    "nvim"
-)
-
-echo -e "${GREEN}Deploying dotfiles with stow...${NC}"
-
+cd "$DOTFILES_DIR"
 for pkg in "${PACKAGES[@]}"; do
-    if [[ -d "$pkg" ]]; then
-        echo -e "  → ${YELLOW}$pkg${NC}"
-        stow -v $DRY_RUN -t "$HOME" "$pkg"
+    if [[ ! -d "$pkg" ]]; then
+        echo "[!] Skipping missing dotfiles package: $pkg" >&2
+        continue
+    fi
+    echo "[*] $ACTION $pkg"
+    if [[ "$ACTION" == "unstow" ]]; then
+        stow -v $DRY_RUN -t "$HOME" -D "$pkg" || true
     else
-        echo -e "  ${RED}⚠ Skipping $pkg (directory not found)${NC}"
+        stow -v $DRY_RUN -t "$HOME" "$pkg"
     fi
 done
 
-echo -e "${GREEN}✓ Dotfiles deployed successfully${NC}"
+echo "[+] Dotfiles $ACTION complete."

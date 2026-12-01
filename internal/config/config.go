@@ -48,7 +48,7 @@ func DefaultConfig() *Config {
 	home, _ := os.UserHomeDir()
 	return &Config{
 		ListenAddr: "127.0.0.1:9191",
-		DataDir:    filepath.Join(home, "nightforge", "data"),
+		DataDir:    defaultDataDir(home),
 		Herdr: HerdrConfig{
 			SocketPath: filepath.Join(home, ".local", "share", "herdr", "herdr.sock"),
 			Enabled:    true,
@@ -70,6 +70,16 @@ func DefaultConfig() *Config {
 			Method:  "desktop",
 		},
 	}
+}
+
+func defaultDataDir(home string) string {
+	if dir := os.Getenv("NIGHTFORGE_DATA_DIR"); dir != "" {
+		return dir
+	}
+	if home == "" {
+		return "data"
+	}
+	return filepath.Join(home, "nightforge", "data")
 }
 
 // Load reads configuration from ~/.config/tether/config.json,
