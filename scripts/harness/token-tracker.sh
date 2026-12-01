@@ -16,6 +16,7 @@ NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 DAYS=30
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 FOUND_DB=0
 i=0
@@ -135,61 +136,12 @@ if [ "$FOUND_DB" -eq 0 ]; then
   exit 1
 fi
 
-# Merge profile rollups with jq; aggregation stays in SQL/jq, not Python.
-jq -s '
-  (map(select(type == "array")) | add) // [] |
-  group_by([.model, (.provider // "")]) |
-  map({
-    model: .[0].model,
-    provider: (.[0].provider | if . == "" or . == null then null else . end),
-    tokens_in: (map(.tokens_in // 0) | add),
-    tokens_out: (map(.tokens_out // 0) | add),
-    cache_read: (map(.cache_read // 0) | add),
-    cache_write: (map(.cache_write // 0) | add),
-    reasoning: (map(.reasoning // 0) | add),
-    cost_usd: (map(.cost_usd // 0) | add),
-    requests: (map(.requests // 0) | add),
-    sessions: (map(.sessions // 0) | add)
-  }) |
-  sort_by(-.tokens_in)
-' "$TMPDIR"/pm.*.json > "$TMPDIR/per_model.json"
-
-jq -s '
-  (map(select(type == "array")) | add) // [] |
-  group_by(.date) |
-  map({
-    date: .[0].date,
-    tokens_in: (map(.tokens_in // 0) | add),
-    tokens_out: (map(.tokens_out // 0) | add),
-    cost_usd: (map(.cost_usd // 0) | add),
-    sessions: (map(.sessions // 0) | add)
-  }) |
-  sort_by(.date) | reverse
-' "$TMPDIR"/dy.*.json > "$TMPDIR/daily.json"
-
-jq -s '
-  (map(select(type == "array")) | add) // [] |
-  {
-    total_tokens_in: ((map(.total_tokens_in // 0) | add) // 0),
-    total_tokens_out: ((map(.total_tokens_out // 0) | add) // 0),
-    total_cost_usd: ((map(.total_cost_usd // 0) | add) // 0),
-    total_sessions: ((map(.total_sessions // 0) | add) // 0)
-  }
-' "$TMPDIR"/tt.*.json > "$TMPDIR/totals.json"
-
-jq -n \
-  --arg last_updated "$NOW" \
-  --argjson period_days "$DAYS" \
-  --slurpfile totals "$TMPDIR/totals.json" \
-  --slurpfile per_model "$TMPDIR/per_model.json" \
-  --slurpfile daily "$TMPDIR/daily.json" \
-  '{
-    last_updated: $last_updated,
-    period_days: $period_days,
-    totals: $totals[0],
-    per_model: $per_model[0],
-    daily: $daily[0]
-  }' > "$TMPDIR/current.json"
+# Merge profile rollups with the repo's Go helper; no Python or jq dependency.
+go -C "$REPO_ROOT" run ./cmd/token-rollup \
+  -tmpdir "$TMPDIR" \
+  -out "$TMPDIR/current.json" \
+  -last-updated "$NOW" \
+  -period-days "$DAYS"
 
 mv "$TMPDIR/current.json" "$OUT"
 
