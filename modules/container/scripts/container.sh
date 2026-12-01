@@ -82,8 +82,16 @@ build() {
     echo -e "${BLUE}[*]${NC} Building ${PROFILE} (${IMAGE})..."
     echo -e "${BLUE}[*]${NC} Using host network for speed..."
 
+    # Derived profiles take their base image from the Containerfile ARG so a
+    # VERSION bump rebuilds them against the new toolbox, not a stale one.
+    local BUILD_ARGS=()
+    if [[ "$PROFILE" != "toolbox" ]]; then
+        BUILD_ARGS+=(--build-arg "TOOLBOX_IMAGE=containers-storage:localhost/offsec-toolbox:${VERSION}")
+    fi
+
     if podman build \
         --network=host \
+        "${BUILD_ARGS[@]}" \
         -f "$CONTAINERFILE" \
         -t "$IMAGE" \
         -t "$DATE_TAG" \
@@ -124,10 +132,22 @@ run() {
 
 build_all() {
     local FAILED=()
+    local SKIP_REST=0
     for PROFILE in "${PROFILES[@]}"; do
+        # Derived profiles build FROM toolbox; without it they would either
+        # fail anyway or silently inherit a stale base image.
+        if [[ $SKIP_REST -eq 1 ]]; then
+            echo -e "${YELLOW}[!]${NC} Skipping ${PROFILE} (toolbox build failed)"
+            FAILED+=("$PROFILE")
+            continue
+        fi
+
         echo -e "${BLUE}[*]${NC} Building profile: ${PROFILE}"
         if ! build "$PROFILE"; then
             FAILED+=("$PROFILE")
+            if [[ "$PROFILE" == "toolbox" ]]; then
+                SKIP_REST=1
+            fi
         fi
         echo ""
     done
@@ -142,9 +162,7 @@ build_all() {
 export_image() {
     local PROFILE="$1"
     local IMAGE="localhost/offsec-${PROFILE}:${VERSION}"
-    local DATE_TAG
     local OUT
-    DATE_TAG="localhost/offsec-${PROFILE}:$(date +%Y%m%d)"
     OUT="${EXPORT_DIR}/offsec-${PROFILE}-${VERSION}-$(date +%Y%m%d).tar"
 
     podman image exists "$IMAGE" || {
@@ -156,16 +174,27 @@ export_image() {
     mkdir -p "$EXPORT_DIR"
     echo -e "${BLUE}[*]${NC} Exporting ${IMAGE} → ${OUT}"
 
-    # Save both tags so the date-stamped snapshot survives the transfer.
-    local SAVE_ARGS=("$IMAGE")
-    if podman image exists "$DATE_TAG"; then
-        SAVE_ARGS+=("$DATE_TAG")
+    # Export every tag that actually points at this image (version + the
+    # build-day snapshot), so a later-day export keeps the right date tag.
+    local SAVE_TAGS=()
+    while IFS= read -r TAG; do
+        if [[ "$TAG" == "localhost/offsec-${PROFILE}:"* ]]; then
+            SAVE_TAGS+=("$TAG")
+        fi
+    done < <(podman image inspect "$IMAGE" --format '{{range .RepoTags}}{{println .}}{{end}}')
+    if [[ ${#SAVE_TAGS[@]} -eq 0 ]]; then
+        SAVE_TAGS=("$IMAGE")
     fi
 
-    if podman save --format docker-archive -o "$OUT" "${SAVE_ARGS[@]}"; then
+    # Write to a temp file and move into place: podman save refuses to
+    # overwrite an existing archive, and a failed save must not clobber one.
+    local TMP_OUT="${OUT}.tmp.$$"
+    if podman save --format docker-archive -o "$TMP_OUT" "${SAVE_TAGS[@]}"; then
+        mv -f "$TMP_OUT" "$OUT"
         echo -e "${GREEN}[✓]${NC} Exported: ${OUT}"
         echo -e "${BLUE}[*]${NC} Import on target: $0 import ${OUT}"
     else
+        rm -f "$TMP_OUT"
         echo -e "${RED}[ERROR]${NC} Export failed"
         exit 1
     fi
@@ -181,7 +210,7 @@ import_image() {
     echo -e "${BLUE}[*]${NC} Importing ${TAR}..."
     if podman load -i "$TAR"; then
         echo -e "${GREEN}[✓]${NC} Import complete"
-        list
+        list || true
     else
         echo -e "${RED}[ERROR]${NC} Import failed"
         exit 1
