@@ -34,7 +34,13 @@ import (
 	"github.com/CR1MS0N-Operator/nightforge/internal/audit"
 )
 
+const version = "0.2.0"
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		fmt.Println("auditctl", version)
+		return
+	}
 	os.Exit(run())
 }
 
@@ -52,6 +58,7 @@ func run() int {
 		failOn     = flag.String("fail-on", "high", "exit 1 if any finding is at or above this severity (use 'none' to always exit 0)")
 		baseline   = flag.String("baseline", "", "earlier JSON report to diff against")
 		probe      = flag.String("probe", "", "comma-separated name=url loopback endpoints to probe (default: NightForge services)")
+		provenance = flag.String("provenance", "", "JSON object or path to a JSON file recorded under 'provenance' in the report (kind, model, model_seed, prompt_sha256, ...)")
 		timeout    = flag.Duration("timeout", 15*time.Second, "timeout for each external command")
 		list       = flag.Bool("list", false, "list the checks and exit")
 	)
@@ -98,6 +105,15 @@ func run() int {
 	}
 
 	rep := audit.Run(opts)
+
+	if *provenance != "" {
+		p, err := parseProvenance(*provenance)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "auditctl: --provenance:", err)
+			return 2
+		}
+		rep.Provenance = p
+	}
 
 	var diff *audit.Diff
 	var base *audit.Report
@@ -170,6 +186,11 @@ func write(dir string, rep *audit.Report, diff *audit.Diff, min audit.Severity, 
 		"audit-" + stamp + ".json": js, "latest.json": js,
 		"audit-" + stamp + ".md": []byte(md.String()), "latest.md": []byte(md.String()),
 	}
+	if rep.Provenance != nil {
+		if pj, err := json.MarshalIndent(rep.Provenance, "", "  "); err == nil {
+			files["provenance.json"] = append(pj, '\n')
+		}
+	}
 	if baselineName != "" {
 		files[baselineName] = baselineJSON
 	}
@@ -190,6 +211,27 @@ func write(dir string, rep *audit.Report, diff *audit.Diff, min audit.Severity, 
 	}
 	fmt.Fprintf(os.Stderr, "auditctl: wrote %s\n", filepath.Join(dir, "audit-"+stamp+".{json,md}"))
 	return nil
+}
+
+// parseProvenance reads provenance either inline (a JSON object) or from a
+// file path, so wrappers and operators can record model/prompt/seed without
+// hand-editing reports.
+func parseProvenance(s string) (*audit.Provenance, error) {
+	var data []byte
+	if st, err := os.Stat(s); err == nil && !st.IsDir() {
+		var err error
+		data, err = os.ReadFile(s)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		data = []byte(s)
+	}
+	var p audit.Provenance
+	if err := json.Unmarshal(data, &p); err != nil {
+		return nil, fmt.Errorf("%v", err)
+	}
+	return &p, nil
 }
 
 // writePrivate replaces path with a new 0600 file. It writes a temp file in

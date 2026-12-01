@@ -69,3 +69,28 @@ func TestWriteArchivesBaseline(t *testing.T) {
 		t.Error("latest.json was not replaced by the current report")
 	}
 }
+
+func TestParseProvenanceFileAndInline(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "prov.json")
+	if err := os.WriteFile(f, []byte(`{"kind":"deep-dive","model":"lfm","model_seed":"1"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := parseProvenance(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Kind != "deep-dive" || p.Model != "lfm" || p.ModelSeed != "1" {
+		t.Errorf("file provenance = %+v", p)
+	}
+	p2, err := parseProvenance(`{"kind":"auditctl"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p2.Kind != "auditctl" {
+		t.Errorf("inline provenance = %+v", p2)
+	}
+	if _, err := parseProvenance(`{bad json`); err == nil {
+		t.Error("bad JSON accepted")
+	}
+}

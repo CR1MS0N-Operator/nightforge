@@ -41,6 +41,8 @@ auditctl --repos ~/Projects/c4 --only repo --format json
 | `--fail-on high` | exit 1 when a finding reaches this severity; `none` always exits 0 |
 | `--probe name=url,...` | loopback endpoints to probe instead of the NightForge defaults |
 | `--home` | home directory to audit (default: yours) |
+| `--provenance json-or-file` | record who ran the audit and with what model/prompt/seed; embedded in the report and copied to `provenance.json` in `--out` |
+| `--version` | print the auditctl version |
 
 Exit status: 0 clean, 1 a finding at or above `--fail-on`, 2 usage error.
 
@@ -52,6 +54,44 @@ with `SECURITY_AUDIT_OUT`), audits repositories directly under `~/Projects` when
 that directory exists (override with `SECURITY_AUDIT_REPOS_UNDER`), and passes
 `--fail-on none` so evidence collection does not stop on findings. It adds
 `--baseline latest.json` automatically when a previous report exists.
+
+### Provenance and reproducibility
+
+Every wrapper run records who ran it and with what, so a report can be tied
+back to the exact pipeline that produced it. The wrapper assembles a
+`provenance` record and hands it to auditctl, which embeds it in the report
+JSON and writes `provenance.json` into the run directory. Fields come from
+flags or `SECURITY_AUDIT_*` environment variables (flags win):
+
+| Field | Flag | Environment |
+|---|---|---|
+| pipeline kind (`auditctl`, `deep-dive`) | `--kind` | `SECURITY_AUDIT_KIND` |
+| pinned model | `--model` | `SECURITY_AUDIT_MODEL` |
+| pinned model seed/temperature | `--model-seed` | `SECURITY_AUDIT_MODEL_SEED` |
+| fixed prompt template | `--prompt-file` | `SECURITY_AUDIT_PROMPT_FILE` |
+| collector/reviewer role labels | `--collector`, `--reviewer` | `SECURITY_AUDIT_COLLECTOR`, `SECURITY_AUDIT_REVIEWER` |
+
+`--archive-reviewer FILE` is a flag-only mode: it files `FILE` as
+`reviewer-<run-id>.md` next to the latest run's evidence without re-running
+the audit.
+
+The wrapper also records the nightforge git revision, both tool versions, a
+run id, and the SHA-256 of the prompt file when one is given, so two runs with
+the same inputs can be checked for drift. `--reviewer-report FILE` copies a
+reviewer model's narrative report into the run directory as it runs.
+
+To make a run reproducible, pin the model and seed, point `--prompt-file` at
+the fixed template the skill ships, and record the same values every run.
+`auditctl` itself is deterministic: same machine, same checks, same order.
+
+Two layers exist on purpose, and `runs/` is the auditctl layer only:
+
+- **Broad sweep (this tool):** `auditctl` / `local-agent-audit`, reproducible,
+  weekly or on demand. Deterministic checks, JSON evidence, baseline diffs.
+- **Targeted deep-dives:** hand-written prompt rounds against one class at a
+  time, with live proof-of-concept where the operator allows it. They are
+  ad-hoc, not reproducible, and their reports live loose in
+  `~/security-audit/` — index them in `AUDIT-LOG.md`, not in `runs/`.
 
 The intended split is a collector model running only this read-only command, a
 reviewer model assessing `latest.md` and `latest.json`, and the operator running
