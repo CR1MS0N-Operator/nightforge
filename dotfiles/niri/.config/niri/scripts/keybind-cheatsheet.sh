@@ -223,7 +223,7 @@ cat > "$CHEATSHEET" << HTML
     <table>
         <tr><th>Alias</th><th>Expands to</th></tr>
         <tr><td><span class="k">gs / ga / gc / gp / gl</span></td><td class="cmd">git status / add / commit / push / log</td></tr>
-        <tr><td><span class="k">ts</span></td><td class="cmd">tmux session picker</td></tr>
+        <tr><td><span class="k">ts</span></td><td class="cmd">base tmux workspace; ts &lt;name&gt; opens engagement</td></tr>
         <tr><td><span class="k">ta / tl / tn</span></td><td class="cmd">tmux attach / list / new</td></tr>
     </table>
 

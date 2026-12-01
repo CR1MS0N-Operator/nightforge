@@ -32,12 +32,22 @@ fi
 
 ENGAGE_ROOT="$(realpath -m "${NIGHTFORGE_ENGAGE_ROOT:-$HOME/engage}")"
 mkdir -p "$ENGAGE_ROOT"
-if [[ -e "$ENGAGE_ROOT/current" && ! -L "$ENGAGE_ROOT/current" ]]; then
+if [[ -e "$ENGAGE_ROOT/current" && ! -L "$ENGAGE_ROOT/current" && ! -d "$ENGAGE_ROOT/current" ]]; then
   echo "Cannot activate engagement: $ENGAGE_ROOT/current exists and is not a symlink" >&2
   exit 1
 fi
 
 "$SCRIPT_DIR/create-engagement.sh" "$@"
+
+if [[ -e "$ENGAGE_ROOT/current" && ! -L "$ENGAGE_ROOT/current" ]]; then
+  ARCHIVE_ROOT="$ENGAGE_ROOT/archive"
+  ARCHIVE_DIR="$ARCHIVE_ROOT/current-$(date +%Y%m%d-%H%M%S)-$$"
+  mkdir -p "$ARCHIVE_ROOT"
+  chmod 700 "$ARCHIVE_ROOT" 2>/dev/null || true
+  mv "$ENGAGE_ROOT/current" "$ARCHIVE_DIR"
+  echo "Migrated legacy current directory to: $ARCHIVE_DIR" >&2
+fi
+
 ln -sfn "$ENGAGE_ROOT/$NAME" "$ENGAGE_ROOT/current"
 
 echo "Current engagement: $ENGAGE_ROOT/current -> $ENGAGE_ROOT/$NAME"

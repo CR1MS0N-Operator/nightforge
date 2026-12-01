@@ -83,7 +83,13 @@ alias research='cd ~/Github/security-research'
 stow() { command stow --dir "$NIGHTFORGE_ROOT/dotfiles" --target "$HOME" "$@"; }
 
 # Tmux shortcuts
-ts() { "$NIGHTFORGE_ROOT/scripts/tmux-session.sh" "$@"; }
+ts() {
+  if [[ $# -eq 0 ]]; then
+    "$NIGHTFORGE_ROOT/scripts/tmux-layout.sh"
+  else
+    "$NIGHTFORGE_ROOT/scripts/tmux-session.sh" "$@"
+  fi
+}
 alias ta='tmux attach -t'
 alias tl='tmux list-sessions'
 alias tn='tmux new-session -s'

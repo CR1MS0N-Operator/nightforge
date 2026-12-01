@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$REPO_ROOT"
 
 usage() {
@@ -137,7 +137,7 @@ fi
 echo
 echo "[*] Installation complete."
 echo "[*] Next steps:"
-echo "    1) scripts/apply-dotfiles.sh"
-echo "    2) $NIGHTFORGE_ROOT/scripts/engagement/init-engagement.sh <name> [target]"
-echo "    3) $NIGHTFORGE_ROOT/scripts/tmux-engage.sh <name>"
+printf '    1) %q\n' "$REPO_ROOT/scripts/apply-dotfiles.sh"
+printf '    2) %q <name> [target]\n' "$NIGHTFORGE_ROOT/scripts/engagement/init-engagement.sh"
+printf '    3) %q <name>\n' "$NIGHTFORGE_ROOT/scripts/tmux-engage.sh"
 
