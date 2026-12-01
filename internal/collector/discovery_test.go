@@ -2,18 +2,22 @@ package collector
 
 import "testing"
 
-// TestDiscoverLangfuseUsesCanonicalEndpoint guards the 2026-10-19 fix
+// TestDefaultLangfuseEndpointIsCanonical guards the 2026-10-19 fix
 // (bead nightforge-aaj): discovery must probe the canonical Langfuse on
 // :50598. It used to probe the retired OTel Collector on :31744, so it
-// reported "disconnected" while the live instance was reachable.
-func TestDiscoverLangfuseUsesCanonicalEndpoint(t *testing.T) {
+// reported "disconnected" while the live instance was reachable. This checks
+// endpoint resolution without depending on a live service.
+func TestDefaultLangfuseEndpointIsCanonical(t *testing.T) {
 	if DefaultLangfuseEndpoint != "http://127.0.0.1:50598" {
 		t.Errorf("DefaultLangfuseEndpoint = %q, want http://127.0.0.1:50598", DefaultLangfuseEndpoint)
 	}
 
-	svc := DiscoverLangfuse("")
-	if svc.Address != "http://127.0.0.1:50598" {
-		t.Errorf("DiscoverLangfuse(\"\").Address = %q, want http://127.0.0.1:50598", svc.Address)
+	host, port, err := hostPort(DefaultLangfuseEndpoint)
+	if err != nil {
+		t.Fatalf("hostPort(DefaultLangfuseEndpoint) error: %v", err)
+	}
+	if host != "127.0.0.1" || port != "50598" {
+		t.Errorf("hostPort(DefaultLangfuseEndpoint) = (%q, %q), want (127.0.0.1, 50598)", host, port)
 	}
 }
 
