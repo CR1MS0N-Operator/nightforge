@@ -126,3 +126,4 @@ package-lock.json
 
 # Prebuilt containerctl binary (go build -o bin/containerctl ./cmd/containerctl)
 bin/containerctl
+bin/.containerctl-dev

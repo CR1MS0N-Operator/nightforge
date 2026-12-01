@@ -84,14 +84,15 @@ Update the `version` constant in `cmd/containerctl/main.go` to bump versions.
 ```
 
 The commands are implemented in Go (`cmd/containerctl`); `container.sh` is a
-thin wrapper. With a Go toolchain on PATH the wrapper runs the CLI via
-`go run`, so source edits take effect immediately. On an air-gapped target
-without Go, build a static binary beforehand and copy it with the repo:
+thin wrapper. With a working Go toolchain the wrapper builds the CLI and runs
+the binary directly, so container exit codes pass through unchanged. On an
+air-gapped target without Go — or where `go build` fails — the wrapper falls
+back to a prebuilt binary; build one beforehand and copy it with the repo:
 
 ```bash
 go build -o bin/containerctl ./cmd/containerctl
-# on the target: the wrapper falls back to bin/containerctl (or set
-# NIGHTFORGE_CONTAINERCTL=/path/to/containerctl)
+# on the target: the wrapper uses bin/containerctl, or set
+# NIGHTFORGE_CONTAINERCTL=/path/to/containerctl
 ```
 
 ## Design Principles
