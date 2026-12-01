@@ -122,15 +122,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func merge(tmpDir, lastUpdated string, periodDays int) (output, error) {
-	perModel, err := readJSONFiles[perModelInput](filepath.Join(tmpDir, "pm.*.json"))
+	perModel, err := readJSONFiles[perModelInput](tmpDir, "pm.")
 	if err != nil {
 		return output{}, err
 	}
-	daily, err := readJSONFiles[dailyInput](filepath.Join(tmpDir, "dy.*.json"))
+	daily, err := readJSONFiles[dailyInput](tmpDir, "dy.")
 	if err != nil {
 		return output{}, err
 	}
-	totals, err := readJSONFiles[totalsInput](filepath.Join(tmpDir, "tt.*.json"))
+	totals, err := readJSONFiles[totalsInput](tmpDir, "tt.")
 	if err != nil {
 		return output{}, err
 	}
@@ -148,10 +148,20 @@ func merge(tmpDir, lastUpdated string, periodDays int) (output, error) {
 	}, nil
 }
 
-func readJSONFiles[T any](pattern string) ([]T, error) {
-	paths, err := filepath.Glob(pattern)
+func readJSONFiles[T any](dir, prefix string) ([]T, error) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read %s: %w", dir, err)
+	}
+	paths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, prefix) && strings.HasSuffix(name, ".json") {
+			paths = append(paths, filepath.Join(dir, name))
+		}
 	}
 	sort.Strings(paths)
 	rows := make([]T, 0)
@@ -203,7 +213,7 @@ func mergePerModel(rows []perModelInput) []perModelOutput {
 
 	out := make([]perModelOutput, 0, len(merged))
 	for _, item := range merged {
-		item.CostUSD = round6(item.CostUSD)
+		item.CostUSD = roundCost(item.CostUSD)
 		if item.provider != "" {
 			provider := item.provider
 			item.Provider = &provider
@@ -248,7 +258,7 @@ func mergeDaily(rows []dailyInput) []dailyOutput {
 	out := make([]dailyOutput, 0, len(dates))
 	for _, date := range dates {
 		row := *merged[date]
-		row.CostUSD = round6(row.CostUSD)
+		row.CostUSD = roundCost(row.CostUSD)
 		out = append(out, row)
 	}
 	return out
@@ -263,7 +273,7 @@ func mergeTotals(rows []totalsInput) totalsOutput {
 		cost += row.TotalCostUSD
 		total.TotalSessions += row.TotalSessions
 	}
-	total.TotalCostUSD = round6(cost)
+	total.TotalCostUSD = roundCost(cost)
 	return total
 }
 
@@ -274,6 +284,6 @@ func providerString(provider *string) string {
 	return *provider
 }
 
-func round6(value float64) float64 {
-	return math.Round(value*1_000_000) / 1_000_000
+func roundCost(value float64) float64 {
+	return math.Round(value*1_000_000_000) / 1_000_000_000
 }

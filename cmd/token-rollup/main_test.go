@@ -85,6 +85,27 @@ func TestMergeCombinesProfilesByModelAndProvider(t *testing.T) {
 	}
 }
 
+func TestMergeHandlesBracketedTempDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "[ssd]")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeJSON(t, filepath.Join(dir, "pm.1.json"), []perModelInput{{Model: "model-x", TokensIn: 7, CostUSD: 0.0000004, Requests: 1, Sessions: 1}})
+	writeJSON(t, filepath.Join(dir, "dy.1.json"), []dailyInput{{Date: "2026-12-01", TokensIn: 7, CostUSD: 0.0000004, Sessions: 1}})
+	writeJSON(t, filepath.Join(dir, "tt.1.json"), []totalsInput{{TotalTokensIn: 7, TotalTokensOut: 3, TotalCostUSD: 0.0000004, TotalSessions: 1}})
+
+	got, err := merge(dir, "2026-12-01T00:00:00Z", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Totals.TotalTokensIn != 7 || got.Totals.TotalCostUSD != 0.0000004 {
+		t.Fatalf("totals = %+v", got.Totals)
+	}
+	if len(got.PerModel) != 1 || got.PerModel[0].CostUSD != 0.0000004 {
+		t.Fatalf("per_model = %+v", got.PerModel)
+	}
+}
+
 func TestRunWritesCurrentJSON(t *testing.T) {
 	dir := t.TempDir()
 	writeJSON(t, filepath.Join(dir, "pm.1.json"), []perModelInput{{Model: "model-x", Provider: "alpha", TokensIn: 7, CostUSD: 0.01, Requests: 1, Sessions: 1}})
