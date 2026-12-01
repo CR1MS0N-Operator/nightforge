@@ -5,16 +5,39 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 <engagement-name> [target]" >&2
+usage() {
+  echo "Usage: $0 <engagement-name> [target] [--force]" >&2
+}
+
+POSITIONAL=()
+for arg in "$@"; do
+  case "$arg" in
+    --force) ;;
+    -h|--help) usage; exit 0 ;;
+    -*) echo "Unknown option: $arg" >&2; usage; exit 1 ;;
+    *) POSITIONAL+=("$arg") ;;
+  esac
+done
+
+if [[ ${#POSITIONAL[@]} -lt 1 || ${#POSITIONAL[@]} -gt 2 ]]; then
+  usage
   exit 1
 fi
 
-NAME="$1"
-"$SCRIPT_DIR/create-engagement.sh" "$@"
+NAME="${POSITIONAL[0]}"
+if [[ "$NAME" == "current" || ! "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+  echo "Invalid or reserved engagement name: $NAME" >&2
+  exit 1
+fi
 
-ENGAGE_ROOT="${NIGHTFORGE_ENGAGE_ROOT:-$HOME/engage}"
+ENGAGE_ROOT="$(realpath -m "${NIGHTFORGE_ENGAGE_ROOT:-$HOME/engage}")"
 mkdir -p "$ENGAGE_ROOT"
+if [[ -e "$ENGAGE_ROOT/current" && ! -L "$ENGAGE_ROOT/current" ]]; then
+  echo "Cannot activate engagement: $ENGAGE_ROOT/current exists and is not a symlink" >&2
+  exit 1
+fi
+
+"$SCRIPT_DIR/create-engagement.sh" "$@"
 ln -sfn "$ENGAGE_ROOT/$NAME" "$ENGAGE_ROOT/current"
 
 echo "Current engagement: $ENGAGE_ROOT/current -> $ENGAGE_ROOT/$NAME"

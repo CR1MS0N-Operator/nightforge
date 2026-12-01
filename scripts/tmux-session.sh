@@ -4,7 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENGAGE_ROOT="${NIGHTFORGE_ENGAGE_ROOT:-$HOME/engage}"
+ENGAGE_ROOT="$(realpath -m "${NIGHTFORGE_ENGAGE_ROOT:-$HOME/engage}")"
 
 choose_session() {
   local options=("base")
@@ -18,7 +18,7 @@ choose_session() {
   done
   shopt -u nullglob
 
-  if [[ ! -t 1 ]] || ! command -v fzf >/dev/null 2>&1; then
+  if [[ ! -t 0 ]] || ! command -v fzf >/dev/null 2>&1; then
     echo "Available tmux sessions:" >&2
     printf '  %s\n' "${options[@]}" >&2
     return 1

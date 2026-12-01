@@ -53,7 +53,6 @@ See [modules/container/scripts/container.sh](../modules/container/scripts/contai
 
 ## Post-Install
 
-1. Restart your shell
-2. Run `new-engagement <name> [target]` to initialize your first engagement
-3. Run `scripts/tmux-engage.sh <name>` for the engagement workspace
-4. See [TROUBLESHOOTING.md](../TROUBLESHOOTING.md) if issues arise
+1. From the repository directory, run `scripts/engagement/init-engagement.sh <name> [target]` to initialize your first engagement
+2. Run `scripts/tmux-engage.sh <name>` for the engagement workspace
+3. See [TROUBLESHOOTING.md](../TROUBLESHOOTING.md) if issues arise

@@ -46,7 +46,7 @@ mitre view
 ### Engagement Workflow
 ```bash
 # Initialize engagement
-new-engagement acme-corp 192.168.X.0/24
+./scripts/engagement/init-engagement.sh acme-corp 192.168.X.0/24
 
 # Terminal detects automatically:
 [⚡] ENGAGEMENT: acme-corp (active)

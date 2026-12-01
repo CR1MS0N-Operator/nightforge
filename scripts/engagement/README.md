@@ -34,12 +34,14 @@ It is idempotent: existing metadata and notes are kept unless `--force` is used.
 
 ## init-engagement.sh
 
-`new-engagement` is the user-facing alias for `init-engagement.sh` after dotfiles
-are installed. It creates the engagement and points `~/engage/current` at it:
+`init-engagement.sh` creates the engagement and points `~/engage/current` at it:
 
 ```bash
-new-engagement acme-corp-2026 192.0.2.0/24
+./scripts/engagement/init-engagement.sh acme-corp-2026 192.0.2.0/24
 ```
+
+If your interactive shell sources the zsh aliases, `new-engagement` is a convenience
+function for the same initializer.
 
 ## tmux workspace
 
@@ -56,6 +58,8 @@ For the base operator session instead, use:
 ```
 
 ## Directory roots
+
+`current` is a reserved engagement name because `~/engage/current` is the active-engagement pointer. Relative root overrides are resolved to absolute paths before directories and links are created.
 
 Override the standard roots with environment variables when needed:
 

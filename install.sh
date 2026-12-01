@@ -125,21 +125,19 @@ fi
 mkdir -p "$HOME/engage" "$HOME/loot" "$HOME/notes" "$HOME/exploitdev" "$HOME/projects"
 chmod 700 "$HOME/loot" || true
 
-if [[ ! -x "$NIGHTFORGE_ROOT/scripts/engagement/init-engagement.sh" ]]; then
-  if [[ -e "$NIGHTFORGE_ROOT" && ! -L "$NIGHTFORGE_ROOT" ]]; then
-    echo "Cannot link NightForge root: $NIGHTFORGE_ROOT exists and is not a NightForge checkout" >&2
-    exit 1
-  fi
+if [[ -L "$NIGHTFORGE_ROOT" || ! -e "$NIGHTFORGE_ROOT" ]]; then
   mkdir -p "$(dirname "$NIGHTFORGE_ROOT")"
   ln -sfn "$REPO_ROOT" "$NIGHTFORGE_ROOT"
   echo "[*] Linked NightForge root: $NIGHTFORGE_ROOT -> $REPO_ROOT"
+elif [[ ! -x "$NIGHTFORGE_ROOT/scripts/engagement/init-engagement.sh" ]]; then
+  echo "Cannot link NightForge root: $NIGHTFORGE_ROOT exists and is not a NightForge checkout" >&2
+  exit 1
 fi
 
 echo
 echo "[*] Installation complete."
 echo "[*] Next steps:"
 echo "    1) scripts/apply-dotfiles.sh"
-echo "    2) Restart shell"
-echo "    3) new-engagement <name> [target]"
-echo "    4) scripts/tmux-engage.sh <name>"
+echo "    2) $NIGHTFORGE_ROOT/scripts/engagement/init-engagement.sh <name> [target]"
+echo "    3) $NIGHTFORGE_ROOT/scripts/tmux-engage.sh <name>"
 

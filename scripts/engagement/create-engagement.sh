@@ -37,8 +37,8 @@ if [[ -z "$NAME" ]]; then
   exit 1
 fi
 
-if [[ ! "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
-  echo "Invalid engagement name: $NAME" >&2
+if [[ "$NAME" == "current" || ! "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+  echo "Invalid or reserved engagement name: $NAME" >&2
   exit 1
 fi
 
@@ -47,10 +47,10 @@ if [[ "$TARGET" == *$'\n'* || "$TARGET" == *$'\r'* ]]; then
   exit 1
 fi
 
-ENGAGE_ROOT="${NIGHTFORGE_ENGAGE_ROOT:-$HOME/engage}"
-LOOT_ROOT="${NIGHTFORGE_LOOT_ROOT:-$HOME/loot}"
-NOTES_ROOT="${NIGHTFORGE_NOTES_ROOT:-$HOME/notes}"
-EXPLOITDEV_ROOT="${NIGHTFORGE_EXPLOITDEV_ROOT:-$HOME/exploitdev}"
+ENGAGE_ROOT="$(realpath -m "${NIGHTFORGE_ENGAGE_ROOT:-$HOME/engage}")"
+LOOT_ROOT="$(realpath -m "${NIGHTFORGE_LOOT_ROOT:-$HOME/loot}")"
+NOTES_ROOT="$(realpath -m "${NIGHTFORGE_NOTES_ROOT:-$HOME/notes}")"
+EXPLOITDEV_ROOT="$(realpath -m "${NIGHTFORGE_EXPLOITDEV_ROOT:-$HOME/exploitdev}")"
 
 ENGAGE_DIR="$ENGAGE_ROOT/$NAME"
 LOOT_DIR="$LOOT_ROOT/$NAME"
@@ -68,8 +68,8 @@ ensure_symlink() {
   elif [[ -d "$path" ]]; then
     echo "Keeping existing directory instead of symlink: $path" >&2
   else
-    rm -f "$path"
-    ln -s "$target" "$path"
+    printf 'Cannot create compatibility link: %s already exists\n' "$path" >&2
+    return 1
   fi
 }
 
