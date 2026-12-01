@@ -11,6 +11,7 @@ require("hypr.monitors")
 require("hypr.input")
 require("hypr.bindings")
 require("hypr.looknfeel")
+require("hypr.windowrules")
 require("hypr.autostart")
 
 -- Toggle config flags dynamically.

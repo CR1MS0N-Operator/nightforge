@@ -1,8 +1,12 @@
 {
   // NightForge entries for the Omarchy menu.
-  "nightforge": {"icon":"󰚩","label":"NightForge"},
-  "nightforge.engagement": {"icon":"󰈔","label":"Engagement context","action":"omarchy-launch-or-focus-tui "engagement-edit""},
-  "nightforge.containers": {"icon":"","label":"Containers","action":"omarchy-launch-or-focus-tui "podman ps""},
-  "nightforge.wallpaper": {"icon":"","label":"Rotate wallpaper","action":"uwsm-app -- ~/.local/bin/wallpaper-rotate.sh"},
-  "nightforge.focus": {"icon":"󰉩","label":"Focus mode","action":"omarchy-launch-or-focus-tui "focus-mode""}
+  // Entries whose `when` guard fails (tool not installed) stay hidden.
+  // All TUIs launch with the TUI.float app-id so Omarchy floats and centers them.
+  "tools": {"icon":"󰒓","label":"Operator tools"},
+  "tools.lazygit": {"icon":"","label":"Lazygit","description":"Git TUI — stage, commit, rebase, review","action":"omarchy-launch-or-focus-tui --app-id=TUI.float lazygit","when":"command -v lazygit >/dev/null 2>&1"},
+  "tools.lazydocker": {"icon":"","label":"Lazydocker","description":"Container TUI — pods, images, logs","action":"omarchy-launch-or-focus-tui --app-id=TUI.float lazydocker","when":"command -v lazydocker >/dev/null 2>&1"},
+  "tools.btop": {"icon":"","label":"btop","description":"System monitor — CPU, GPU, memory, network","action":"omarchy-launch-or-focus-tui --app-id=TUI.float btop","when":"command -v btop >/dev/null 2>&1"},
+  "tools.yazi": {"icon":"","label":"Yazi","description":"Terminal file manager","action":"omarchy-launch-or-focus-tui --app-id=TUI.float yazi","when":"command -v yazi >/dev/null 2>&1"},
+  "tools.lazysql": {"icon":"","label":"LazySQL","description":"Database TUI","action":"omarchy-launch-or-focus-tui --app-id=TUI.float lazysql","when":"command -v lazysql >/dev/null 2>&1"},
+  "tools.k9s": {"icon":"󱃾","label":"k9s","description":"Kubernetes TUI","action":"omarchy-launch-or-focus-tui --app-id=TUI.float k9s","when":"command -v k9s >/dev/null 2>&1"}
 }
