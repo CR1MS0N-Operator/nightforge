@@ -11,6 +11,7 @@ set -euo pipefail
 # sessions from the dashboard.
 
 OUT="${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/tokens/current.json"
+mkdir -p "$(dirname "$OUT")"
 NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 DAYS=30
 TMPDIR=$(mktemp -d)
@@ -51,7 +52,7 @@ for DB in "$HOME"/.hermes/profiles/*/state.db; do
     LEFT JOIN session_model_usage sm ON sm.session_id = s.id
     WHERE s.started_at > unixepoch('now', '-$DAYS days')
       AND (s.input_tokens > 0 OR sm.input_tokens > 0)
-    GROUP BY s.model
+    GROUP BY s.model, COALESCE(sm.billing_provider, s.billing_provider)
     ORDER BY tokens_in DESC;
   " > "$PM" 2>/dev/null || true
 
@@ -118,25 +119,23 @@ per_model = load_rows(f"{tmpdir}/pm.*.json")
 daily = load_rows(f"{tmpdir}/dy.*.json")
 totals = load_rows(f"{tmpdir}/tt.*.json")
 
-# Merge per-model: sum numerics, keep provider of the row with most sessions
+# Merge per model/provider: sum numerics for the same provider+model pair
 merged = {}
 for m in per_model:
-    key = m.get('model')
-    if not key:
+    model = m.get('model')
+    if not model:
         continue
+    provider = m.get('provider') or ''
+    key = (model, provider)
     cur = merged.setdefault(key, {
-        'model': key, 'tokens_in': 0, 'tokens_out': 0, 'cache_read': 0,
-        'cache_write': 0, 'reasoning': 0, 'cost_usd': 0.0,
-        'sessions': 0, 'provider': None, '_top_sessions': 0,
+        'model': model, 'provider': provider or None, 'tokens_in': 0,
+        'tokens_out': 0, 'cache_read': 0, 'cache_write': 0,
+        'reasoning': 0, 'cost_usd': 0.0, 'sessions': 0,
     })
     for field in ('tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'reasoning'):
         cur[field] += int(m.get(field, 0) or 0)
     cur['cost_usd'] += float(m.get('cost_usd', 0) or 0)
     cur['sessions'] += int(m.get('sessions', 0) or 0)
-    prov = m.get('provider')
-    if prov and int(m.get('sessions', 0) or 0) >= cur['_top_sessions']:
-        cur['provider'] = prov
-        cur['_top_sessions'] = int(m.get('sessions', 0) or 0)
 
 per_model_out = []
 for key in sorted(merged, key=lambda k: merged[k]['tokens_in'], reverse=True):

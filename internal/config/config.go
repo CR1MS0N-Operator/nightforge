@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 )
 
+// dataDirEnv is shared with scripts/harness/.
+const dataDirEnv = "NIGHTFORGE_DATA_DIR"
+
 // Config holds TETHER harness control plane configuration.
 type Config struct {
 	ListenAddr string         `json:"listen_addr"`
@@ -73,7 +76,7 @@ func DefaultConfig() *Config {
 }
 
 func defaultDataDir(home string) string {
-	if dir := os.Getenv("NIGHTFORGE_DATA_DIR"); dir != "" {
+	if dir := os.Getenv(dataDirEnv); dir != "" {
 		return dir
 	}
 	if home == "" {
@@ -99,6 +102,9 @@ func Load() *Config {
 	if err := json.Unmarshal(data, cfg); err != nil {
 		log.Printf("config: parse error, using defaults: %v", err)
 		return cfg
+	}
+	if dir := os.Getenv(dataDirEnv); dir != "" {
+		cfg.DataDir = dir
 	}
 
 	log.Printf("config: loaded from %s", configPath)

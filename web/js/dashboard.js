@@ -419,8 +419,8 @@ function renderLayerDetailTable(tab, items) {
       </table></div>`;
     case "l6":
       return `<div class="table-responsive"><table class="table table-striped mb-0">
-        <thead><tr><th>Name</th><th>Status</th><th>Duration</th><th>Error</th></tr></thead>
-        <tbody>${items.map(i => `<tr><td>${esc(i.name || "")}</td><td><span class="service-pill ${i.status === "PASS" ? "badge-up" : i.status === "FAIL" ? "badge-down" : "badge-warn"}">${esc(i.status || "")}</span></td><td>${i.duration ? i.duration.toFixed(3) + "s" : "—"}</td><td>${esc(i.error || "—")}</td></tr>`).join("")}</tbody>
+        <thead><tr><th>Name</th><th>Status</th><th>Evaluated</th><th>Duration</th><th>Error</th></tr></thead>
+        <tbody>${items.map(i => `<tr><td>${esc(i.name || "")}</td><td><span class="service-pill ${i.status === "PASS" ? "badge-up" : i.status === "FAIL" ? "badge-down" : "badge-warn"}">${esc(i.status || "")}</span></td><td>${i.total_evaluated != null ? i.total_evaluated : "—"}</td><td>${i.duration ? i.duration.toFixed(3) + "s" : "—"}</td><td>${esc(i.error || "—")}</td></tr>`).join("")}</tbody>
       </table></div>`;
     case "l7":
       return `<div class="table-responsive"><table class="table table-striped mb-0">
@@ -487,7 +487,7 @@ function renderApiUsage() {
       <td>${r.tokens_in ? r.tokens_in.toLocaleString() : "—"}</td>
       <td>${r.tokens_out ? r.tokens_out.toLocaleString() : "—"}</td>
       <td>${r.cost != null ? "$" + r.cost.toFixed(4) : "—"}</td>
-      <td>${r.request_count ? r.request_count.toLocaleString() : "—"}</td>
+      <td>${r.sessions ? r.sessions.toLocaleString() : "—"}</td>
       <td><small class="text-muted">${esc(r.period)}</small></td>
     </tr>`).join("");
 

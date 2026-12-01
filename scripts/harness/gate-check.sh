@@ -133,6 +133,8 @@ for g in gates:
     g['total_evaluated'] = g['pass_count'] + g['fail_count']
     if g['fail_count'] > 0:
         g['status'] = 'fail'
+    elif g['total_evaluated'] == 0:
+        g['status'] = 'skip'
 
 output = {
     'gates': gates,

@@ -79,10 +79,21 @@ func TestPipelinePathsUseDataDirEnv(t *testing.T) {
 	}
 }
 
-func TestSetDataDirOverridesEnv(t *testing.T) {
+func TestDataDirEnvOverridesConfiguredDir(t *testing.T) {
 	envDir := t.TempDir()
 	configDir := t.TempDir()
 	t.Setenv(dataDirEnv, envDir)
+	SetDataDir(configDir)
+	t.Cleanup(func() { SetDataDir("") })
+
+	if got := nfDataDir(); got != envDir {
+		t.Errorf("nfDataDir() = %q, want env dir %q", got, envDir)
+	}
+}
+
+func TestSetDataDirUsedWhenEnvUnset(t *testing.T) {
+	configDir := t.TempDir()
+	t.Setenv(dataDirEnv, "")
 	SetDataDir(configDir)
 	t.Cleanup(func() { SetDataDir("") })
 
@@ -141,6 +152,12 @@ func TestPipelineCollectorsReadRepoOutputs(t *testing.T) {
 	if gates[1].Status != "FAIL" || !strings.Contains(gates[1].Error, "2 gate checks failed") {
 		t.Errorf("gate[1] = %+v, want FAIL with error", gates[1])
 	}
+	if gates[0].PassCount != 4 || gates[0].FailCount != 0 || gates[0].TotalEvaluated != 4 {
+		t.Errorf("gate[0] counts = %+v, want pass=4 fail=0 evaluated=4", gates[0])
+	}
+	if gates[1].PassCount != 1 || gates[1].FailCount != 2 || gates[1].TotalEvaluated != 3 {
+		t.Errorf("gate[1] counts = %+v, want pass=1 fail=2 evaluated=3", gates[1])
+	}
 
 	snapshots := GetSnapshots()
 	if len(snapshots) != 1 {
@@ -168,7 +185,7 @@ func TestGetUsageReadsTokenTrackerOutput(t *testing.T) {
 	if first.Provider != "alpha" || first.Model != "model-a" || first.Period != "month" {
 		t.Errorf("unexpected first usage record: %+v", first)
 	}
-	if first.TokensIn != 100 || first.TokensOut != 25 || first.Cost != 0.5 || first.RequestCount != 1 {
+	if first.TokensIn != 100 || first.TokensOut != 25 || first.Cost != 0.5 || first.Sessions != 1 {
 		t.Errorf("unexpected first usage values: %+v", first)
 	}
 	if second.Provider != "beta" || second.Model != "model-b" {
@@ -194,5 +211,53 @@ func TestLayerStatusUsesLastUpdated(t *testing.T) {
 		if layer.ID == 4 && layer.LastRun != "2026-12-01T08:00:00Z" {
 			t.Errorf("L4 LastRun = %q, want pipeline last_updated", layer.LastRun)
 		}
+	}
+}
+
+func TestGetGatesMarksUnevaluatedPassAsSkip(t *testing.T) {
+	dir := t.TempDir()
+	gatesDir := filepath.Join(dir, "gates")
+	if err := os.MkdirAll(gatesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	contents := `{"gates":[{"id":"G1","name":"Impact","status":"pass","pass_count":0,"fail_count":0,"total_evaluated":0}],"proposal_results":[],"total_proposals_evaluated":0,"last_updated":"2026-12-01T08:10:00Z"}`
+	if err := os.WriteFile(filepath.Join(gatesDir, "gates.json"), []byte(contents), 0644); err != nil {
+		t.Fatal(err)
+	}
+	useDataDir(t, dir)
+
+	gates := GetGates()
+	if len(gates) != 1 {
+		t.Fatalf("GetGates() len = %d, want 1", len(gates))
+	}
+	if gates[0].Status != "SKIP" {
+		t.Errorf("gate status = %q, want SKIP", gates[0].Status)
+	}
+	if gates[0].TotalEvaluated != 0 {
+		t.Errorf("gate TotalEvaluated = %d, want 0", gates[0].TotalEvaluated)
+	}
+}
+
+func TestLayerSevenUsesSnapshotDirFallback(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "snapshots", "snap-1"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	useDataDir(t, dir)
+
+	status, lastRun := "", ""
+	for _, layer := range GetLayers() {
+		if layer.ID == 7 {
+			status, lastRun = layer.Status, layer.LastRun
+		}
+	}
+	if status != "implemented" {
+		t.Errorf("L7 status = %q, want implemented", status)
+	}
+	if lastRun == "" || lastRun == "never" {
+		t.Errorf("L7 LastRun = %q, want snapshot timestamp", lastRun)
+	}
+	if snapshots := GetSnapshots(); len(snapshots) != 1 {
+		t.Errorf("GetSnapshots() len = %d, want 1", len(snapshots))
 	}
 }

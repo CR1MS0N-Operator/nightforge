@@ -72,10 +72,13 @@ type Proposal struct {
 
 // GateResult is a parsed L6 validation gate check result.
 type GateResult struct {
-	Name     string  `json:"name"`
-	Status   string  `json:"status"` // "PASS", "FAIL", "SKIP"
-	Duration float64 `json:"duration"`
-	Error    string  `json:"error,omitempty"`
+	Name           string  `json:"name"`
+	Status         string  `json:"status"` // "PASS", "FAIL", "SKIP"
+	PassCount      int     `json:"pass_count"`
+	FailCount      int     `json:"fail_count"`
+	TotalEvaluated int     `json:"total_evaluated"`
+	Duration       float64 `json:"duration"`
+	Error          string  `json:"error,omitempty"`
 }
 
 // Snapshot is a parsed L7 config snapshot entry.
@@ -88,13 +91,13 @@ type Snapshot struct {
 
 // UsageRecord tracks API usage for a provider/model combination over a period.
 type UsageRecord struct {
-	Provider     string  `json:"provider"`
-	Model        string  `json:"model"`
-	TokensIn     int64   `json:"tokens_in"`
-	TokensOut    int64   `json:"tokens_out"`
-	Cost         float64 `json:"cost"`
-	Period       string  `json:"period"` // "day", "week", or "month"
-	RequestCount int64   `json:"request_count"`
+	Provider  string  `json:"provider"`
+	Model     string  `json:"model"`
+	TokensIn  int64   `json:"tokens_in"`
+	TokensOut int64   `json:"tokens_out"`
+	Cost      float64 `json:"cost"`
+	Period    string  `json:"period"` // "day", "week", or "month"
+	Sessions  int64   `json:"sessions"`
 }
 
 // HistoryPoint is a time-series health snapshot stored in history.
@@ -107,9 +110,9 @@ type HistoryPoint struct {
 type AlertSeverity string
 
 const (
-	AlertWarn  AlertSeverity = "warning"
-	AlertCrit  AlertSeverity = "critical"
-	AlertInfo  AlertSeverity = "info"
+	AlertWarn AlertSeverity = "warning"
+	AlertCrit AlertSeverity = "critical"
+	AlertInfo AlertSeverity = "info"
 )
 
 // ActiveAlert represents a currently-triggered alert condition.
@@ -123,10 +126,10 @@ type ActiveAlert struct {
 
 // AlertThreshold defines a named threshold configuration.
 type AlertThreshold struct {
-	Name     string  `json:"name"`
-	Metric   string  `json:"metric"`
-	Operator string  `json:"operator"` // "gt", "lt", "eq"
-	Value    float64 `json:"value"`
+	Name     string        `json:"name"`
+	Metric   string        `json:"metric"`
+	Operator string        `json:"operator"` // "gt", "lt", "eq"
+	Value    float64       `json:"value"`
 	Severity AlertSeverity `json:"severity"`
-	Message  string  `json:"message"`
+	Message  string        `json:"message"`
 }

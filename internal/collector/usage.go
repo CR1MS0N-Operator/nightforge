@@ -54,13 +54,13 @@ func GetUsage() []model.UsageRecord {
 			modelName = "unknown"
 		}
 		records = append(records, model.UsageRecord{
-			Provider:     provider,
-			Model:        modelName,
-			TokensIn:     entry.TokensIn,
-			TokensOut:    entry.TokensOut,
-			Cost:         entry.CostUSD,
-			Period:       period,
-			RequestCount: entry.Sessions,
+			Provider:  provider,
+			Model:     modelName,
+			TokensIn:  entry.TokensIn,
+			TokensOut: entry.TokensOut,
+			Cost:      entry.CostUSD,
+			Period:    period,
+			Sessions:  entry.Sessions,
 		})
 	}
 
