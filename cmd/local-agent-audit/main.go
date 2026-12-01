@@ -3,10 +3,10 @@
 // model reads it, and the operator runs the privileged checks by hand.
 //
 // Every run records provenance — pipeline kind, pinned model and seed, prompt
-// template hash, nightforge revision and tool versions — into the auditctl
-// report and a sibling provenance.json, so two runs can be compared for
-// reproducibility. Model and prompt values come from flags or the
-// SECURITY_AUDIT_* environment variables; nothing here chooses them.
+// template hash, build revision and tool versions — passed to auditctl inline
+// so the embedded report and the provenance.json sidecar always agree. Model
+// and prompt values come from flags or the SECURITY_AUDIT_* environment
+// variables; nothing here chooses them.
 package main
 
 import (
@@ -19,7 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -31,8 +31,8 @@ const version = "0.2.0"
 func main() {
 	fs := flag.NewFlagSet("local-agent-audit", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	archiveReviewer := fs.String("archive-reviewer", "", "file a reviewer-model report into the latest run directory without re-running the audit")
-	reviewerReport := fs.String("reviewer-report", "", "copy this reviewer-model report into the run directory after auditctl finishes")
+	archiveReviewer := fs.String("archive-reviewer", "", "file a reviewer-model report into the run directory that latest.json names, without re-running the audit")
+	reviewerReport := fs.String("reviewer-report", "", "copy this reviewer-model report into the run directory after auditctl finishes, even when the audit failed")
 	kind := fs.String("kind", "", "pipeline kind recorded in provenance (e.g. auditctl, deep-dive); default SECURITY_AUDIT_KIND or auditctl")
 	model := fs.String("model", "", "pinned model name recorded in provenance (default SECURITY_AUDIT_MODEL)")
 	modelSeed := fs.String("model-seed", "", "pinned model seed/temperature recorded in provenance (default SECURITY_AUDIT_MODEL_SEED)")
@@ -61,9 +61,11 @@ func main() {
 	os.Exit(runEnv(os.Getenv, os.Stdout, os.Stderr, os.Getuid, *kind, *model, *modelSeed, *promptFile, *collector, *reviewer, *reviewerReport))
 }
 
-// archiveReviewerReport files a reviewer report next to the latest run's
-// evidence without re-running the audit: reviewer-<run-id>.md in the run
-// directory, mode 0600.
+// archiveReviewerReport files a reviewer report as reviewer-<run-id>.md next
+// to the evidence latest.json names, without re-running the audit. The run
+// id comes from latest.json itself — its provenance.run_id or its
+// started_at — never from file mtimes, so restoring an old timestamped file
+// cannot redirect the filing.
 func archiveReviewerReport(getenv func(string) string, stdout, stderr io.Writer, src string) int {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -71,18 +73,25 @@ func archiveReviewerReport(getenv func(string) string, stdout, stderr io.Writer,
 		return 2
 	}
 	outDir := envOr(getenv, "SECURITY_AUDIT_OUT", filepath.Join(home, "security-audit", "runs"))
-	stamp := latestStamp(outDir)
-	if stamp == "" {
-		fmt.Fprintln(stderr, "local-agent-audit: no audit-*.json under", outDir)
+	runID, err := latestRunID(filepath.Join(outDir, "latest.json"), outDir)
+	if err != nil {
+		fmt.Fprintln(stderr, "local-agent-audit:", err)
 		return 2
 	}
-	dst := filepath.Join(outDir, "reviewer-"+stamp+".md")
+	dst := filepath.Join(outDir, "reviewer-"+runID+".md")
+	if st, err := os.Lstat(dst); err == nil {
+		fmt.Fprintf(stderr, "local-agent-audit: %s already exists; refusing to overwrite an earlier review\n", dst)
+		if st.Mode()&os.ModeSymlink != 0 {
+			fmt.Fprintln(stderr, "local-agent-audit: destination is a symlink; remove it by hand if the overwrite is intended")
+		}
+		return 1
+	}
 	b, err := os.ReadFile(src)
 	if err != nil {
 		fmt.Fprintln(stderr, "local-agent-audit: reviewer report:", err)
 		return 2
 	}
-	if err := os.WriteFile(dst, b, 0o600); err != nil {
+	if err := writePrivate(dst, b); err != nil {
 		fmt.Fprintln(stderr, "local-agent-audit:", err)
 		return 1
 	}
@@ -134,53 +143,58 @@ func runEnv(getenv func(string) string, stdout, stderr io.Writer, getuid func() 
 		fmt.Fprintln(stderr, "local-agent-audit: no previous latest.json; this is the baseline run")
 	}
 
-	prov := buildProvenance(getenv, kind, model, modelSeed, promptFile, collector, reviewer)
+	// All provenance the wrapper knows is fixed before launch and passed to
+	// auditctl inline: no shared file, so overlapping runs cannot cross
+	// inputs, and the embedded report matches the sidecar exactly.
+	prov := buildProvenance(getenv, stderr, kind, model, modelSeed, promptFile, collector, reviewer)
+	prov.RunID = runIDFor(time.Now().UTC())
+	prov.RepoRev = buildRevision()
+	prov.ToolVersion = auditctlVersion()
 	provJSON, err := json.Marshal(prov)
 	if err != nil {
 		fmt.Fprintln(stderr, "local-agent-audit: provenance:", err)
 		return 2
 	}
-	provPath := filepath.Join(outDir, "provenance.pending.json")
-	if err := os.WriteFile(provPath, append(provJSON, '\n'), 0o600); err != nil {
-		fmt.Fprintln(stderr, "local-agent-audit:", err)
-		return 2
-	}
 
-	args := auditArgs(outDir, reposUnder, failOn, baseline, reposUnderExists, provPath)
+	args := auditArgs(outDir, reposUnder, failOn, baseline, reposUnderExists, string(provJSON))
 	cmd := exec.Command("auditctl", args...)
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	if err := cmd.Run(); err != nil {
-		os.Remove(provPath)
-		if exit, ok := err.(*exec.ExitError); ok {
-			return exit.ExitCode()
+	runErr := cmd.Run()
+	exitCode := 0
+	if runErr != nil {
+		if exit, ok := runErr.(*exec.ExitError); ok {
+			exitCode = exit.ExitCode()
+		} else {
+			fmt.Fprintln(stderr, "local-agent-audit:", runErr)
+			exitCode = 1
 		}
-		fmt.Fprintln(stderr, "local-agent-audit:", err)
-		return 1
 	}
 
-	stamp := latestStamp(outDir)
-	runID := stamp
-	if runID == "" {
-		runID = time.Now().UTC().Format("20060102T150405Z")
-	}
-	prov.RunID = runID
-	prov.RepoRev = repoRev()
-	prov.ToolVersion = auditctlVersion()
-	finalProv, _ := json.MarshalIndent(prov, "", "  ")
-	if err := os.WriteFile(filepath.Join(outDir, "provenance.json"), append(finalProv, '\n'), 0o600); err != nil {
-		fmt.Fprintln(stderr, "local-agent-audit: provenance.json:", err)
-	}
-	os.Remove(provPath)
-
+	// The reviewer report is filed even when the audit failed: the evidence
+	// on disk is still the run the reviewer assessed, and --fail-on none is
+	// not the only way a run can end non-zero. The run id is re-read from the
+	// evidence auditctl just wrote, so it matches the timestamped files even
+	// if the pre-launch estimate crossed a second boundary.
 	if reviewerReport != "" {
-		if err := fileReviewerReport(reviewerReport, outDir, runID); err != nil {
+		runID, idErr := latestRunID(latest, outDir)
+		if idErr != nil {
+			fmt.Fprintln(stderr, "local-agent-audit: reviewer report:", idErr)
+			if exitCode == 0 {
+				exitCode = 1
+			}
+		} else if err := fileReviewerReport(reviewerReport, outDir, runID); err != nil {
 			fmt.Fprintln(stderr, "local-agent-audit: reviewer report:", err)
-			return 1
+			if exitCode == 0 {
+				exitCode = 1
+			}
 		}
 	}
+	if runErr != nil {
+		return exitCode
+	}
 
-	summarizeRun(outDir, latest, stderr)
+	summarizeRun(latest, stderr)
 
 	fmt.Fprintf(stdout, "local-agent-audit: report %s\n", filepath.Join(outDir, "latest.md"))
 	fmt.Fprintf(stdout, "local-agent-audit: evidence %s\n", filepath.Join(outDir, "latest.json"))
@@ -205,10 +219,18 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
+// runIDFor is the run identifier shared by the timestamped evidence files,
+// latest.json and reviewer-<run-id>.md: the same UTC stamp auditctl derives
+// from the report's started_at, second granularity.
+func runIDFor(t time.Time) string {
+	return t.UTC().Format("20060102T150405Z")
+}
+
 // buildProvenance assembles the run's provenance record from flags and
 // SECURITY_AUDIT_* environment variables. PromptSHA is computed from
-// --prompt-file when given so the exact template bytes are pinned.
-func buildProvenance(getenv func(string) string, kind, model, modelSeed, promptFile, collector, reviewer string) *audit.Provenance {
+// --prompt-file when given so the exact template bytes are pinned; an
+// unreadable prompt file is a loud warning, never a silent hash loss.
+func buildProvenance(getenv func(string) string, stderr io.Writer, kind, model, modelSeed, promptFile, collector, reviewer string) *audit.Provenance {
 	p := &audit.Provenance{
 		Kind:       firstNonEmpty(kind, getenv("SECURITY_AUDIT_KIND"), "auditctl"),
 		Collector:  firstNonEmpty(collector, getenv("SECURITY_AUDIT_COLLECTOR")),
@@ -219,7 +241,10 @@ func buildProvenance(getenv func(string) string, kind, model, modelSeed, promptF
 		WrapperVer: version,
 	}
 	if p.PromptFile != "" {
-		if b, err := os.ReadFile(p.PromptFile); err == nil {
+		b, err := os.ReadFile(p.PromptFile)
+		if err != nil {
+			fmt.Fprintf(stderr, "local-agent-audit: WARNING: prompt file %s unreadable (%v); run is not reproducible\n", p.PromptFile, err)
+		} else {
 			sum := sha256.Sum256(b)
 			p.PromptSHA = hex.EncodeToString(sum[:])
 		}
@@ -227,8 +252,30 @@ func buildProvenance(getenv func(string) string, kind, model, modelSeed, promptF
 	return p
 }
 
-// latestStamp finds the audit-<UTC>.json this run wrote, for naming the
-// reviewer report copy.
+// latestRunID resolves the run a reviewer report belongs to: the
+// provenance.run_id or started_at recorded in latest.json, falling back to
+// the newest timestamped evidence file only when latest.json is unusable.
+func latestRunID(latest, outDir string) (string, error) {
+	if b, err := os.ReadFile(latest); err == nil {
+		var rep audit.Report
+		if err := json.Unmarshal(b, &rep); err == nil {
+			if rep.Provenance != nil && rep.Provenance.RunID != "" {
+				return rep.Provenance.RunID, nil
+			}
+			if !rep.StartedAt.IsZero() {
+				return runIDFor(rep.StartedAt), nil
+			}
+		}
+	}
+	if stamp := latestStamp(outDir); stamp != "" {
+		return stamp, nil
+	}
+	return "", fmt.Errorf("cannot determine run id: %s missing or unreadable and no audit-*.json under %s", latest, outDir)
+}
+
+// latestStamp finds the newest audit-<UTC>.json by modification time. It is
+// only a fallback for latestRunID: mtimes can be restored from backups, so
+// prefer the run id recorded inside latest.json.
 func latestStamp(outDir string) string {
 	ents, err := os.ReadDir(outDir)
 	if err != nil {
@@ -259,11 +306,15 @@ func fileReviewerReport(src, outDir, runID string) error {
 		return err
 	}
 	dst := filepath.Join(outDir, "reviewer-"+runID+".md")
+	if _, err := os.Lstat(dst); err == nil {
+		return fmt.Errorf("%s already exists; refusing to overwrite an earlier review", dst)
+	}
 	return writePrivate(dst, b)
 }
 
 // writePrivate writes data to path with mode 0600 via a same-directory temp
-// file and rename, so an existing file's mode is not kept.
+// file and rename, so a planted symlink is replaced rather than followed and
+// an existing file's mode is not kept.
 func writePrivate(path string, data []byte) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".local-agent-audit-*")
 	if err != nil {
@@ -285,28 +336,31 @@ func writePrivate(path string, data []byte) error {
 	return os.Rename(tmp, path)
 }
 
-// repoRev returns the nightforge checkout revision when the wrapper runs from
-// one, empty otherwise.
-func repoRev() string {
-	_, file, _, ok := runtime.Caller(0)
+// buildRevision reports the revision this binary was built from, read from
+// the Go build info — never the live checkout's HEAD, which may have moved
+// since the binary was built. Falls back to the module version for installs
+// without VCS stamping.
+func buildRevision() string {
+	bi, ok := debug.ReadBuildInfo()
 	if !ok {
 		return ""
 	}
-	dir := filepath.Dir(file)
-	for {
-		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-			out, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
-			if err != nil {
-				return ""
-			}
-			return strings.TrimSpace(string(out))
+	var rev, modified string
+	for _, s := range bi.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			rev = s.Value
+		case "vcs.modified":
+			modified = s.Value
 		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		dir = parent
 	}
+	if rev != "" {
+		if modified == "true" {
+			return rev + "-dirty"
+		}
+		return rev
+	}
+	return bi.Main.Version
 }
 
 func auditctlVersion() string {
@@ -320,7 +374,7 @@ func auditctlVersion() string {
 // summarizeRun reads latest.json back and prints skip/error counts loudly:
 // --fail-on none means findings never fail the run, so a broken check must
 // still be visible.
-func summarizeRun(outDir, latest string, stderr io.Writer) {
+func summarizeRun(latest string, stderr io.Writer) {
 	b, err := os.ReadFile(latest)
 	if err != nil {
 		return
@@ -341,11 +395,10 @@ func summarizeRun(outDir, latest string, stderr io.Writer) {
 	if skipped+errored > 0 {
 		fmt.Fprintf(stderr, "local-agent-audit: WARNING: %d checks skipped, %d errored; see %s\n", skipped, errored, latest)
 	}
-	_ = outDir
 }
 
-func auditArgs(outDir, reposUnder, failOn, baseline string, reposUnderExists bool, provPath string) []string {
-	args := []string{"--out", outDir, "--fail-on", failOn, "--provenance", provPath}
+func auditArgs(outDir, reposUnder, failOn, baseline string, reposUnderExists bool, provJSON string) []string {
+	args := []string{"--out", outDir, "--fail-on", failOn, "--provenance", provJSON}
 	if reposUnderExists {
 		args = append(args, "--repos-under", reposUnder)
 	}

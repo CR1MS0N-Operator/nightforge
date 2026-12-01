@@ -112,6 +112,11 @@ func run() int {
 			fmt.Fprintln(os.Stderr, "auditctl: --provenance:", err)
 			return 2
 		}
+		// auditctl owns the fields it can know for certain: its own version
+		// and the run id derived from this report's start time, so the
+		// timestamped evidence, latest.json and the sidecar agree.
+		p.ToolVersion = version
+		p.RunID = rep.StartedAt.UTC().Format("20060102T150405Z")
 		rep.Provenance = p
 	}
 
@@ -189,6 +194,12 @@ func write(dir string, rep *audit.Report, diff *audit.Diff, min audit.Severity, 
 	if rep.Provenance != nil {
 		if pj, err := json.MarshalIndent(rep.Provenance, "", "  "); err == nil {
 			files["provenance.json"] = append(pj, '\n')
+		}
+	} else if _, err := os.Lstat(filepath.Join(dir, "provenance.json")); err == nil {
+		// A plain auditctl run must not leave the previous run's provenance
+		// beside evidence it did not produce.
+		if err := os.Remove(filepath.Join(dir, "provenance.json")); err != nil {
+			fmt.Fprintln(os.Stderr, "auditctl: removing stale provenance.json:", err)
 		}
 	}
 	if baselineName != "" {

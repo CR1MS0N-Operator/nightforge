@@ -72,16 +72,25 @@ flags or `SECURITY_AUDIT_*` environment variables (flags win):
 | collector/reviewer role labels | `--collector`, `--reviewer` | `SECURITY_AUDIT_COLLECTOR`, `SECURITY_AUDIT_REVIEWER` |
 
 `--archive-reviewer FILE` is a flag-only mode: it files `FILE` as
-`reviewer-<run-id>.md` next to the latest run's evidence without re-running
-the audit.
+`reviewer-<run-id>.md` next to the evidence `latest.json` names, without
+re-running the audit. The run id comes from `latest.json` itself, never from
+file timestamps, and an existing review file is never overwritten.
 
-The wrapper also records the nightforge git revision, both tool versions, a
-run id, and the SHA-256 of the prompt file when one is given, so two runs with
-the same inputs can be checked for drift. `--reviewer-report FILE` copies a
-reviewer model's narrative report into the run directory as it runs.
+The wrapper passes provenance to auditctl inline before the audit starts, so
+overlapping runs cannot cross inputs. auditctl then stamps its own version
+and the run id derived from the report's start time, so the timestamped JSON,
+`latest.json` and `provenance.json` always carry the same record. The wrapper
+also records the revision the binary was built from (Go build info, not the
+live checkout's HEAD), the wrapper version, a run id, and the SHA-256 of the
+prompt file when one is given. `--reviewer-report FILE` copies a reviewer
+model's narrative report into the run directory as the run finishes, even
+when the audit exits non-zero. An unreadable `--prompt-file` is a loud
+warning, not a silent hash loss. A plain `auditctl --out` run removes a stale
+`provenance.json` so it never sits beside evidence it did not produce.
 
 To make a run reproducible, pin the model and seed, point `--prompt-file` at
-the fixed template the skill ships, and record the same values every run.
+the canonical template the operator maintains under `~/security-audit/` (this
+repo ships no template), and record the same values every run.
 `auditctl` itself is deterministic: same machine, same checks, same order.
 
 Two layers exist on purpose, and `runs/` is the auditctl layer only:

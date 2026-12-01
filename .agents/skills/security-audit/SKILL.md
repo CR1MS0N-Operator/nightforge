@@ -46,9 +46,10 @@ It runs `auditctl` as the operator's user, refuses root, writes under
 
 A local-model run is only reproducible when these are pinned every time:
 
-- **Fixed prompt template:** pass `--prompt-file` pointing at the template the
-  run uses (the skill ships none; the operator keeps the canonical template
-  under `~/security-audit/`). The wrapper records its SHA-256.
+- **Fixed prompt template:** pass `--prompt-file` pointing at the canonical
+  template the operator maintains under `~/security-audit/` (the skill ships
+  none). The wrapper records its SHA-256 and warns loudly if the file cannot
+  be read — a run without a readable template is not reproducible.
 - **Pinned model and seed:** pass `--model` and `--model-seed` (or set
   `SECURITY_AUDIT_MODEL` / `SECURITY_AUDIT_MODEL_SEED`). Do not let the agent
   pick a different model between runs.
@@ -80,7 +81,9 @@ A local-model run is only reproducible when these are pinned every time:
   for that write; it is not part of the read-only audit.
 
 After the reviewer writes its report, file it into the run directory so the
-narrative lives next to the evidence (no re-run):
+narrative lives next to the evidence (no re-run). `--archive-reviewer` binds
+the report to the run `latest.json` names and refuses to overwrite an
+existing review:
 
 ```bash
 local-agent-audit --archive-reviewer ~/security-audit/reviewer-report.md
