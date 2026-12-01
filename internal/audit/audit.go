@@ -102,6 +102,23 @@ type Host struct {
 	UID      int    `json:"uid"`
 }
 
+// Provenance records who ran the audit and with what: the pipeline kind,
+// the pinned model and prompt when a local model produced or reviewed the
+// evidence, and free-form operator notes. It is optional per run.
+type Provenance struct {
+	Kind        string `json:"kind,omitempty"`
+	RunID       string `json:"run_id,omitempty"`
+	Collector   string `json:"collector,omitempty"`
+	Reviewer    string `json:"reviewer,omitempty"`
+	Model       string `json:"model,omitempty"`
+	ModelSeed   string `json:"model_seed,omitempty"`
+	PromptSHA   string `json:"prompt_sha256,omitempty"`
+	PromptFile  string `json:"prompt_file,omitempty"`
+	RepoRev     string `json:"repo_rev,omitempty"`
+	WrapperVer  string `json:"wrapper_version,omitempty"`
+	ToolVersion string `json:"tool_version,omitempty"`
+}
+
 type Report struct {
 	Tool          string         `json:"tool"`
 	SchemaVersion string         `json:"schema_version"`
@@ -113,6 +130,7 @@ type Report struct {
 	Results       []Result       `json:"results"`
 	Counts        map[string]int `json:"counts"`
 	RootCommands  []RootCommand  `json:"root_commands"`
+	Provenance    *Provenance    `json:"provenance,omitempty"`
 }
 
 // Options select what Run audits.
