@@ -22,18 +22,18 @@ func SetDataDir(dir string) {
 	configuredDataDir = dir
 }
 
-// nfDataDir returns the NightForge data directory. TETHER's config file can
-// set it through SetDataDir; otherwise NIGHTFORGE_DATA_DIR wins, matching the
-// convention used by scripts/harness/.
+// nfDataDir returns the NightForge data directory. NIGHTFORGE_DATA_DIR wins
+// to match scripts/harness/; otherwise a configured data_dir (from TETHER
+// config) is used before the default location.
 func nfDataDir() string {
+	if dir := os.Getenv(dataDirEnv); dir != "" {
+		return dir
+	}
 	dataDirMu.RLock()
 	configured := configuredDataDir
 	dataDirMu.RUnlock()
 	if configured != "" {
 		return configured
-	}
-	if dir := os.Getenv(dataDirEnv); dir != "" {
-		return dir
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

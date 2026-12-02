@@ -59,8 +59,9 @@ handler under `internal/handler/` belongs to a separate, unserved implementation
 
 ### Data Store (`data/`)
 
-Pipeline outputs resolve under `${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}`;
-TETHER also honors `data_dir` in `~/.config/tether/config.json`.
+Pipeline outputs resolve under `NIGHTFORGE_DATA_DIR` when set. Otherwise TETHER
+uses `data_dir` from `~/.config/tether/config.json`, falling back to
+`$HOME/nightforge/data`; the harness scripts use the env var or that default.
 
 | Path | Contents |
 |------|----------|

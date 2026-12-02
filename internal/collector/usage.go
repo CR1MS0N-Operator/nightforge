@@ -29,6 +29,7 @@ type tokenTrackerModel struct {
 	CacheWrite int64   `json:"cache_write"`
 	Reasoning  int64   `json:"reasoning"`
 	CostUSD    float64 `json:"cost_usd"`
+	Requests   int64   `json:"requests"`
 	Sessions   int64   `json:"sessions"`
 	Provider   string  `json:"provider"`
 }
@@ -60,6 +61,8 @@ func GetUsage() []model.UsageRecord {
 			TokensOut:    entry.TokensOut,
 			Cost:         entry.CostUSD,
 			Period:       period,
+			Requests:     entry.Requests,
+			Sessions:     entry.Sessions,
 			RequestCount: entry.Sessions,
 		})
 	}

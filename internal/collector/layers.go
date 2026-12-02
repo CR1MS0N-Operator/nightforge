@@ -27,7 +27,7 @@ var layerDefs = []layerDef{
 	{ID: 4, Name: "Failure Mining", Description: "L4 failure detection and classification", OutputPaths: []string{"failures/failures.json"}},
 	{ID: 5, Name: "Proposal Engine", Description: "L5 proposal generation and ranking", OutputPaths: []string{"proposals/proposals.json"}},
 	{ID: 6, Name: "Validation Gates", Description: "L6 pre-apply validation checks", OutputPaths: []string{"gates/gates.json"}},
-	{ID: 7, Name: "Versioning & Rollback", Description: "L7 config snapshots and rollback", OutputPaths: []string{"snapshots/snapshot-log.json"}},
+	{ID: 7, Name: "Versioning & Rollback", Description: "L7 config snapshots and rollback"},
 	{ID: 8, Name: "Communication Gateway", Description: "L8 API gateway and cost tracking", OutputPaths: []string{"cost/pi-costs.json", "tokens/current.json"}},
 	{ID: 9, Name: "Weight Optimization", Description: "L9 model weight optimization"},
 	{ID: 10, Name: "Auto Adaptation", Description: "L10 autonomous adaptation engine"},
@@ -46,6 +46,19 @@ func GetLayers() []model.Layer {
 
 		if def.AlwaysImplemented {
 			layer.LastRun = "never"
+			layers = append(layers, layer)
+			continue
+		}
+
+		if def.ID == 7 {
+			layer.Status = "not_implemented"
+			if snapshots := GetSnapshots(); len(snapshots) > 0 {
+				layer.Status = "implemented"
+				layer.LastRun = latestSnapshotTimestamp(snapshots)
+			}
+			if layer.LastRun == "" {
+				layer.LastRun = "never"
+			}
 			layers = append(layers, layer)
 			continue
 		}
@@ -193,6 +206,11 @@ func GetGates() []model.GateResult {
 			}
 		}
 		status := normalizeGateStatus(gate.Status)
+		// gate-check.sh leaves zero-evaluation gates as PASS; report SKIP so an
+		// empty run is not shown as a successful validation.
+		if status == "PASS" && gate.TotalEvaluated == 0 && gate.PassCount == 0 && gate.FailCount == 0 {
+			status = "SKIP"
+		}
 		errMsg := ""
 		if gate.FailCount > 0 {
 			errMsg = fmt.Sprintf("%d gate checks failed", gate.FailCount)
@@ -200,9 +218,12 @@ func GetGates() []model.GateResult {
 			errMsg = gate.Description
 		}
 		gates = append(gates, model.GateResult{
-			Name:   name,
-			Status: status,
-			Error:  errMsg,
+			Name:           name,
+			Status:         status,
+			PassCount:      gate.PassCount,
+			FailCount:      gate.FailCount,
+			TotalEvaluated: gate.TotalEvaluated,
+			Error:          errMsg,
 		})
 	}
 	return gates
@@ -255,6 +276,16 @@ func scoreLevel(level string) int {
 	default:
 		return 0
 	}
+}
+
+func latestSnapshotTimestamp(snapshots []model.Snapshot) string {
+	latest := ""
+	for _, snapshot := range snapshots {
+		if snapshot.Timestamp > latest {
+			latest = snapshot.Timestamp
+		}
+	}
+	return latest
 }
 
 // GetSnapshots reads data/snapshots/snapshot-log.json, falling back to a
