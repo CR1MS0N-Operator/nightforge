@@ -29,26 +29,65 @@ gets the same checks and comparable evidence. Full reference:
 4. Keep the JSON: it is the evidence. Never paste a report into a public place;
    it names where credentials live.
 
-## Local-agent run
+## Local-agent run (canonical pipeline)
 
-Use the `local-agent-audit` command (`cmd/local-agent-audit`) for the normal
-local-agent pass. Build or install it with `auditctl`:
+`local-agent-audit` (`cmd/local-agent-audit`) is the canonical local workflow.
+The older hand-written `DROID-PROMPT-*.md` deep-dive rounds are retired as the
+default; use them only when the operator asks for a targeted class deep-dive,
+and record `--kind deep-dive` so the run is distinguishable in `runs/`.
+
+Build or install it with `auditctl`:
 `go build -o ~/.local/bin/local-agent-audit ./cmd/local-agent-audit/` or
 `go install github.com/CR1MS0N-Operator/nightforge/cmd/local-agent-audit@latest`.
 It runs `auditctl` as the operator's user, refuses root, writes under
 `~/security-audit/runs`, and compares against `latest.json` when one exists.
 
-Split the work by role:
+### Deterministic run requirements
 
-- **Collector model:** run `local-agent-audit`, then read `latest.md` and
-  `latest.json` only enough to confirm the run completed and to list skipped or
-  errored checks. Do not run root commands, change files, or remediate.
+A local-model run is only reproducible when these are pinned every time:
+
+- **Fixed prompt template:** pass `--prompt-file` pointing at the canonical
+  template the operator maintains under `~/security-audit/` (the skill ships
+  none). The wrapper records its SHA-256 and warns loudly if the file cannot
+  be read — a run without a readable template is not reproducible.
+- **Pinned model and seed:** pass `--model` and `--model-seed` (or set
+  `SECURITY_AUDIT_MODEL` / `SECURITY_AUDIT_MODEL_SEED`). Do not let the agent
+  pick a different model between runs.
+- **Recorded provenance:** every run writes `provenance.json` next to
+  `latest.json` with kind, model, seed, prompt hash, nightforge revision and
+  tool versions. Keep it with the evidence; do not edit it.
+- **Same scope:** same `--repos-under` / `SECURITY_AUDIT_REPOS_UNDER` and same
+  baseline handling as the previous run.
+
+### Split the work by role
+
+- **Collector model:** run `local-agent-audit` with the pinned flags, then read
+  `latest.md` and `latest.json` only enough to confirm the run completed and to
+  list skipped or errored checks. Do not run root commands, change files, or
+  remediate.
 - **Reviewer model:** audit the JSON and Markdown evidence, rank confirmed
   findings, separate new and resolved items, and write the owner-facing
-  report. It may propose fixes but must not apply them.
+  report. It may propose fixes but must not apply them. Its report must:
+  - label every finding **CONFIRMED**, **UNVERIFIED** or **CLEAN** with the
+    evidence that justifies the label;
+  - include a coverage matrix (which checks/areas were reviewed and their
+    disposition);
+  - state class exhaustion — which audit classes were fully covered and which
+    were not reached;
+  - re-verify prior-round findings after system updates before carrying them
+    forward (the persistence pattern from the Omarchy rounds).
 - **Operator:** run the read-only commands in **Needs root** and approve any
   change. Do not run the LUKS header backup unless the operator separately asks
   for that write; it is not part of the read-only audit.
+
+After the reviewer writes its report, file it into the run directory so the
+narrative lives next to the evidence (no re-run). `--archive-reviewer` binds
+the report to the run `latest.json` names and refuses to overwrite an
+existing review:
+
+```bash
+local-agent-audit --archive-reviewer ~/security-audit/reviewer-report.md
+```
 
 Keep the evidence local: the reviewer role is for the local model, not a hosted
 API. Model names and endpoints stay out of the skill; the live agent routing

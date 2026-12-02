@@ -69,3 +69,81 @@ func TestWriteArchivesBaseline(t *testing.T) {
 		t.Error("latest.json was not replaced by the current report")
 	}
 }
+
+func TestParseProvenanceFileAndInline(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "prov.json")
+	if err := os.WriteFile(f, []byte(`{"kind":"deep-dive","model":"lfm","model_seed":"1"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := parseProvenance(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Kind != "deep-dive" || p.Model != "lfm" || p.ModelSeed != "1" {
+		t.Errorf("file provenance = %+v", p)
+	}
+	p2, err := parseProvenance(`{"kind":"auditctl"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p2.Kind != "auditctl" {
+		t.Errorf("inline provenance = %+v", p2)
+	}
+	if _, err := parseProvenance(`{bad json`); err == nil {
+		t.Error("bad JSON accepted")
+	}
+}
+
+func TestWriteProvenanceConsistency(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	rep := &audit.Report{
+		StartedAt: now, FinishedAt: now, Results: []audit.Result{},
+		Provenance: &audit.Provenance{Kind: "auditctl", Model: "lfm", RunID: now.Format("20060102T150405Z"), ToolVersion: version},
+	}
+	if err := write(dir, rep, nil, audit.SevLow, nil); err != nil {
+		t.Fatal(err)
+	}
+	stamp := now.Format("20060102T150405Z")
+	for _, name := range []string{"audit-" + stamp + ".json", "latest.json"} {
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got audit.Report
+		if err := json.Unmarshal(b, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Provenance == nil || got.Provenance.Model != "lfm" || got.Provenance.RunID != stamp {
+			t.Errorf("%s provenance = %+v", name, got.Provenance)
+		}
+	}
+	side, err := os.ReadFile(filepath.Join(dir, "provenance.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sp audit.Provenance
+	if err := json.Unmarshal(side, &sp); err != nil {
+		t.Fatal(err)
+	}
+	if sp.Model != "lfm" || sp.RunID != stamp {
+		t.Errorf("provenance.json = %+v", sp)
+	}
+}
+
+func TestWriteRemovesStaleProvenance(t *testing.T) {
+	dir := t.TempDir()
+	stale := filepath.Join(dir, "provenance.json")
+	if err := os.WriteFile(stale, []byte(`{"kind":"auditctl"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	rep := &audit.Report{StartedAt: now, FinishedAt: now, Results: []audit.Result{}}
+	if err := write(dir, rep, nil, audit.SevLow, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(stale); !os.IsNotExist(err) {
+		t.Error("stale provenance.json survived a provenance-less run")
+	}
+}
