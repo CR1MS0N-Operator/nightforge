@@ -8,8 +8,6 @@ operator layer in `dotfiles/hypr/.config/hypr/bindings.lua`.
 | Key | Action |
 |-----|--------|
 | `Super+B` | Open the Omarchy default browser |
-| `Super+Shift+Ctrl+E` | Edit engagement context |
-| `Super+Ctrl+Shift+G` | Show engagement context |
 | `Super+Ctrl+Shift+T` | `podman ps` |
 | `Super+Alt+R` | Rotate wallpaper |
 
