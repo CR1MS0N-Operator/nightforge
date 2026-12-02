@@ -1,0 +1,30 @@
+# NightForge local baseline (Arch package names, one per line)
+# Shell, prompt, and shell plugins
+zsh
+zsh-autosuggestions
+zsh-completions
+zsh-syntax-highlighting
+starship
+
+# Core CLI, editor, and navigation tools
+bat
+eza
+fd
+fzf
+git
+htop
+jq
+neovim
+openssh
+ripgrep
+curl
+tree
+tree-sitter-cli
+unzip
+wget
+yazi
+zoxide
+
+# Terminal workflow and dotfile deployment
+tmux
+stow
