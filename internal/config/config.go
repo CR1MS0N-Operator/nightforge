@@ -110,19 +110,3 @@ func Load() *Config {
 	log.Printf("config: loaded from %s", configPath)
 	return cfg
 }
-
-// Save writes the current configuration to disk.
-func (c *Config) Save() error {
-	home, _ := os.UserHomeDir()
-	configDir := filepath.Join(home, ".config", "tether")
-	if err := os.MkdirAll(configDir, 0755); err != nil {
-		return err
-	}
-
-	data, err := json.MarshalIndent(c, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(filepath.Join(configDir, "config.json"), data, 0644)
-}
