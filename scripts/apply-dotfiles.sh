@@ -11,7 +11,7 @@ ACTION="stow"
 
 for arg in "$@"; do
     case "$arg" in
-        --dry-run) DRY_RUN="--dry-run" ;;
+        --dry-run) DRY_RUN="-n" ;;
         --uninstall) ACTION="unstow" ;;
         -h|--help)
             echo "Usage: $0 [--dry-run] [--uninstall]"
@@ -83,6 +83,15 @@ reclaim_collisions() {
         target="$HOME/$rel"
         # Skip symlinks (stow owns and rewrites them) and anything absent.
         [[ -e "$target" && ! -L "$target" ]] || continue
+        # Skip content stow already owns through a symlinked parent directory
+        # (a tree-folded deployment): the path then resolves inside this
+        # checkout, so the "collision" is our own file — backing it up would
+        # move it out of the repo. Restow rebuilds the structure on its own.
+        local resolved
+        resolved="$(readlink -f "$target")"
+        case "$resolved" in
+            "$DOTFILES_DIR"/*) continue ;;
+        esac
         # Skip directories: stow shares real dirs with other packages.
         [[ -d "$target" ]] && continue
         if [[ -n "$DRY_RUN" ]]; then
@@ -90,9 +99,38 @@ reclaim_collisions() {
         else
             mkdir -p "$backup_dir/$(dirname "$rel")"
             mv "$target" "$backup_dir/$rel"
+            echo "$target" >> "$backup_dir/MANIFEST"
             echo "[!] Backed up replaced config: $target -> $backup_dir/$rel"
         fi
     done < <(find "$pkg" -type f -print0)
+}
+
+# Restore the files deployment displaced, after unstowing. Newest backup
+# first, one restore per path, and only where the path is still vacant —
+# anything the operator or Omarchy has since written stays put.
+restore_originals() {
+    [[ -d "$BACKUP_ROOT" ]] || return 0
+    local dir manifest target stored
+    local -A restored=()
+    while IFS= read -r dir; do
+        manifest="$BACKUP_ROOT/$dir/MANIFEST"
+        [[ -f "$manifest" ]] || continue
+        while IFS= read -r target; do
+            [[ -n "$target" ]] || continue
+            [[ -z "${restored[$target]:-}" ]] || continue
+            stored="$BACKUP_ROOT/$dir/${target#"$HOME"/}"
+            if [[ ! -e "$target" && -f "$stored" ]]; then
+                if [[ -n "$DRY_RUN" ]]; then
+                    echo "[dry-run] would restore original: $target"
+                else
+                    mkdir -p "$(dirname "$target")"
+                    mv "$stored" "$target"
+                    echo "[+] Restored original: $target"
+                fi
+                restored[$target]=1
+            fi
+        done < "$manifest"
+    done < <(ls -1 "$BACKUP_ROOT" 2>/dev/null | sort -r)
 }
 
 cd "$DOTFILES_DIR"
@@ -109,5 +147,9 @@ for pkg in "${PACKAGES[@]}"; do
         stow -v -R --no-folding $DRY_RUN -t "$HOME" "$pkg"
     fi
 done
+
+if [[ "$ACTION" == "unstow" ]]; then
+    restore_originals
+fi
 
 echo "[+] Dotfiles $ACTION complete."
