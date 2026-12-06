@@ -1,20 +1,20 @@
 package collector
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/CR1MS0N-Operator/nightforge/internal/collector/model"
+)
 
 type AnalysisItem struct {
 	Source string `json:"source"`
 	Text   string `json:"text"`
 }
 
-// GetAnalysis returns a list of analysis items derived from collector data.
-// Used by the analysis endpoint and SSE hub.
-func GetAnalysis() []AnalysisItem {
+// GetAnalysis returns analysis items derived from already-collected health,
+// service, and port data. Used by the analysis endpoint and SSE hub.
+func GetAnalysis(health model.Health, services []model.Service, ports []model.Port) []AnalysisItem {
 	var items []AnalysisItem
-
-	health := GetHealth()
-	services := GetServices()
-	ports := GetPorts()
 
 	// Service health
 	up, down := 0, 0
