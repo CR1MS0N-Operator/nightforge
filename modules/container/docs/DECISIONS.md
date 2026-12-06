@@ -1,5 +1,11 @@
 # Container Profile Decisions (locked)
 
+> **Status note (2026-12-06):** this is historical design input. It explains the
+> original directory-contract intent, but the current `cmd/containerctl` runtime
+> does not automatically mount the five operator roots. Treat `docs/CONTAINER.md`
+> as the current operational reference.
+
+
 Goal: Exegol-style portability without a kitchen-sink image.
 
 Principles:

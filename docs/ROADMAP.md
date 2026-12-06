@@ -1,73 +1,77 @@
 # Roadmap
 
 NightForge evolves in two tracks: the **workstation** (reproducible host,
-desktop shell, toolchains) and the **validation platform** (10-layer harness,
-observability, measurement). Completed items are recorded in
-[CHANGELOG.md](../CHANGELOG.md); this document tracks what is next.
+desktop configuration, toolchains) and the **validation platform** (harness,
+observability, measurement). This file is forward-looking. It does not treat
+missing scripts or unverified subsystems as complete.
 
-## Workstation Track
+## Workstation track
 
-### Phase 1 — Foundation ✅ COMPLETE
-- Profile-driven installer
-- Deterministic tmux layouts
-- Directory contract (engage/loot/notes/exploitdev/projects)
-- Minimal Neovim IDE (Telescope + rg/fd)
-- Locked decision documentation
+### Now — documentation and live-state reconciliation
 
-### Phase 2 — Workflow Hardening ✅ COMPLETE
-- Refine manifests (base vs solo vs team)
-- Remove accidental bloat
-- Improve tmux ergonomics
-- Harden loot handling (permissions + safe defaults)
-- Audit enabled services for minimal surface
+- Finish the README/docs truth pass tracked in `ai-lab-vault-kpfn`.
+- Archive point-in-time snapshots and migration prompts instead of presenting
+  them as current instructions.
+- Correct install, container, workflow, desktop, and operator-terminal docs
+  against measured live state.
 
-### Phase 3 — Container Profile Architecture ✅ COMPLETE (2026-02)
-- Rootless Podman baseline (no daemon)
-- Minimal `toolbox` base image (explicit mounts only)
-- Three modular profiles: `ad`, `re`, `web`
-- Wrapper scripts enforce directory-contract mounts
-- Version + date tagging; export/import for air-gapped engagements
+### Next — dotfile deployment model
 
-### Phase 4 — Desktop Shell Modernization ✅ COMPLETE
-- Niri compositor migration (from Sway)
-- Quickshell shell + per-screen bar (from waybar)
-- Matugen Material-You theming across all apps
-- Ghostty terminal with OPSEC theme switching
+- Audit each stow package against installed tools and live symlinks
+  (`nightforge-5to`).
+- Decide which packages are core, optional, or retired.
+- Implement case-by-case package selection.
+- Longer term: interactive installer wizard, likely TUI first and possibly GUI.
 
-### Phase 5 — Config Management (NEXT)
-- Validate the Omarchy/Hyprland dotfiles on a live Omarchy session
-- Keep `scripts/apply-dotfiles.sh` as the only dotfile deployment path
+### Next — container hardening
 
-### Phase 6 — archiso Build (planned)
-- Convert profiles → archiso profile
-- Minimal ISO build, solo + team flavors
-- Live boot + persistence options
+- Keep the container system as experimental until images build and run in a
+  reproducible verified workflow.
+- Pin or control tool versions, especially Go-installed recon tools.
+- Design correct rootless user namespace and `/work` mount semantics.
+- Replace broad capabilities and `chmod 777` guidance with least-privilege
+  per-profile controls.
+- Make network isolation claims honest and testable.
+- Tracked in `nightforge-4rh`.
 
-## Validation Platform Track
+### Next — engagement/operator workflow
 
-### Phase A — 10-Layer Harness ✅ COMPLETE
-- `harnessd` dashboard (Go, `127.0.0.1:9191`) replaces `nightforged`
-- Pipeline scripts: failure mining (L4) → proposals (L5) → gates (L6) →
-  versioning/rollback (L7) → routing (L8)
-- JSONL evidence store under `data/`
+- Validate the first-run `init-engagement`, `tmux-layout.sh`,
+  `tmux-engage.sh`, and `tmux-session.sh` workflows on the live host
+  (`nightforge-1ao`).
+- Implement or intentionally remove the remaining MITRE logging interface and
+  operator-terminal integration gaps.
 
-### Phase B — Observability Substrate ✅ COMPLETE (rescoped 2026-10-19)
-- Prometheus, Grafana, node-exporter (`10-layer-stack/observability-stack/`)
-- Host metric collection (loopback-only ports 31745/31746/31750)
-- Trace/LLM telemetry moved to the canonical Langfuse on `127.0.0.1:50598`,
-  which runs outside this repository. The duplicate Langfuse and the OTel
-  Collector (`:31744`) were retired — see
-  `10-layer-stack/observability-stack/PORT-REGISTRY-PROPOSAL.md`
+### Later — archiso / reproducible workstation image
 
-### Phase C — Benefit Measurement (NEXT)
-- **L9** — FAIR-modeled benefit measurement from validation evidence
-  (risk reduction quantified in dollars)
-- **L10** — weight update loop from measured benefit back into routing
-- Depends on the observability substrate (Phase B) and a stable routing table
+- Only after package profiles, dotfile selection, and live-state validation
+  are trustworthy.
+- Solo and team flavors remain possible but are not currently implemented.
 
-## Historical Notes
+## Validation platform track
 
-- The workstation was originally branded `offsec-workstation` (pre-2026);
-  docs, branding, and config paths now use **NightForge** — report any
-  stragglers as issues.
-- Performance work is tracked in [docs/performance-optimization.md](performance-optimization.md).
+### Current
+
+- TETHER Go prototype builds and serves the routes documented in
+  `docs/REFERENCE.md`.
+- Pipeline scripts exist under `scripts/harness/` and generate evidence under
+  `data/` when run.
+- Optional host-metrics observability stack exists under
+  `10-layer-stack/observability-stack/`.
+
+### Next
+
+- Decide the future of orphaned legacy TETHER handlers/frontend
+  (`nightforge-0ec`).
+- Continue the Rust-service direction required by the language policy without
+  claiming the Go service is already retired (`nightforge-i9s`, `nightforge-t9u`).
+- Build benefit-measurement layers only after evidence inputs and routing are
+  stable.
+
+## Explicit non-claims
+
+- The deterministic tmux layout system exists in current `main`, but live-host validation is still pending.
+- The CUE/Niri migration is not active.
+- No custom repo shell is the live desktop shell.
+- Container images are not currently verified engagement infrastructure.
+- Package inventory manifests are stale snapshots until regenerated.

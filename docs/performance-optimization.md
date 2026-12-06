@@ -1,5 +1,8 @@
 # Performance & Network Optimization
 
+> **Dated guidance.** Baseline measurements are from 2026-02-10. Re-measure before applying or quoting performance claims.
+
+
 This document captures safe, incremental tuning steps for NightForge. Each change is optional and should be applied only after testing.
 
 ## Baseline (2026-02-10)

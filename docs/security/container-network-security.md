@@ -1,5 +1,8 @@
 # Container & VM Network Security
 
+> **Design guidance.** Verify live Podman/network/firewall state before treating these examples as active configuration.
+
+
 ## Network Isolation Strategy
 
 ### Container Network (Podman)
@@ -8,7 +11,7 @@
 - **Purpose:** Isolated container networking
 
 ### VM Network (KVM/libvirt)
-- **Subnet:** 192.168.122.0/24
+- **Subnet:** 192.168.X.0/24
 - **Purpose:** Virtual machine networking
 
 ## Firewall Rules
@@ -25,8 +28,8 @@ sudo ufw allow from 10.88.0.0/16 to 10.88.0.0/16 comment 'Container inter-commun
 ### VM Rules
 ```bash
 # Allow KVM/libvirt network
-sudo ufw allow from 192.168.122.0/24 comment 'KVM/libvirt network'
-sudo ufw allow out from 192.168.122.0/24 comment 'KVM outbound'
+sudo ufw allow from 192.168.X.0/24 comment 'KVM/libvirt network'
+sudo ufw allow out from 192.168.X.0/24 comment 'KVM outbound'
 ```
 
 ## Security Principles

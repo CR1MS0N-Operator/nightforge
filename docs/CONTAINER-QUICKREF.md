@@ -1,95 +1,57 @@
-# Container Build & Run Quick Reference
+# Container Quick Reference
 
-## Initial Setup
+Experimental rootless Podman profiles. Verify images and mount behavior before
+operational use.
 
-1. **Build toolbox first** (base layer for all profiles):
-   ```bash
-   ./modules/container/scripts/container.sh build toolbox
-   ```
-
-2. **Build all profiles** (recommended):
-   ```bash
-   ./modules/container/scripts/container.sh build-all
-   ```
-
-## Running Containers
-
-Each profile automatically mounts your workspace directories:
-- ~/engage
-- ~/loot
-- ~/notes
-- ~/exploitdev
-- ~/projects
+## Build
 
 ```bash
-# Run AD engagement container
-./modules/container/scripts/container.sh run ad
+# Build toolbox only
+./modules/container/scripts/container.sh build toolbox
 
-# Run reverse engineering container
-./modules/container/scripts/container.sh run re
-
-# Run web recon container
-./modules/container/scripts/container.sh run web
-```
-
-## Rebuilding After Changes
-
-```bash
-# Rebuild single profile (e.g., after updating ad-packages.txt)
-./modules/container/scripts/container.sh build ad
-
-# Rebuild all profiles (after toolbox changes)
+# Build toolbox then ad/re/web
 ./modules/container/scripts/container.sh build-all
+
+# Rebuild one profile
+./modules/container/scripts/container.sh build web
 ```
 
-## Maintenance
+## Run
 
 ```bash
-# List all built images
-./modules/container/scripts/container.sh list
+# Mount the current directory at /work
+./modules/container/scripts/container.sh run web
 
-# Clean up dangling images
-./modules/container/scripts/container.sh clean
-
-# Export for air-gapped engagement
-./modules/container/scripts/container.sh export ad
-# Produces: offsec-ad-0.1.0-20260214.tar
-
-# Import on target system
-./modules/container/scripts/container.sh import offsec-ad-0.1.0-20260214.tar
+# Mount an explicit work directory
+WORK_DIR=~/engage/example ./modules/container/scripts/container.sh run web
 ```
 
-## Version Tagging
+Only one directory is mounted at `/work`. The runtime does not automatically
+mount all five operator roots.
 
-Each build creates two tags:
-- **Version tag**: `localhost/offsec-ad:0.1.0` (stable reference)
-- **Date tag**: `localhost/offsec-ad:20260214` (point-in-time snapshot)
+## Inspect and maintain
 
-To update the version, edit the `version` constant in `cmd/containerctl/main.go`
+```bash
+./modules/container/scripts/container.sh list
+./modules/container/scripts/container.sh clean
+```
+
+## Export/import
+
+```bash
+./modules/container/scripts/container.sh export web
+./modules/container/scripts/container.sh import offsec-web-0.1.0-YYYYMMDD.tar
+```
+
+Exports are written to `EXPORT_DIR` if set, otherwise the caller's current
+directory.
 
 ## Troubleshooting
 
-### Build fails with "cannot perform this operation unless you are root"
-- Ensure Containerfile has `USER root` before `RUN pacman` commands
-- Check that toolbox builds successfully first
-
-### Container can't find base image
-- Derived profiles build `FROM ${TOOLBOX_IMAGE}`, which `container.sh` sets to
-  `containers-storage:localhost/offsec-toolbox:<VERSION>`; the Containerfile
-  default is `0.1.0` for standalone builds
-- Rebuild toolbox if needed: `./modules/container/scripts/container.sh build toolbox`
-
-### Python packages fail to install
-- Check that `python` and `python-pip` are in the profile's packages.txt
-- Use `pip install --break-system-packages` flag in Containerfile
-
-## Architecture
-
-```
-toolbox (base)
-├── ad-profile    (Impacket, Kerberos, LDAP)
-├── re-profile    (radare2, GDB, pwntools)
-└── web-profile   (nmap, httpx, naabu)
-```
-
-All profiles inherit from toolbox and add specialized tooling.
+| Symptom | Check |
+|---------|-------|
+| Image missing | `./modules/container/scripts/container.sh list`; build the profile first |
+| Base image missing | build `toolbox` before derived profiles |
+| Go unavailable on target | prebuild `bin/containerctl` or set `NIGHTFORGE_CONTAINERCTL` |
+| Permission problems in `/work` | do not default to `chmod 777`; the mount/user-namespace design is part of `nightforge-4rh` |
+| Network expectations unclear | bridge networking provides outbound NAT; do not treat it as offline isolation |

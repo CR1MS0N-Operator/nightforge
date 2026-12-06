@@ -1,110 +1,105 @@
 # Decisions
 
-This file records project decisions to keep the workstation reproducible and avoid drift.
+This file separates active operator decisions from superseded decisions that
+are often quoted as if they were still current. Live measurements outrank older
+text.
 
-## Scope / Direction
+## Active decisions
 
-- Base platform: Arch Linux (rolling) with a future path to archiso for a distro build.
-- Focus: Red Team operator workflows (not a generic pentest distro).
-- Reproducible by default: pacman packages + versionable config files.
-- Local-first baseline. Cloud/AI is opt-in later (likely as a VM-focused profile).
+| Decision | Status |
+|----------|--------|
+| Use Omarchy/Hyprland as the live desktop | Active |
+| Use the stock Omarchy shell for the live bar/shell experience | Active |
+| Treat custom repo Quickshell/wgpu shell work as experimental or historical unless deliberately revived | Active |
+| Use `scripts/apply-dotfiles.sh` as the canonical dotfiles entrypoint | Active, with caveats |
+| Move toward case-by-case dotfile selection and eventually an interactive installer wizard | Planned |
+| Keep the container system as active-but-experimental | Active |
+| Treat point-in-time host snapshots and migration prompts as archive material | Active |
+| Resolve model/provider routing live rather than pinning live model IDs in documentation | Active |
+| Treat generated `data/` as evidence, not source | Active |
 
-## Profiles (locked)
+## Desktop decisions
 
-1) local-only.profile
-- Minimal baseline
-- Local-first
+### Hyprland over Niri
 
-2) solo-operator.profile
-- Daily-driver profile
-- Terminal: Ghostty
-- Local-first
+Status: **active**. The audited workstation runs Hyprland through Omarchy.
+Niri is absent and Niri-era configuration is historical.
 
-3) team-operator.profile
-- Standardized, production-grade defaults
-- Terminal: Kitty
-- tmux included by default
+### Stock Omarchy shell for now
 
-We explicitly do NOT include WezTerm.
+Status: **active as live state**. The running shell is Omarchy's packaged
+shell. Custom QML and Rust/wgpu shell experiments are not deployed.
 
-## Directory contract (locked)
+### Waybar migration note
 
-Standard roots:
-- ~/engage
-- ~/loot
-- ~/notes
-- ~/exploitdev
-- ~/projects
+The older S226 decision to migrate to Waybar is **superseded**. Waybar is not
+installed and is not the live shell direction.
 
-Engagement layout (per name):
-- ~/engage/<name>
-- ~/loot/<name>
-- ~/notes/<name>
-- ~/exploitdev/<name>
+## Dotfile decisions
 
-## tmux layouts (locked)
+`scripts/apply-dotfiles.sh` is canonical because it is the remaining supported
+stow entrypoint. `scripts/deploy.sh` is retired and absent.
 
-- Base operator layout:
-  - scripts/tmux-layout.sh
+The current script uses a fixed package list. That is a transitional mechanism,
+not the desired operator experience. The intended direction is:
 
-- Per-engagement layout:
-  - scripts/tmux-engage.sh <name>
+1. audit each package against live state,
+2. support case-by-case selection,
+3. eventually provide an interactive install wizard, likely TUI first and
+   possibly GUI later.
 
-- NightOwl layout (optional, docs-only integration):
-  - modules/nightowl/scripts/nightowl-layout.sh
+Until that exists, docs must warn that the script can touch packages for tools
+that are absent or configs that exist as regular files.
 
-## NightOwl integration approach (locked)
+## Container decisions
 
-- NightOwl is a separate repo and remains independent.
-- NightForge provides:
-  - deterministic session layouts
-  - directory contract
-  - docs for paths and evidence handling
-- NightOwl code path:
-  - ~/projects/nightowl
-- NightOwl run artifacts:
-  - ~/engage/nightowl/runs
+The `toolbox`/`ad`/`re`/`web` container direction is **kept, but experimental**.
+`cmd/containerctl` implements the command surface; it is not yet a verified
+reproducible engagement platform.
 
-## S226 Migration Decisions (Niri → Omarchy/Hyprland)
+The operator directory roots remain a host workflow contract:
 
-Decided 2026-09-03 during S226 planning session.
+```text
+~/engage
+~/loot
+~/notes
+~/exploitdev
+~/projects
+```
 
-### Q1: Migrate to Waybar?
-**Decision**: Migrate to Waybar. Use Omarchy plugin ecosystem where available.
-**Rationale**: Omarchy provides its own bar system (`omarchy-bar`), but Waybar is more
-customizable and aligns with the migration prompt. Omarchy's bar handles the basics;
-Waybar gives full control over custom indicators (MPD, Podman, VPN, engagement context).
+They are **not** automatically mounted by the current container runtime. `run`
+mounts one selected work directory at `/work`. Any future directory-contract
+mount design must be explicit and measured; it should not be retroactively
+described as already implemented.
 
-### Q2: CUE Schema Strategy
-**Decision**: Evolutionary approach — rename `package niri` → `package hypr`, rename types,
-keep same 3-section structure (spawns, binds, windowRules).
-**Rationale**: Minimal disruption to Go tools. The 3-section structure maps well to
-Hyprland config. Full redesign deferred to a future cleanup pass.
+Container hardening/reproducibility work is tracked in Beads issue
+`nightforge-4rh`.
 
-### Q3: Go Tools Necessity
-**Decision**: Research and assess whether Go tools are even needed on Omarchy.
-**Rationale**: Omarchy may provide built-in config management that makes custom CUE tools
-redundant. Assess before porting 5 cmd/ directories.
+## Workflow decisions
 
-### Q4: Theming Script
-**Decision**: Full rewrite to `aether-sync.sh` (not relying on Omarchy built-in for all targets).
-**Rationale**: Omarchy's built-in `omarchy theme set` may not cover all NightForge targets
-(Firefox userChrome, Neovim colors, btop). Custom script gives full control over 15+ output targets.
+Current `main` implements `scripts/tmux-layout.sh`, `scripts/tmux-engage.sh`,
+`scripts/tmux-session.sh`, `scripts/engagement/create-engagement.sh`, and
+`scripts/engagement/init-engagement.sh`. Treat these as implemented repo
+workflows that still require live-host validation; the audited host has not yet
+initialized the operator directories or zsh-based wrappers. The remaining gap
+is integration hardening plus a real MITRE logging interface, tracked in Beads
+issue `nightforge-1ao`.
 
-### Q5: Screenshot Tools
-**Decision**: Use Omarchy screenshot tools (`omarchy-capture-screenshot`, `omarchy-capture-screenshot-window`).
-**Rationale**: Already installed and Omarchy-native. Replaces Niri's built-in screenshot actions
-and the custom `screenshot.sh` script.
+## TETHER language direction
 
-### Q6: Column-Specific Keybindings
-**Decision**: Remove column-specific bindings entirely (no mapping).
-**Rationale**: Hyprland has no column concept. `toggle-column-tabbed-display`,
-`consume-or-expel-window-left/right`, `switch-preset-column-width` have zero equivalent.
-Map `maximize-column` → `fullscreen` and `center-column` → `centerwindow` only.
+The current TETHER service is Go and predates the 2026-11-01 language policy.
+Because it is a long-lived service, future first-party implementation should
+follow the Rust tier of that policy. That direction does not make the existing
+Go implementation invalid today, and this document does not claim the Rust
+migration is complete.
 
-## Container profiles (implemented)
+## Superseded or historical decisions
 
-A team-ready container environment is implemented: rootless Podman base
-(`toolbox`) plus `ad`, `re`, and `web` profiles with directory-contract
-mounts, versioned tags, and air-gapped export/import. See
-[technical reference](REFERENCE.md#container-profiles).
+| Older decision | Current status |
+|----------------|----------------|
+| Niri compositor migration | Superseded; Niri is absent |
+| Matugen pipeline | Superseded; matugen is absent |
+| Waybar shell/bar migration | Superseded by stock Omarchy shell |
+| Zellij workflow documentation | Removed/obsolete; tmux is the multiplexer direction |
+| CUE/Niri config migration | Removed/absent from current `main`; treat old material as historical |
+| Automatic five-root container mounts | Never implemented in current `cmd/containerctl`; not active |

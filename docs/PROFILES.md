@@ -1,69 +1,64 @@
-# Profiles
+# Install Profiles
 
-Profiles define reproducible workstation personas. Each profile maps to one or more package manifests
-and a predictable workflow layout.
+Profiles are pacman-manifest composition files consumed by `install.sh`. They
+install the command-line workstation baseline; they do not deploy dotfiles,
+build containers, or produce a complete desktop image by themselves.
 
-Design principles:
-- Local-first by default (OPSEC)
-- Minimal and VM-friendly
-- Profiles are composable and auditable (manifests + scripts + docs)
-- Workflows focus on operator reality: loot triage, navigation, scripting, and log analysis
+## Available profiles
 
-## Profiles
+### `local-only`
 
-### 1) local-only
-Purpose:
-- Minimal baseline
-- No team tooling assumptions
-- Safe starting point for VM or fresh installs
+```text
+manifests/base.pacman.txt
+```
 
-Install:
-- `./install.sh --profile local-only`
+Current baseline entries include zsh and zsh plugins, Starship, Neovim, yazi,
+fzf, ripgrep, fd, zoxide, bat, tmux, stow, Git, jq, htop, eza, and supporting
+CLI utilities.
 
-Includes:
-- zsh + core CLI stack
-- neovim
-- yazi/fzf/rg/fd/zoxide/bat
-- tmux, starship, and stow for workflows and dotfile deployment
+### `solo-operator`
 
-### 2) solo-operator
-Purpose:
-- Daily-driver profile (local-first)
-- Optimized for a single operator’s speed and workflow
+```text
+manifests/base.pacman.txt
+manifests/solo.pacman.txt
+```
 
-Terminal:
-- Ghostty
+Adds `ghostty` to the shared baseline.
 
-Install:
-- `./install.sh --profile solo-operator`
+### `team-operator`
 
-Includes:
-- local-only + Ghostty
-- tmux is part of the base manifest for all profiles
+```text
+manifests/base.pacman.txt
+manifests/team.pacman.txt
+```
 
-### 3) team-operator
-Purpose:
-- Production-grade defaults for repeatability and standardization
-- Designed for onboarding + consistent sessions
+Adds `kitty` to the shared baseline. tmux is already installed by the baseline;
+the team profile no longer owns that dependency.
 
-Terminal:
-- Kitty
+## Optional container baseline
 
-Install:
-- `./install.sh --profile team-operator`
+Passing `--with-container` appends `manifests/container.pacman.txt`. That file
+is a host Podman/rootless-container dependency list only. It does not build
+the experimental offensive container images.
 
-Includes:
-- local-only + Kitty
-- standardized tmux layouts and directory contract
+## Stale inventory files
 
-## Notes on install behavior
+These files are not profile inputs and should not be read as the current live
+host package set:
 
-- Installer is interactive by default:
-  - `./install.sh --profile <name>`
-- Unattended mode:
-  - `./install.sh --profile <name> --yes`
-- Preview without changes:
-  - `./install.sh --profile <name> --dry-run`
+- `manifests/host-packages.txt`
+- `manifests/explicit-packages.txt`
+- `manifests/aur-packages.txt`
 
-Dotfiles are applied separately:
-- `./scripts/apply-dotfiles.sh`
+They are old inventories that still mention removed tools such as Niri,
+matugen, Rofi, and swappy while omitting much of the live explicit package set.
+
+## Install behavior notes
+
+- `install.sh` ignores comments and blank lines in manifests.
+- `--dry-run` prints package and directory actions without changing the host.
+- The installer creates the standard lowercase operator directories and links
+  `NIGHTFORGE_ROOT` (default `~/.local/share/nightforge`) to the checkout.
+- Dotfiles require a separate `./scripts/apply-dotfiles.sh` run.
+- The audited live host has not necessarily consumed the current profile:
+  zsh is still absent there even though the current baseline would install it.

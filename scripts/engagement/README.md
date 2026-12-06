@@ -69,3 +69,10 @@ Override the standard roots with environment variables when needed:
 - `NIGHTFORGE_LOOT_ROOT` (default `~/loot`)
 - `NIGHTFORGE_NOTES_ROOT` (default `~/notes`)
 - `NIGHTFORGE_EXPLOITDEV_ROOT` (default `~/exploitdev`)
+
+## Live-state note
+
+These scripts are implemented in the repository, but they do not imply the
+audited host has already initialized the operator directories. Check
+`~/engage`, `~/loot`, `~/notes`, and `~/exploitdev` before assuming an active
+engagement exists.

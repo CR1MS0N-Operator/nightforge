@@ -30,8 +30,9 @@ Verify:
 curl -s http://127.0.0.1:9191/api/v1/health
 ```
 
-The daemon runs as a systemd user service on the workstation
-(`~/.config/systemd/user/harnessd.service`, deployed outside this repo).
+On the audited workstation the daemon is not currently installed as a systemd
+user service; manual execution is the verified path. If a unit is later
+installed, document that as a separate deployment step.
 
 ## Shell / Script Work
 
@@ -55,8 +56,8 @@ The daemon runs as a systemd user service on the workstation
 - Conventional Commits (`feat`, `fix`, `docs`, `chore`, `ci`, …) — see `git log`
 - Micro-commits: one logical change per commit, meaningful messages
 - Stage **only your own files**. Never stage or modify these operator-owned
-  paths: `data/` (telemetry), `dotfiles/omarchy/` (deploy state),
-  `docs/plans/`, `harnessd.bak`
+  paths: `data/` (telemetry), `docs/plans/` without explicit approval, and
+  `harnessd.bak`
 - No push without explicit approval
 
 ## Constraints
