@@ -1,8 +1,6 @@
 package api
 
 import (
-	"log"
-	"os/exec"
 	"sync"
 	"time"
 )
@@ -33,34 +31,6 @@ func NewNotificationManager(maxSize int) *NotificationManager {
 		notifications: make([]Notification, 0),
 		maxSize:       maxSize,
 	}
-}
-
-// Notify creates and optionally sends a notification.
-func (nm *NotificationManager) Notify(title, message, severity string) Notification {
-	nm.mu.Lock()
-	defer nm.mu.Unlock()
-
-	n := Notification{
-		ID:        generateID(),
-		Title:     title,
-		Message:   message,
-		Severity:  severity,
-		Timestamp: time.Now(),
-		Read:      false,
-	}
-
-	nm.notifications = append(nm.notifications, n)
-
-	// Trim old notifications
-	if len(nm.notifications) > nm.maxSize {
-		nm.notifications = nm.notifications[len(nm.notifications)-nm.maxSize:]
-	}
-
-	// Send desktop notification if available
-	go sendDesktopNotification(title, message, severity)
-
-	log.Printf("notification [%s]: %s - %s", severity, title, message)
-	return n
 }
 
 // GetNotifications returns all notifications.
@@ -102,46 +72,6 @@ func (nm *NotificationManager) Clear() {
 	nm.mu.Lock()
 	defer nm.mu.Unlock()
 	nm.notifications = nm.notifications[:0]
-}
-
-// sendDesktopNotification sends a desktop notification using notify-send.
-func sendDesktopNotification(title, message, severity string) {
-	// Try notify-send (Linux)
-	icon := "information"
-	switch severity {
-	case "warning":
-		icon = "warning"
-	case "error":
-		icon = "error"
-	}
-
-	cmd := exec.Command("notify-send",
-		"--app-name=TETHER",
-		"--icon="+icon,
-		"--urgency="+severityToUrgency(severity),
-		title,
-		message,
-	)
-
-	// Ignore errors - notification system is best-effort
-	_ = cmd.Run()
-}
-
-// severityToUrgency maps severity to notify-send urgency levels.
-func severityToUrgency(severity string) string {
-	switch severity {
-	case "error":
-		return "critical"
-	case "warning":
-		return "normal"
-	default:
-		return "low"
-	}
-}
-
-// generateID generates a simple unique ID for notifications.
-func generateID() string {
-	return time.Now().Format("20060102150405.000")
 }
 
 // Global notification manager instance.
