@@ -14,12 +14,9 @@
 
 ## Running Containers
 
-Each profile automatically mounts your workspace directories:
-- ~/engage
-- ~/loot
-- ~/notes
-- ~/exploitdev
-- ~/projects
+Each run mounts `WORK_DIR` (default: your current directory) at `/work`.
+For engagement work, `cd ~/engage/<name>` first so that directory becomes the
+container workspace. The five standard roots are not mounted automatically.
 
 ```bash
 # Run AD engagement container
@@ -89,7 +86,7 @@ To update the version, edit the `version` constant in `cmd/containerctl/main.go`
 toolbox (base)
 ├── ad-profile    (Impacket, Kerberos, LDAP)
 ├── re-profile    (radare2, GDB, pwntools)
-└── web-profile   (nmap, httpx, naabu)
+└── web-profile   (nmap, naabu, httpx, ffuf)
 ```
 
 All profiles inherit from toolbox and add specialized tooling.

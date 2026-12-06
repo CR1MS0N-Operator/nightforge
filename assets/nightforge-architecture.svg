@@ -10,96 +10,105 @@
   <rect width="1200" height="760" fill="#020617"/>
   <rect width="1200" height="760" fill="url(#grid)"/>
 
-  <!-- mesh boundary -->
-  <rect x="40" y="40" width="1120" height="680" rx="12" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="8,4"/>
-  <text x="60" y="65" fill="#fbbf24" font-size="12" font-weight="bold">PRIVATE MESH</text>
+  <rect x="40" y="40" width="1120" height="680" rx="12" fill="none" stroke="#f43f5e" stroke-width="1.5" stroke-dasharray="8,4"/>
+  <text x="60" y="65" fill="#f43f5e" font-size="12" font-weight="bold">NIGHTFORGE OPERATOR WORKSTATION</text>
+  <text x="60" y="82" fill="#64748b" font-size="9">Arch Linux · Omarchy/Hyprland · local-first · loopback control plane</text>
 
-  <!-- NightForge -->
+  <!-- install/config layer -->
   <g>
-    <rect x="80" y="110" width="380" height="300" rx="8" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
-    <text x="95" y="135" fill="#22d3ee" font-size="12" font-weight="bold">NIGHTFORGE</text>
-    <text x="95" y="150" fill="#64748b" font-size="9">Operator workstation — Arch / Omarchy / RTX 3070 8GB</text>
-
-    <rect x="100" y="170" width="160" height="52" rx="6" fill="#0f172a"/><rect x="100" y="170" width="160" height="52" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-    <text x="112" y="193" fill="#e2e8f0" font-size="12">OffSec-35B (resident)</text>
-    <text x="112" y="208" fill="#64748b" font-size="9">interactive offsec + fallback</text>
-
-    <rect x="280" y="170" width="160" height="52" rx="6" fill="#0f172a"/><rect x="280" y="170" width="160" height="52" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-    <text x="292" y="193" fill="#e2e8f0" font-size="12">Bonsai-27B (on-demand)</text>
-    <text x="292" y="208" fill="#64748b" font-size="9">28K deep-think, Conflicts= swap</text>
-
-    <rect x="100" y="240" width="160" height="52" rx="6" fill="#0f172a"/><rect x="100" y="240" width="160" height="52" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
-    <text x="112" y="263" fill="#e2e8f0" font-size="12">GN Harness</text>
-    <text x="112" y="278" fill="#64748b" font-size="9">Rust TUI · agent panes · libghostty</text>
-
-    <rect x="280" y="240" width="160" height="52" rx="6" fill="#0f172a"/><rect x="280" y="240" width="160" height="52" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
-    <text x="292" y="263" fill="#e2e8f0" font-size="12">Dashboard</text>
-    <text x="292" y="278" fill="#64748b" font-size="9">Go collector → API → SPA</text>
-
-    <rect x="100" y="310" width="340" height="72" rx="6" fill="#0f172a"/><rect x="100" y="310" width="340" height="72" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
-    <text x="112" y="333" fill="#e2e8f0" font-size="12">Agent stack</text>
-    <text x="112" y="350" fill="#94a3b8" font-size="9">Hermes (brain) · OMP (executor) · memlawb (E2E memory)</text>
-    <text x="112" y="365" fill="#94a3b8" font-size="9">opencode-go → deepseek-v4-flash · local-llama fallback</text>
+    <rect x="80" y="110" width="320" height="145" rx="8" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
+    <text x="95" y="134" fill="#22d3ee" font-size="12" font-weight="bold">WORKSTATION CONFIG</text>
+    <rect x="100" y="150" width="130" height="42" rx="5" fill="rgba(8,51,68,0.45)" stroke="#22d3ee"/>
+    <text x="112" y="167" fill="#e2e8f0" font-size="10">install.sh</text><text x="112" y="181" fill="#64748b" font-size="8">profiles + manifests</text>
+    <rect x="250" y="150" width="130" height="42" rx="5" fill="rgba(8,51,68,0.45)" stroke="#22d3ee"/>
+    <text x="262" y="167" fill="#e2e8f0" font-size="10">dotfiles/*</text><text x="262" y="181" fill="#64748b" font-size="8">GNU stow packages</text>
+    <rect x="100" y="205" width="280" height="32" rx="5" fill="rgba(30,41,59,0.55)" stroke="#94a3b8"/>
+    <text x="112" y="225" fill="#cbd5e1" font-size="9">apply-dotfiles.sh → ~/.config, ~/.local/bin, user services</text>
   </g>
 
-  <!-- Cerberus -->
+  <!-- desktop -->
   <g>
-    <rect x="540" y="110" width="380" height="440" rx="8" fill="none" stroke="#34d399" stroke-width="1.5"/>
-    <text x="555" y="135" fill="#34d399" font-size="12" font-weight="bold">CERBERUS</text>
-    <text x="555" y="150" fill="#64748b" font-size="9">Edge node — podman services</text>
-
-    <rect x="560" y="170" width="160" height="52" rx="6" fill="#0f172a"/><rect x="560" y="170" width="160" height="52" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-    <text x="572" y="193" fill="#e2e8f0" font-size="12">Gitea</text>
-    <text x="572" y="208" fill="#64748b" font-size="9">repo hub · off-machine backup</text>
-
-    <rect x="740" y="170" width="160" height="52" rx="6" fill="#0f172a"/><rect x="740" y="170" width="160" height="52" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-    <text x="752" y="193" fill="#e2e8f0" font-size="12">Mythic C2</text>
-    <text x="752" y="208" fill="#64748b" font-size="9">agent management</text>
-
-    <rect x="560" y="240" width="340" height="280" rx="6" fill="none" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4"/>
-    <text x="575" y="260" fill="#fb7185" font-size="10" font-weight="bold">OFFSEC-OPS CONTAINER</text>
-    <text x="575" y="273" fill="#64748b" font-size="9">isolated · loopback-only · disposable</text>
-
-    <rect x="580" y="290" width="140" height="52" rx="6" fill="#0f172a"/><rect x="580" y="290" width="140" height="52" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-    <text x="592" y="313" fill="#e2e8f0" font-size="12">CyberStrike</text>
-    <text x="592" y="328" fill="#64748b" font-size="9">agentic offsec assistant</text>
-
-    <rect x="740" y="290" width="140" height="52" rx="6" fill="#0f172a"/><rect x="740" y="290" width="140" height="52" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-    <text x="752" y="313" fill="#e2e8f0" font-size="12">T3MP3ST</text>
-    <text x="752" y="328" fill="#64748b" font-size="9">LLM red-teaming</text>
-
-    <rect x="580" y="360" width="300" height="60" rx="6" fill="#0f172a"/><rect x="580" y="360" width="300" height="60" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-    <text x="592" y="383" fill="#e2e8f0" font-size="12">Offsec toolchain</text>
-    <text x="592" y="398" fill="#64748b" font-size="9">impacket · netexec · certipy · bloodhound · responder · sliver-client</text>
-
-    <rect x="580" y="435" width="300" height="60" rx="6" fill="#0f172a"/><rect x="580" y="435" width="300" height="60" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
-    <text x="592" y="458" fill="#e2e8f0" font-size="12">Other services</text>
-    <text x="592" y="473" fill="#64748b" font-size="9">caddy · buzz infra (redis + minio)</text>
+    <rect x="460" y="110" width="300" height="145" rx="8" fill="none" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="475" y="134" fill="#a78bfa" font-size="12" font-weight="bold">OMARCHY DESKTOP</text>
+    <rect x="480" y="150" width="120" height="42" rx="5" fill="rgba(76,29,149,0.42)" stroke="#a78bfa"/>
+    <text x="492" y="167" fill="#e2e8f0" font-size="10">Hyprland</text><text x="492" y="181" fill="#64748b" font-size="8">Omarchy defaults</text>
+    <rect x="620" y="150" width="120" height="42" rx="5" fill="rgba(76,29,149,0.42)" stroke="#a78bfa"/>
+    <text x="632" y="167" fill="#e2e8f0" font-size="10">Overrides</text><text x="632" y="181" fill="#64748b" font-size="8">bindings/rules/autostart</text>
+    <rect x="480" y="205" width="260" height="32" rx="5" fill="rgba(30,41,59,0.55)" stroke="#94a3b8"/>
+    <text x="492" y="225" fill="#cbd5e1" font-size="9">NightForge theme + guarded operator menu</text>
   </g>
 
-  <!-- Hermes -->
+  <!-- engagement -->
   <g>
-    <rect x="1000" y="110" width="160" height="130" rx="8" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
-    <text x="1015" y="135" fill="#94a3b8" font-size="12" font-weight="bold">HERMES</text>
-    <text x="1015" y="150" fill="#64748b" font-size="9">research / redirector</text>
-    <rect x="1020" y="165" width="120" height="52" rx="6" fill="#0f172a"/><rect x="1020" y="165" width="120" height="52" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
-    <text x="1032" y="188" fill="#e2e8f0" font-size="11">Analysis node</text>
-    <text x="1032" y="203" fill="#64748b" font-size="9">Alpine minimal</text>
+    <rect x="820" y="110" width="300" height="145" rx="8" fill="none" stroke="#34d399" stroke-width="1.5"/>
+    <text x="835" y="134" fill="#34d399" font-size="12" font-weight="bold">ENGAGEMENT WORKFLOW</text>
+    <rect x="840" y="150" width="260" height="42" rx="5" fill="rgba(6,78,59,0.42)" stroke="#34d399"/>
+    <text x="852" y="167" fill="#e2e8f0" font-size="10">create/init engagement scripts</text><text x="852" y="181" fill="#64748b" font-size="8">~/engage/current points at active work</text>
+    <rect x="840" y="205" width="260" height="32" rx="5" fill="rgba(30,41,59,0.55)" stroke="#94a3b8"/>
+    <text x="852" y="225" fill="#cbd5e1" font-size="9">tmux windows: recon · loot · notes · exploitdev · server</text>
   </g>
 
-  <!-- connections -->
-  <line x1="460" y1="260" x2="540" y2="260" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <line x1="540" y1="180" x2="1000" y2="160" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4,4" marker-end="url(#arrow)"/>
-  <line x1="460" y1="400" x2="540" y2="400" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrow)"/>
-  <text x="470" y="250" fill="#64748b" font-size="9">wireguard mesh</text>
-
-  <!-- legend -->
+  <!-- TETHER -->
   <g>
-    <rect x="60" y="640" width="180" height="18" rx="3" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1"/><text x="250" y="654" fill="#94a3b8" font-size="10">Frontend / workstation</text>
-    <rect x="420" y="640" width="180" height="18" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1"/><text x="610" y="654" fill="#94a3b8" font-size="10">Backend / edge</text>
-    <rect x="780" y="640" width="180" height="18" rx="3" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1"/><text x="970" y="654" fill="#94a3b8" font-size="10">Security / offsec</text>
-    <rect x="60" y="668" width="180" height="18" rx="3" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1"/><text x="250" y="682" fill="#94a3b8" font-size="10">Model / data</text>
-    <rect x="420" y="668" width="180" height="18" rx="3" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1"/><text x="610" y="682" fill="#94a3b8" font-size="10">External / infra</text>
+    <rect x="80" y="305" width="500" height="190" rx="8" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="95" y="329" fill="#fbbf24" font-size="12" font-weight="bold">EXISTING HARNESSD DASHBOARD</text>
+    <text x="95" y="345" fill="#64748b" font-size="9">legacy/supporting component · internal/api · embedded web UI</text>
+    <rect x="100" y="365" width="130" height="44" rx="5" fill="rgba(113,63,18,0.42)" stroke="#fbbf24"/>
+    <text x="112" y="383" fill="#e2e8f0" font-size="10">Collectors</text><text x="112" y="397" fill="#64748b" font-size="8">system + pipeline</text>
+    <rect x="250" y="365" width="130" height="44" rx="5" fill="rgba(113,63,18,0.42)" stroke="#fbbf24"/>
+    <text x="262" y="383" fill="#e2e8f0" font-size="10">JSON API</text><text x="262" y="397" fill="#64748b" font-size="8">/api/v1 + SSE</text>
+    <rect x="400" y="365" width="130" height="44" rx="5" fill="rgba(113,63,18,0.42)" stroke="#fbbf24"/>
+    <text x="412" y="383" fill="#e2e8f0" font-size="10">Dashboard</text><text x="412" y="397" fill="#64748b" font-size="8">embedded web/</text>
+    <rect x="100" y="430" width="430" height="38" rx="5" fill="rgba(30,41,59,0.55)" stroke="#94a3b8"/>
+    <text x="112" y="446" fill="#cbd5e1" font-size="9">dashboard data: failures · proposals · gates · snapshots · tokens</text>
+    <text x="112" y="460" fill="#64748b" font-size="8">resolution: NIGHTFORGE_DATA_DIR → tether config → ~/nightforge/data</text>
   </g>
-  <text x="60" y="720" fill="#475569" font-size="9">Azrael Security — NightForge environment · internal topology (addresses omitted)</text>
+
+  <!-- security -->
+  <g>
+    <rect x="640" y="305" width="480" height="190" rx="8" fill="none" stroke="#fb7185" stroke-width="1.5"/>
+    <text x="655" y="329" fill="#fb7185" font-size="12" font-weight="bold">REPRODUCIBLE SECURITY AUDIT</text>
+    <rect x="660" y="350" width="125" height="45" rx="5" fill="rgba(136,19,55,0.42)" stroke="#fb7185"/>
+    <text x="672" y="368" fill="#e2e8f0" font-size="10">auditctl</text><text x="672" y="382" fill="#64748b" font-size="8">host + repo checks</text>
+    <rect x="805" y="350" width="145" height="45" rx="5" fill="rgba(136,19,55,0.42)" stroke="#fb7185"/>
+    <text x="817" y="368" fill="#e2e8f0" font-size="10">local-agent-audit</text><text x="817" y="382" fill="#64748b" font-size="8">baseline + provenance</text>
+    <rect x="970" y="350" width="125" height="45" rx="5" fill="rgba(136,19,55,0.42)" stroke="#fb7185"/>
+    <text x="982" y="368" fill="#e2e8f0" font-size="10">Hardening</text><text x="982" y="382" fill="#64748b" font-size="8">system/hardening</text>
+    <rect x="660" y="415" width="435" height="52" rx="5" fill="rgba(30,41,59,0.55)" stroke="#94a3b8"/>
+    <text x="672" y="435" fill="#cbd5e1" font-size="9">owner-only JSON/Markdown evidence · stable baseline identities</text>
+    <text x="672" y="451" fill="#64748b" font-size="8">read-only: root commands are listed for the operator, never executed</text>
+  </g>
+
+  <!-- containers/observability/gn -->
+  <g>
+    <rect x="80" y="545" width="320" height="110" rx="8" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
+    <text x="95" y="569" fill="#22d3ee" font-size="12" font-weight="bold">ROOTLESS CONTAINERS</text>
+    <text x="95" y="591" fill="#e2e8f0" font-size="10">toolbox → web / re / ad</text>
+    <text x="95" y="608" fill="#64748b" font-size="9">rootless Podman · operator user · bridge network</text>
+    <text x="95" y="624" fill="#64748b" font-size="9">WORK_DIR → /work:z · export/import for offline targets</text>
+  </g>
+  <g>
+    <rect x="440" y="545" width="320" height="110" rx="8" fill="none" stroke="#34d399" stroke-width="1.5"/>
+    <text x="455" y="569" fill="#34d399" font-size="12" font-weight="bold">OPTIONAL METRICS</text>
+    <text x="455" y="591" fill="#e2e8f0" font-size="10">Prometheus · Grafana · node-exporter</text>
+    <text x="455" y="608" fill="#64748b" font-size="9">loopback ports 31745 / 31746 / 31750</text>
+    <text x="455" y="624" fill="#64748b" font-size="9">operator-started; external Langfuse at 127.0.0.1:50598</text>
+  </g>
+  <g>
+    <rect x="800" y="545" width="320" height="110" rx="8" fill="none" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="815" y="569" fill="#a78bfa" font-size="12" font-weight="bold">WIDER OPERATOR PROJECTS</text>
+    <text x="815" y="591" fill="#e2e8f0" font-size="10">C4 · Lantern/ACLGuard · V3IL · Azrael</text>
+    <text x="815" y="608" fill="#64748b" font-size="9">separate projects with planned handoff contracts</text>
+    <text x="815" y="624" fill="#64748b" font-size="9">not bundled NightForge features</text>
+  </g>
+
+  <!-- flow lines -->
+  <line x1="400" y1="182" x2="460" y2="182" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="760" y1="182" x2="820" y2="182" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="330" y1="255" x2="330" y2="305" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="880" y1="255" x2="880" y2="305" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="345" y="282" fill="#64748b" font-size="8">health, service, and pipeline evidence</text>
+  <text x="892" y="282" fill="#64748b" font-size="8">host + repository evidence</text>
+
+  <text x="60" y="720" fill="#475569" font-size="9">NightForge current repository architecture · December 2026 · no external mesh or service addresses shown</text>
 </svg>

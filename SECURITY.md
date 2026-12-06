@@ -30,8 +30,7 @@ vulnerabilities.
 - Secrets use environment-variable references or placeholder values
 - `.gitignore` blocks secret-bearing files (`*.env`, `.env.*`) and build
   artifacts (`harnessd`, `nightforged`, `*.tar`, `target/`)
-- Internal IP ranges (10.0.0.0/8, 192.168.0.0/16, 172.16.0.0/12) appear only
-  in documentation examples
+- RFC1918 private IPv4 ranges appear only in documentation examples
 - Session handoffs (`docs/archive/`) are sanitized templates only — never
   commit operational data in handoff notes
 
@@ -56,11 +55,20 @@ vulnerabilities.
 
 ## Container Security
 
-- All container profiles run rootless via Podman (`--userns=keep-id`)
+- Container profiles run through rootless Podman as the image's non-root
+  `operator` user; the current CLI does not pass `--userns=keep-id`
 - Builds use host networking for package downloads; runtime uses bridge
-  networking with minimal capabilities (`NET_RAW`, `NET_ADMIN`)
-- Engagement directories are mounted read-write; application-level isolation
-  is the operator's responsibility
+  networking with added `NET_RAW` and `NET_ADMIN` capabilities only
+- Only `WORK_DIR` (default: the caller's current directory) is mounted at
+  `/work:z`; broader engagement-directory mounting is not currently automatic
+
+## Security audit
+
+- `auditctl` and `local-agent-audit` are read-only and never escalate
+- Audit reports name credential locations but never matched secret values;
+  keep generated reports out of git
+- Host-hardening files under `system/hardening/` are operator-reviewed inputs,
+  not changes applied automatically by the installer
 
 ## Secure Development
 
@@ -82,6 +90,5 @@ vulnerabilities.
 
 - `dotfiles/` contains personal workstation configuration — review before
   sharing externally
-- Deployed dotfiles (`dotfiles/matugen/`) reflect live desktop state and are
-  operator-owned
+- Deployed dotfiles reflect live desktop state and are operator-owned
 - `data/` contains operator telemetry — never commit new entries

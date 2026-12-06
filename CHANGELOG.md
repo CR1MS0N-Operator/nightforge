@@ -3,6 +3,92 @@
 All notable changes are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); newest first.
 
+## 2026-12-06 — Installer and First-Run Engagement Workflow
+
+### Added
+- `scripts/engagement/create-engagement.sh` and `init-engagement.sh` implement
+  the engagement directory contract, metadata, compatibility symlinks, and the
+  `~/engage/current` active-engagement pointer.
+- `scripts/tmux-engage.sh`, `tmux-layout.sh`, and `tmux-session.sh` provide
+  per-engagement and base operator tmux workflows.
+
+### Fixed
+- The installer now uses the profile manifests that exist on main, links
+  `NIGHTFORGE_ROOT`, creates the standard roots, and prints correct first-run
+  next steps.
+- Legacy real-directory `current` engagements migrate into hidden archives;
+  `current`, `base`, and `ops` are reserved names, dotted tmux session names
+  are encoded safely, and the zsh/tmux picker hides archive entries.
+
+## 2026-12-02 — Omarchy Phase 2, Containers, and TETHER Fixes
+
+### Added
+- `dotfiles/hypr/.config/hypr/windowrules.lua` adds generic dialog floating,
+  workspace assignments, and app-specific polish on top of Omarchy defaults.
+- `omarchy-menu.jsonc` adds guarded Operator Tools entries for common TUIs.
+- `cmd/containerctl` replaces the container shell implementation with a Go CLI
+  covering `build`, `build-all`, `run`, `export`, `import`, `list`, and
+  `clean`; `container.sh` remains a thin compatibility wrapper.
+- `cmd/token-rollup` merges token rollups without introducing another Python
+  dependency.
+
+### Fixed
+- TETHER pipeline reads now honor `NIGHTFORGE_DATA_DIR`, then configured
+  `data_dir`, then the default data directory, matching the harness scripts.
+- Usage records keep request and session counts explicit, provider attribution
+  is corrected, gate statuses normalize zero-evaluation passes to `SKIP`, and
+  pipeline output reads align with the shell producers.
+- Container command exit codes pass through the wrapper; relative work/export
+  paths resolve against the caller, and offline targets can use a prebuilt
+  `containerctl` binary.
+- Go tests were made CI-safe and are exercised in CI.
+
+## 2026-11-30 — Deterministic Local-Agent Audit
+
+### Added
+- `cmd/local-agent-audit` wraps `auditctl` for the standard collector/reviewer
+  local-agent split. It refuses root, uses `~/security-audit/runs` by default,
+  audits repositories directly under `~/Projects` when present, adds baseline
+  diffs automatically, and defaults to evidence collection without failing on
+  findings.
+- Provenance records pipeline kind, collector/reviewer labels, pinned model,
+  seed, prompt file hash, wrapper/tool versions, run id, and the revision the
+  binary was built from.
+
+### Fixed
+- Reviewer reports are filed only against evidence published by the same run;
+  stale `latest.json` or timestamp files cannot redirect a review.
+- Audit output files and reviewer reports are written owner-only through
+  same-directory temporary files and rename.
+- Plain `auditctl` runs remove stale `provenance.json` so old provenance is
+  not left beside evidence it did not produce.
+
+## 2026-11-29 — Reproducible Audit and Host Hardening
+
+### Added
+- `cmd/auditctl` and `internal/audit`: a reproducible read-only host and
+  repository security audit with stable check order, JSON evidence, Markdown
+  reports, severity filtering, baseline diffs, and a root-only command list.
+- Repository checks cover tracked and historical secrets, gitignore coverage,
+  file modes, remotes, GitHub Actions, Containerfiles, dependency scanners,
+  and security policy files.
+- `docs/security/AUDITCTL.md` documents installation, flags, provenance,
+  baselines, JSON schema, and the root-only evidence contract.
+- `docs/security/HOST-HARDENING.md` plus `system/hardening/`: owner-approved
+  sshd/tailnet ordering and policy input, auditd rules, AppArmor workflow,
+  sudo timestamp, PATH ordering, btop capability removal, core-dump/TMPDIR
+  controls, and blocky DNS-over-TLS configuration inputs.
+
+### Fixed
+- sshd audit parsing follows first-value-wins semantics, expands `Include` at
+  its position including quoted paths, treats comments correctly, and ignores
+  `Match` blocks for global configuration.
+- npm dependency audit reads JSON only from stdout, parses per-advisory GHSA
+  or source identities and severities, and preserves those identities in
+  baseline diffs.
+- Dependency scans report missing or failed scanners instead of silently
+  passing, scan nested projects, and keep advisory identity stable.
+
 ## 2026-10-19 — Observability Stack Honesty Pass (bead `nightforge-aaj`)
 
 Operator decision: **drop the competing Langfuse.** The live instance is the
@@ -127,7 +213,7 @@ repository). The duplicate in this repo had never run.
 ## 2026-06-21 — Deep Audit & P0 Fixes
 
 ### Code Quality
-- **Rebrand**: Replaced all "Azrael Security" → "CR1MS0N-Operator" and "ForeverLX" URLs → "CR1MS0N-Operator" across README, AGENTS.md, AGENTS.pi.md, go.mod, dotfiles, .claude hooks
+- **Rebrand**: Replaced all "Azrael Security" → "CR1MS0N-Operator" and legacy URLs → "CR1MS0N-Operator" across README, AGENTS.md, AGENTS.pi.md, go.mod, dotfiles, .claude hooks
 - **shellcheck**: Fixed SC2155 (declare+assign), SC2188 (redirect), SC2086 (quoting), SC2126 (grep -c), SC2162 (read -r), SC2046 (quoting) across 8 scripts
 - **Removed dead code**: mermaid.rs + mermaid-rs-renderer dep from session-tracker
 - **Docker→Podman**: Fixed container.go to use `podman` not `docker`; updated service.go monitored services

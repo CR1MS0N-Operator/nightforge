@@ -20,7 +20,7 @@ Fix the reported file under `~/.config/hypr/` (deployed from
 **Symptom:** `~/.config/hypr` or `~/.local/bin` missing NightForge files.
 
 ```bash
-cd ~/Github/nightforge   # or your checkout
+cd /path/to/nightforge   # your checkout
 scripts/apply-dotfiles.sh --dry-run   # preview
 scripts/apply-dotfiles.sh             # apply
 ```
@@ -57,3 +57,7 @@ go build ./cmd/harnessd/
 ./harnessd               # http://127.0.0.1:9191
 curl -s http://127.0.0.1:9191/api/v1/health
 ```
+
+The health endpoint parses `$HOME/local-dashboard/logs/system-health.log` on
+each request. The served router has no `/metrics`, `/api/v1/routes`, or
+`/api/v1/cost` endpoint.

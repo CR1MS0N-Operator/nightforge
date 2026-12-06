@@ -4,7 +4,8 @@
 
 Operator workstation repository for CR1MS0N-Operator. Omarchy-based (opinionated
 Arch Linux) desktop environment (Hyprland/Omarchy shell/Omarchy theming dotfiles), rootless
-Podman container profiles, and the TETHER harness control plan (Go, `127.0.0.1:9191`).
+Podman container profiles, reproducible security-audit tooling, and the
+legacy/supporting `harnessd` dashboard (Go, `127.0.0.1:9191`).
 
 ## Language policy (operator rule, 2026-11-01, decision #289)
 
@@ -19,7 +20,7 @@ in a browser when an application genuinely needs a framework; services and APIs 
 TypeScript/Node backend is a violation, not an application of the exception. Static/content sites are
 content, not software.
 
-**This repo's only software is the TETHER harness — a long-lived service, so the big-project (Rust) tier; the existing Go predates this rule.** Dotfiles and shell here are config, not software.
+**This repo's software is its Go CLIs/services (`harnessd`, `auditctl`, `local-agent-audit`, `containerctl`, `token-rollup`) plus the experimental Rust GN harness; the existing Go predates this rule.** Dotfiles and shell here are config, not software.
 
 Authority: decision #289 and `~/Documents/ai-lab-vault/AGENTS.md` § "Language policy". Open point: existing shell glue is thin operator glue, not software, and stays until touched.
 
@@ -32,10 +33,10 @@ Authority: decision #289 and `~/Documents/ai-lab-vault/AGENTS.md` § "Language p
 | **OMP** | Executor — implements approved plans, code, docs, verification |
 | **zero** | Offsec / cron — quick fixes, scheduled maintenance tasks |
 
-Model/provider truth is the **live routing table** served by the harness at
-`GET http://127.0.0.1:9191/api/v1/routes` (source:
-`internal/handler/routes.go`). Do not hardcode model claims in docs; the
-served table is authoritative.
+The served harness API has **no** `GET /api/v1/routes` endpoint. The static
+table in `internal/handler/routes.go` belongs to an unserved legacy router and
+is not runtime truth. Do not hardcode model claims in docs; treat routing
+claims as unverified until the routing surface is reconciled in code.
 
 ## Session Strategy
 
@@ -51,7 +52,7 @@ Execute in order, adapted to this repo:
 2. `go build ./cmd/harnessd/`
 3. `bash -n` on any changed `.sh` (CI-enforced; `shellcheck` optional locally)
 
-## TETHER Operations
+## harnessd operations
 
 ```bash
 go build ./cmd/harnessd/
@@ -88,10 +89,10 @@ see `10-layer-stack/observability-stack/PORT-REGISTRY-PROPOSAL.md`.
 
 ## Documentation
 
-- `README.md` — overview, quick start, TETHER API
-- `ARCHITECTURE.md` — TETHER + desktop shell design
+- `README.md` — overview, quick start, existing harnessd dashboard
+- `ARCHITECTURE.md` — workstation, desktop, container, audit, and legacy-component design
 - `CONTRIBUTING.md` — contribution workflow
-- `docs/INSTALL.md`, `docs/TROUBLESHOOTING.md` (top level), `docs/DECISIONS.md`
+- `docs/INSTALL.md`, `TROUBLESHOOTING.md` (top level), `docs/DECISIONS.md`
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence

@@ -70,26 +70,23 @@ Engagement layout (per name):
 Decided 2026-09-03 during S226 planning session.
 
 ### Q1: Migrate to Waybar?
-**Decision**: Migrate to Waybar. Use Omarchy plugin ecosystem where available.
-**Rationale**: Omarchy provides its own bar system (`omarchy-bar`), but Waybar is more
-customizable and aligns with the migration prompt. Omarchy's bar handles the basics;
-Waybar gives full control over custom indicators (MPD, Podman, VPN, engagement context).
+**Superseded**: The completed migration retained Omarchy's shell/bar rather than
+shipping a custom Waybar migration. Operator indicators now live in tmux, shell
+modules, and Omarchy extensions; no NightForge Waybar package is active. The original
+proposal favored Waybar customization, but implementation evidence supersedes it.
 
 ### Q2: CUE Schema Strategy
-**Decision**: Evolutionary approach — rename `package niri` → `package hypr`, rename types,
-keep same 3-section structure (spawns, binds, windowRules).
-**Rationale**: Minimal disruption to Go tools. The 3-section structure maps well to
-Hyprland config. Full redesign deferred to a future cleanup pass.
+**Superseded**: The CUE/Niri config toolchain was removed rather than ported.
+Omarchy plus small Lua override modules became the live configuration path.
 
 ### Q3: Go Tools Necessity
-**Decision**: Research and assess whether Go tools are even needed on Omarchy.
-**Rationale**: Omarchy may provide built-in config management that makes custom CUE tools
-redundant. Assess before porting 5 cmd/ directories.
+**Outcome**: Assessment concluded the custom CUE tools were redundant. The Niri-era
+`cmd/cue-*`, `cmd/fidelity-check`, and `cmd/niri-*` tools and `cue/` tree were removed.
 
 ### Q4: Theming Script
-**Decision**: Full rewrite to `aether-sync.sh` (not relying on Omarchy built-in for all targets).
-**Rationale**: Omarchy's built-in `omarchy theme set` may not cover all NightForge targets
-(Firefox userChrome, Neovim colors, btop). Custom script gives full control over 15+ output targets.
+**Superseded**: No `aether-sync.sh` is active. NightForge uses an Omarchy user
+theme (`dotfiles/omarchy-user`) and Omarchy's theme-generation path; specialized
+application overrides remain ordinary dotfiles.
 
 ### Q5: Screenshot Tools
 **Decision**: Use Omarchy screenshot tools (`omarchy-capture-screenshot`, `omarchy-capture-screenshot-window`).
@@ -105,6 +102,7 @@ Map `maximize-column` → `fullscreen` and `center-column` → `centerwindow` on
 ## Container profiles (implemented)
 
 A team-ready container environment is implemented: rootless Podman base
-(`toolbox`) plus `ad`, `re`, and `web` profiles with directory-contract
-mounts, versioned tags, and air-gapped export/import. See
+(`toolbox`) plus `ad`, `re`, and `web` profiles with versioned tags and
+air-gapped export/import. Runtime mounts only `WORK_DIR` at `/work` in the current
+CLI; broader directory-contract mounts are not implemented. See
 [technical reference](REFERENCE.md#container-profiles).

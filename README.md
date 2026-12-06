@@ -9,11 +9,12 @@
 **The operator workstation. Security tooling and AI agents, in one reproducible environment.**
 
 An [Omarchy](https://omarchy.org/)-based Arch Linux workstation bringing
-version-controlled desktop configuration, rootless Podman toolchains, and the
-TETHER monitoring harness together. Built for operators who want to inspect,
-repeat, and validate their security workflows.
+version-controlled desktop configuration, rootless Podman toolchains,
+reproducible security auditing, and the surrounding operator projects together.
+Built for operators who want to inspect, repeat, and validate their security
+workflows.
 
-`Arch Linux` `Omarchy` `Podman` `Go` `CUE`
+`Arch Linux` `Omarchy` `Podman` `Go` `Rust`
 
 [Installation](docs/INSTALL.md) · [Architecture](ARCHITECTURE.md) · [Technical reference](docs/REFERENCE.md) · [CI](https://github.com/CR1MS0N-Operator/nightforge/actions)
 
@@ -36,14 +37,24 @@ support isolated and offline engagement workflows.
 
 [Container guide](docs/CONTAINER.md) · [Container quick reference](docs/CONTAINER-QUICKREF.md) · [Manifests](manifests/)
 
-### 03 / Evidence before changes
+### 03 / A platform for the wider toolset
 
-TETHER brings health, services, pipeline state, notifications, and usage into a
-Go-backed dashboard. Harness scripts cover failure mining, proposals, gates,
-and snapshots; the broader self-improving architecture remains a mix of
-implementation and design, not a claim of autonomous remediation.
+NightForge is the workstation substrate around the neighboring operator
+projects: [C4](https://github.com/CR1MS0N-Operator/c4) for C2 lifecycle control,
+[Lantern/ACLGuard](https://github.com/CR1MS0N-Operator/Lant3rn) for Active
+Directory permission auditing, [V3IL](https://github.com/CR1MS0N-Operator/V3IL)
+for adversarial-validation infrastructure, and [Azrael Security](https://azraelsecurity.vercel.app)
+for the public research record. These integrations are contracts and planned
+handoffs between separate projects, not features bundled into this repository.
 
-[Harness reference](docs/REFERENCE.md#tether-harness-control-plan) · [Pipeline scripts](scripts/harness/) · [Roadmap](docs/ROADMAP.md)
+### 04 / Audit before hardening
+
+`auditctl` runs a reproducible, read-only host and repository security audit;
+`local-agent-audit` adds deterministic local-agent provenance and baseline
+diffing. Approved host-hardening inputs live in `system/hardening/` with an
+operator runbook.
+
+[Audit guide](docs/security/AUDITCTL.md) · [Host hardening](docs/security/HOST-HARDENING.md)
 
 ## Quick Start
 
@@ -69,9 +80,12 @@ After reviewing the plan, follow the installation guide to install packages,
 apply dotfiles, and optionally build containers. The installer does not deploy
 dotfiles itself.
 
-### TETHER Harness Control Plan
+### Existing harnessd dashboard
 
-To build the dashboard separately, use a Go toolchain compatible with
+The repository still contains the Go `harnessd` dashboard and harness scripts.
+They are documented here because the code is present, but TETHER is a legacy
+supporting component rather than one of NightForge's headline projects. To
+build the dashboard separately, use a Go toolchain compatible with
 [go.mod](go.mod):
 
 ```bash
@@ -91,7 +105,8 @@ does not provision them.
 |-------|----------------|
 | Desktop | Shell, themes, and terminal. [Configuration](docs/SYSTEM-CONFIGURATION.md) |
 | Toolchains | Rootless tooling. [Containers](docs/CONTAINER.md) |
-| Harness | Dashboard and evidence. [Reference](docs/REFERENCE.md) |
+| Existing harnessd | Legacy dashboard and pipeline evidence. [Reference](docs/REFERENCE.md) |
+| Security audit | Reproducible evidence and hardening. [Audit guide](docs/security/AUDITCTL.md) |
 | Host metrics | Prometheus and Grafana. [Stack guide](10-layer-stack/README.md) |
 
 The host-metrics stack is optional and is not started automatically. Trace/LLM
@@ -100,8 +115,8 @@ OTel services are not part of the current stack.
 
 ## Below the surface
 
-- **[Technical reference](docs/REFERENCE.md)** — TETHER API, data layout, pipelines, CUE migration, and historical benchmarks.
-- **[Architecture](ARCHITECTURE.md)** — System design and two-stack TETHER model.
+- **[Technical reference](docs/REFERENCE.md)** — harnessd API, data layout, pipelines, container behavior, and historical benchmarks.
+- **[Architecture](ARCHITECTURE.md)** — Current system design, including legacy and experimental components clearly marked.
 - **[Troubleshooting](TROUBLESHOOTING.md)** — Desktop, containers, terminal, theming, and network issues.
 - **[Changelog](CHANGELOG.md)** — Change history; this repository follows a rolling model.
 - **[Contributing](CONTRIBUTING.md)** — Development workflow and validation commands.
@@ -111,9 +126,10 @@ OTel services are not part of the current stack.
 
 Built by [CR1MS0N-Operator](https://github.com/CR1MS0N-Operator), alongside
 [C4](https://github.com/CR1MS0N-Operator/c4) for infrastructure orchestration,
-[Lant3rn](https://github.com/CR1MS0N-Operator/Lant3rn) for directory-permission
-auditing, and [security research](https://github.com/CR1MS0N-Operator/security-research)
-for the analysis behind the tooling.
+[Lantern/ACLGuard](https://github.com/CR1MS0N-Operator/Lant3rn) for
+directory-permission auditing, [V3IL](https://github.com/CR1MS0N-Operator/V3IL)
+for validation infrastructure, and [Azrael Security](https://azraelsecurity.vercel.app)
+for the public analysis and research record.
 
 ---
 
