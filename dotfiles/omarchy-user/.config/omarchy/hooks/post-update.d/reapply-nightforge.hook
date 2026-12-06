@@ -1,0 +1,40 @@
+#!/bin/bash
+# Re-apply NightForge dotfiles after an Omarchy update or desktop start.
+#
+# Omarchy upgrades refresh user config entry points in place
+# (hypr/*.lua and omarchy/extensions/omarchy-menu.jsonc are on the
+# always-copy list in omarchy-upgrade-to-quattro), which replaces the
+# symlinks stow created with plain files and hides the NightForge layer.
+# apply-dotfiles.sh reclaims those managed paths (backing the replacement
+# files up under ~/.local/state/nightforge/backups/) and restows, so the
+# links are restored. Runs are appended to
+# ~/.local/state/nightforge/reapply.log, including any backed-up files.
+#
+# The one-time `omarchy-upgrade-to-quattro` transition never dispatches
+# post-update hooks; the copy of this hook in post-boot.d/ covers that
+# case, because Omarchy runs post-boot hooks on every desktop startup.
+#
+# Repo location: $NIGHTFORGE_REPO if set, else the first of the common
+# checkouts that exists. Silently does nothing when no checkout is found,
+# so this hook is safe on machines without the repo.
+
+set -euo pipefail
+
+repo="${NIGHTFORGE_REPO:-}"
+if [[ -z $repo ]]; then
+    for candidate in "$HOME/Projects/nightforge" "$HOME/Github/nightforge" "$HOME/nightforge"; do
+        if [[ -x "$candidate/scripts/apply-dotfiles.sh" ]]; then
+            repo="$candidate"
+            break
+        fi
+    done
+fi
+
+[[ -n $repo && -x "$repo/scripts/apply-dotfiles.sh" ]] || exit 0
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nightforge"
+mkdir -p "$state_dir"
+{
+    echo "--- $(date -Is) reapply-nightforge ($0)"
+    "$repo/scripts/apply-dotfiles.sh" || echo "reapply-nightforge: apply-dotfiles.sh failed"
+} >>"$state_dir/reapply.log" 2>&1 || true

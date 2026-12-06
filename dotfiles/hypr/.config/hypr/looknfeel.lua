@@ -17,6 +17,10 @@ hl.config({
   },
 
   scrolling = {
+    -- Fraction of monitor width per column. 0.5 fits two columns on a 27"
+    -- 2560x1440 panel; on a 34" ultrawide (3440x1440) 1/3 shows three columns
+    -- side by side, matching the browser/terminal/notes bounce. Adjust when
+    -- the ultrawide lands; the layout itself is monitor-agnostic.
     column_width = 0.5,
   },
 
