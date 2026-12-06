@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"io/fs"
 	"math"
@@ -285,5 +284,3 @@ func rel(base, p string) string {
 	}
 	return p
 }
-
-func errNotFound(err error) bool { return errors.Is(err, fs.ErrNotExist) }
