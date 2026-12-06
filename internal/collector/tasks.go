@@ -3,7 +3,6 @@ package collector
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/CR1MS0N-Operator/nightforge/internal/collector/model"
@@ -18,9 +17,6 @@ var taskLogs = []struct {
 	{Name: "file-org", File: "file-org.log"},
 	{Name: "port-monitor", File: "port-monitor.log"},
 }
-
-// timestampRE matches [YYYY-MM-DD HH:MM:SS] patterns.
-var timestampRE = regexp.MustCompile(`\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]`)
 
 // GetTasks reads each log file and determines last run time and status.
 // Status is determined by scanning the last portion of the log for indicators:
