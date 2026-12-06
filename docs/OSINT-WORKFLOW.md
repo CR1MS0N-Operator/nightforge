@@ -1,7 +1,7 @@
 # OSINT & Reconnaissance Workflow
 
-**Version**: v0.5.0  
-**Date**: February 2026
+**Version**: current tree
+**Updated**: December 2026
 
 ## Philosophy
 
@@ -14,24 +14,29 @@
 
 ## Quick Start
 
-### Automated Recon Pipeline
-
 ```bash
-# Launch web container with recon layout
-./scripts/zellij/zellij-launch.sh web recon
+# From an engagement workspace, launch the web profile. NIGHTFORGE_ROOT is
+# the checkout symlink created by install.sh (default ~/.local/share/nightforge).
+cd ~/engage/<engagement-name>
+~/.local/share/nightforge/modules/container/scripts/container.sh run web
 
-# Inside container, run automated recon
-cd /work
+# Inside the container, run the installed v2 pipeline
 recon-pipeline example.com
 ```
 
-This runs the full OSINT pipeline in 7 stages with markdown report generation.
+The web image installs `scripts/recon/recon-pipeline-v2.sh` as
+`recon-pipeline`. It implements the TBHM-style v2.1 pipeline with fast,
+balanced, and deep modes, scope/exclusion files, port selection, and optional
+cloud/content/secret stages.
 
----
+`scripts/recon/recon-pipeline-v3.sh` exists in the repository as the newer
+Euphrates-oriented variant. It adds `--shield-mode`, `--ip`, custom resolver
+and wordlist flags, nuclei output, and `REPORT.json` in shield mode. Run it
+explicitly from the repo when those tools and wordlists are available; it is
+not the script currently installed as `recon-pipeline` in the web image.
 
 ## Related Documentation
 
-- [API Setup Guide](API-SETUP.md) - Configure Shodan, Censys, VirusTotal, etc.
-- [Recon Pipeline Script](../scripts/recon/README.md) - Detailed usage guide
-- [Container Guide](CONTAINER.md) - Container workflows
-- [Zellij Workflows](ZELLIJ-WORKFLOWS.md) - Terminal multiplexer layouts
+- [API Setup Guide](API-SETUP.md) — configure Shodan, Censys, VirusTotal, etc.
+- [Container Guide](CONTAINER.md) — container build/run/export workflow
+- Recon scripts: [`scripts/recon/`](../scripts/recon/)

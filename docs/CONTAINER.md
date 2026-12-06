@@ -6,7 +6,7 @@ Rootless Podman container profiles for offensive security workflows. Each profil
 - **Reproducible**: Built from version-controlled manifests
 - **Minimal**: Only includes necessary tools for its purpose
 - **Modular**: Profiles are independent and composable
-- **Local-first**: No external registries required
+- **Local-first after build**: images can be exported/imported for offline use
 
 ## Profile Structure
 
@@ -43,14 +43,10 @@ toolbox (base)
 
 ## Directory Contract
 
-Containers automatically mount these host directories:
-- `~/engage` - Active engagement data
-- `~/loot` - Captured credentials, files
-- `~/notes` - Documentation, observations
-- `~/exploitdev` - Exploit code, payloads
-- `~/projects` - Long-term projects
-
-All mounts use `:Z` (SELinux relabeling) for rootless security.
+The current CLI mounts exactly one host directory: `WORK_DIR` (default: the
+caller's current directory) at `/work:z`. Run from `~/engage/<name>` when the
+engagement directory should be the container workspace. The broader
+`engage/loot/notes/exploitdev/projects` contract is not mounted automatically.
 
 ## Build System
 
@@ -104,10 +100,10 @@ Each profile contains only tools relevant to its purpose. Avoid tool hoarding.
 Never mount `$HOME` or `/`. Containers see only declared directories.
 
 ### Rootless by Default
-All profiles run as non-root `operator` user with `--userns=keep-id`.
+All profiles run as the image's non-root `operator` user through rootless Podman. The current CLI does not pass `--userns=keep-id`.
 
-### Official Packages Only
-Prefer official Arch repos over AUR. Document manual install for AUR tools.
+### Package provenance
+Prefer official Arch repos where practical. The current `web` profile also installs Python packages, Go-built tools, an AUR helper during build, and GitHub sources; initial builds are therefore network-dependent.
 
 ## Package Manifest Format
 

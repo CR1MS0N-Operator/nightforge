@@ -32,10 +32,10 @@ Authority: decision #289 and `~/Documents/ai-lab-vault/AGENTS.md` § "Language p
 | **OMP** | Executor — implements approved plans, code, docs, verification |
 | **zero** | Offsec / cron — quick fixes, scheduled maintenance tasks |
 
-Model/provider truth is the **live routing table** served by the harness at
-`GET http://127.0.0.1:9191/api/v1/routes` (source:
-`internal/handler/routes.go`). Do not hardcode model claims in docs; the
-served table is authoritative.
+The served harness API has **no** `GET /api/v1/routes` endpoint. The static
+table in `internal/handler/routes.go` belongs to an unserved legacy router and
+is not runtime truth. Do not hardcode model claims in docs; treat routing
+claims as unverified until the routing surface is reconciled in code.
 
 ## Session Strategy
 
@@ -91,7 +91,7 @@ see `10-layer-stack/observability-stack/PORT-REGISTRY-PROPOSAL.md`.
 - `README.md` — overview, quick start, TETHER API
 - `ARCHITECTURE.md` — TETHER + desktop shell design
 - `CONTRIBUTING.md` — contribution workflow
-- `docs/INSTALL.md`, `docs/TROUBLESHOOTING.md` (top level), `docs/DECISIONS.md`
+- `docs/INSTALL.md`, `TROUBLESHOOTING.md` (top level), `docs/DECISIONS.md`
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence

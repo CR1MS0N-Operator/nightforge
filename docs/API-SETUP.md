@@ -491,6 +491,5 @@ Use this checklist when setting up a new workstation:
 ## Related Documentation
 
 - [OSINT Workflow](OSINT-WORKFLOW.md)
-- [Recon Pipeline Usage](../scripts/recon/README.md)
+- Recon scripts: [`scripts/recon/`](../scripts/recon/)
 - [Container Guide](CONTAINER.md)
-- [Zellij Workflows](ZELLIJ-WORKFLOWS.md)

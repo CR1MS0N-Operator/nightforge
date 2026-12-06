@@ -18,9 +18,10 @@
 git clone https://github.com/CR1MS0N-Operator/nightforge.git
 cd nightforge
 
-# Review manifests
-less manifests/host-packages.txt
-less manifests/aur-packages.txt
+# Review the manifests selected by the profile
+less manifests/base.pacman.txt
+less manifests/solo.pacman.txt
+less manifests/container.pacman.txt   # only with --with-container
 
 # Dry-run the installer
 ./install.sh --profile solo-operator --dry-run

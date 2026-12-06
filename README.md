@@ -45,6 +45,15 @@ implementation and design, not a claim of autonomous remediation.
 
 [Harness reference](docs/REFERENCE.md#tether-harness-control-plan) · [Pipeline scripts](scripts/harness/) · [Roadmap](docs/ROADMAP.md)
 
+### 04 / Audit before hardening
+
+`auditctl` runs a reproducible, read-only host and repository security audit;
+`local-agent-audit` adds deterministic local-agent provenance and baseline
+diffing. Approved host-hardening inputs live in `system/hardening/` with an
+operator runbook.
+
+[Audit guide](docs/security/AUDITCTL.md) · [Host hardening](docs/security/HOST-HARDENING.md)
+
 ## Quick Start
 
 NightForge targets an **Arch Linux / Omarchy workstation**. This is a
@@ -92,6 +101,7 @@ does not provision them.
 | Desktop | Shell, themes, and terminal. [Configuration](docs/SYSTEM-CONFIGURATION.md) |
 | Toolchains | Rootless tooling. [Containers](docs/CONTAINER.md) |
 | Harness | Dashboard and evidence. [Reference](docs/REFERENCE.md) |
+| Security audit | Reproducible evidence and hardening. [Audit guide](docs/security/AUDITCTL.md) |
 | Host metrics | Prometheus and Grafana. [Stack guide](10-layer-stack/README.md) |
 
 The host-metrics stack is optional and is not started automatically. Trace/LLM

@@ -3,16 +3,16 @@
 ## Overview
 Context-aware terminal startup system providing instant operational intelligence.
 
-**Startup Time:** <100ms (14 modules)
+**Startup Time:** <100ms (15 modules)
 
 ## Architecture
 ```
 Terminal Launch → Zsh → P10k Instant Prompt → operator-init.sh
     ↓
-Random Banner → Fastfetch → 14 Modules → Ready
+Random Banner → Fastfetch → Modules → Ready
 ```
 
-## Modules (14 total)
+## Modules (15 total)
 
 ### Detection Modules
 1. **vpn-status.sh** - Detects VPN (HTB, THM, Proxmox via tun/tap)
@@ -30,7 +30,8 @@ Random Banner → Fastfetch → 14 Modules → Ready
 11. **lab-status.sh** - Proxmox/Ludus detection (future)
 12. **workspace-mode.sh** - Exploit dev / engagement detection
 13. **mitre-logger.sh** - Recent MITRE techniques
-14. **custom-banner.sh** - Contextual tips
+14. **obsidian-status.sh** - Obsidian vault/status awareness
+15. **custom-banner.sh** - Contextual tips
 
 ## Usage
 
@@ -80,7 +81,7 @@ time (source ~/.config/operator-terminal/operator-init.sh)
 # Results:
 # real: 0m0.087s
 # - Fastfetch: 45ms
-# - 14 modules: 32ms (2.3ms per module)
+# - modules: 32ms (~2ms per module in the original benchmark)
 # - Banner: 10ms
 ```
 

@@ -171,8 +171,8 @@ Omarchy shell for bar/overlay/widgets. NightForge dotfiles live in
 - **Omarchy theming** — `nightforge` user theme in
   `dotfiles/omarchy-user/.config/omarchy/themes/` keeps the crimson identity;
   Omarchy generates themed configs for Ghostty/GTK/Qt/Neovim/btop/Mako/Rofi/Starship.
-- **Rootless Podman over Docker** — no daemon, `--userns=keep-id`, local
-  images only, export/import for air-gapped work.
+- **Rootless Podman over Docker** — no daemon, images run as a non-root
+  `operator` user, explicit `/work` mount only, export/import for air-gapped work.
 - **Ghostty over Kitty/Alacritty/WezTerm** — multi-config dark/light maps to
   OPSEC theme switching; SIGUSR1 reload.
 
@@ -185,14 +185,14 @@ Rootless Podman profiles, layered on a shared `toolbox` base:
 | Profile | Purpose | Key Tooling |
 |---------|---------|-------------|
 | `toolbox` | Base runtime + Python | git, tmux, neovim, python, curl, jq, yq |
-| `ad` | Active Directory engagement | Impacket, krb5, Samba, LDAP utils, RustHound-CE |
-| `re` | Reverse engineering | radare2, GDB+gef, pwntools, ROPgadget, capstone, unicorn, Ghidra |
-| `web` | Web recon | nmap, masscan, gobuster, httpx, nuclei, requests, go |
+| `ad` | Active Directory engagement | Impacket, krb5, Samba, LDAP utilities |
+| `re` | Reverse engineering | radare2, GDB, pwntools, ROPgadget, capstone, unicorn, one_gadget |
+| `web` | Web recon | nmap, rustscan, amass, naabu, httpx, dnsx, ffuf, webanalyze, gitleaks, cloud_enum |
 
 ```bash
 ./modules/container/scripts/container.sh build-all   # build all profiles
 ./modules/container/scripts/container.sh build ad    # build one
-./modules/container/scripts/container.sh run ad      # run (mounts engage/loot/notes/exploitdev/projects)
+./modules/container/scripts/container.sh run ad      # mount WORK_DIR (default: cwd) at /work
 ./modules/container/scripts/container.sh export ad   # air-gapped export .tar
 ```
 
@@ -233,7 +233,7 @@ Run `./scripts/benchmark/system-baseline.sh` for a full baseline
 3. **OPSEC-aware workflows.** Theme switching, VPN-aware terminal, engagement
    isolation, MITRE technique logging.
 4. **Local-first.** All tooling runs locally; export/import for air-gapped ops.
-5. **Maintainable over clever.** Boring tech (bash, Lua, QML, Go stdlib) with
+5. **Maintainable over clever.** Boring tech (bash, Lua, Go, Rust) with
    documented trade-offs.
 
 ---

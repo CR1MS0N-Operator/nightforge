@@ -20,8 +20,8 @@ the recommended action. Update this file when a candidate is resolved.
 
 | # | Issue | Evidence | Recommended action |
 |---|-------|----------|--------------------|
-| 8 | `internal/handler/routes.go` serves a legacy "Hermes BRAIN" role | Live table at `GET /api/v1/routes`; current guidance (AGENTS.md) deprecates Hermes, Pi is brain | Reconcile the static table (code change — separate pass, not docs) |
-| 9 | `go.mod` module path `github.com/CR1MS0N-Operator/nightforge` vs remote `CR1MS0N-Operator/nightforge` | `go.mod` module line; `git remote -v` origin URL | Rename in a dedicated pass (breaks imports); update ARCHITECTURE.md after |
+| 8 | `internal/handler/routes.go` contains a legacy "Hermes BRAIN" table | The file is not served by `cmd/harnessd`; `internal/api` registers no `/api/v1/routes` route | Reconcile or remove the unserved table (code change — separate pass, not docs) |
+| 9 | Go module path consistency | `go.mod` module path and origin path both resolve to `CR1MS0N-Operator/nightforge` | Resolved; no rename needed |
 | 11 | No `LICENSE` file | README claims MIT; no LICENSE in tree | Add a LICENSE file (operator decision on license text) |
 | 12 | GitNexus index missing for nightforge | `gitnexus list_repos` registry contains only `euphrates` | Run `npx gitnexus analyze` + register repo; AGENTS.md section already documents this |
 

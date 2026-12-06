@@ -21,17 +21,18 @@ observability, measurement). Completed items are recorded in
 - Harden loot handling (permissions + safe defaults)
 - Audit enabled services for minimal surface
 
-### Phase 3 — Container Profile Architecture ✅ COMPLETE (2026-02)
+### Phase 3 — Container Profile Architecture ✅ COMPLETE
 - Rootless Podman baseline (no daemon)
-- Minimal `toolbox` base image (explicit mounts only)
-- Three modular profiles: `ad`, `re`, `web`
-- Wrapper scripts enforce directory-contract mounts
+- Minimal `toolbox` base image plus `ad`, `re`, and `web` profiles
+- `containerctl` build/run/export/import command surface
 - Version + date tagging; export/import for air-gapped engagements
+- Current runtime mounts only the caller-selected `WORK_DIR` at `/work`;
+  broader contract mounts remain a possible hardening/feature follow-up
 
 ### Phase 4 — Desktop Shell Modernization ✅ COMPLETE
-- Niri compositor migration (from Sway)
-- Quickshell shell + per-screen bar (from waybar)
-- Matugen Material-You theming across all apps
+- Omarchy/Hyprland migration (Niri/Quickshell/Matugen removed)
+- Omarchy user theme and menu extensions for NightForge
+- Lua-based Hyprland overrides and window/workspace rules
 - Ghostty terminal with OPSEC theme switching
 
 ### Phase 5 — Config Management (NEXT)
