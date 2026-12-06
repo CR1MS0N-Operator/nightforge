@@ -1,22 +1,22 @@
 # NightForge Architecture
 
-NightForge is a single-operator Arch Linux workstation repository. Its active
-subsystems are:
+NightForge is a single-operator Arch Linux workstation repository. Its current
+operator-facing subsystems are workstation installation/configuration,
+Omarchy/Hyprland desktop configuration, rootless container toolchains, the
+reproducible security audit, and the optional host-metrics stack.
 
-1. **Workstation installation and configuration** — profile-driven package
-   install, versioned dotfiles, and engagement directory scripts
-2. **Omarchy/Hyprland desktop configuration** — user overrides, theme, menu,
-   window rules, and operator terminal modules
-3. **Rootless container toolchains** — Podman images and the `containerctl`
-   CLI for build/run/export/import workflows
-4. **TETHER harness control plane** — the Go `harnessd` dashboard on
-   `127.0.0.1:9191`
-5. **Reproducible security audit** — `auditctl`, `local-agent-audit`, and the
-   host-hardening runbook/configs
-6. **Optional host-metrics stack** — Prometheus, Grafana, and node-exporter
-   under `10-layer-stack/observability-stack/`
-7. **GN harness experiment** — the early Rust TUI/agent process manager in
-   `harness/`
+NightForge is also the workstation substrate for the wider operator projects:
+[C4](https://github.com/CR1MS0N-Operator/c4) for C2 lifecycle control,
+[Lantern/ACLGuard](https://github.com/CR1MS0N-Operator/Lant3rn) for Active
+Directory permission auditing, [V3IL](https://github.com/CR1MS0N-Operator/V3IL)
+for adversarial-validation infrastructure, and [Azrael Security](https://azraelsecurity.vercel.app)
+for the public research record. Those are separate projects with planned or
+file-based handoff contracts, not code bundled into this repository.
+
+The repository still contains the Go `harnessd`/TETHER dashboard and the early
+Rust GN harness. They are documented because their code is present, but they
+are supporting legacy/experimental components rather than NightForge headline
+projects.
 
 The Go module is `github.com/CR1MS0N-Operator/nightforge` (`go 1.26.5`), with
 `go-chi/chi/v5` as its only external Go dependency.
@@ -192,13 +192,18 @@ to an offline target.
 
 ---
 
-## 4. TETHER harness control plane
+## 4. Supporting component: harnessd/TETHER dashboard
 
 `cmd/harnessd` is a small Go HTTP service. It loads `internal/config`, sets
 the collector data directory, builds `internal/api.NewRouter()`, and listens
 on `127.0.0.1:9191` by default. The dashboard assets are embedded from
 `web/` through the root `embed.go`; there is no separate frontend build,
 database, or npm runtime.
+
+TETHER is documented here as a supporting legacy component because the code
+and scripts remain in the repository. It should not be presented as a current
+headline NightForge project or as proof that the broader two-stack design is
+implemented.
 
 ### Served routes
 
@@ -328,8 +333,8 @@ and OTel Collector formerly in this repo were retired on 2026-10-19.
 ## 7. GN harness experiment
 
 `harness/` is an early Rust TUI/agent process manager (`gn`) using `ratatui`,
-`crossterm`, `tokio`, and ACP over stdio. It is separate from the Go TETHER
-dashboard. The current runtime loads `~/.config/harness/config.toml` (see
+`crossterm`, `tokio`, and ACP over stdio. It is separate from the Go
+`harnessd` dashboard. The current runtime loads `~/.config/harness/config.toml` (see
 `harness/config.example.toml`), renders panes, starts configured agent
 commands, and can talk to herdr over its Unix socket. Many capabilities in
 `harness/handbook.md` — tool registries, hooks, compaction, observability,
@@ -344,7 +349,7 @@ approval gates — are implementation priorities, not present behavior.
 | Installer | Arch `pacman`, `sudo`, GNU stow for dotfile deployment |
 | Desktop | Omarchy, Hyprland, Ghostty/Kitty, zsh, starship, tmux |
 | Containers | Podman, conmon, crun, slirp4netns, netavark, aardvark-dns, fuse-overlayfs |
-| TETHER | Go 1.26.5-compatible toolchain, `lsof`, standard Linux proc/sys utilities |
+| harnessd dashboard | Go 1.26.5-compatible toolchain, `lsof`, standard Linux proc/sys utilities |
 | Audit | Go; optional `govulncheck`, `cargo-audit`, npm for dependency scans |
 | Observability | Docker + Docker Compose |
 | GN harness | Rust toolchain for `harness/` |
@@ -355,7 +360,7 @@ approval gates — are implementation priorities, not present behavior.
 
 1. The Omarchy/Hyprland dotfiles are statically checked in CI but still need
    a smoke test on a live Omarchy session.
-2. The served TETHER router has no `/metrics` endpoint. Adding one is a code
+2. The served harnessd router has no `/metrics` endpoint. Adding one is a code
    change, not a documentation fix.
 3. `internal/server`, `internal/handler`, and `cmd/harnessd/frontend` remain
    legacy/unused implementations beside the served `internal/api` + `web/`

@@ -5,9 +5,12 @@
 Operational detail moved from the repository overview. The API section follows
 `cmd/harnessd/main.go` and its served router, `internal/api/routes.go`.
 
-## TETHER Harness Control Plan
+## harnessd dashboard (TETHER legacy implementation)
 
-The active monitoring system: a Go backend serving a single-file HTML frontend.
+TETHER is a supporting legacy component in this repository, not a current
+NightForge headline project. This section remains because the Go backend,
+embedded frontend, scripts, and data contracts still exist: a Go backend
+serving a single-file HTML frontend.
 Build the Go binary; no database or separate frontend build is required. Depends only on
 `go-chi/chi/v5` (router) plus the standard library. Replaces the former
 `nightforged` daemon. See [configuration](../internal/config/config.go) for the
@@ -59,7 +62,7 @@ handler under `internal/handler/` belongs to a separate, unserved implementation
 
 ### Data Store (`data/`)
 
-Pipeline outputs resolve under `NIGHTFORGE_DATA_DIR` when set. Otherwise TETHER
+Pipeline outputs resolve under `NIGHTFORGE_DATA_DIR` when set. Otherwise harnessd
 uses `data_dir` from `~/.config/tether/config.json`, falling back to
 `$HOME/nightforge/data`; the harness scripts use the env var or that default.
 
@@ -85,7 +88,7 @@ uses `data_dir` from `~/.config/tether/config.json`, falling back to
 | `token-tracker.sh` | Token usage → `data/tokens/current.json` (30min cron) |
 | `pi-session-parser.sh` | Cost data from OMP/Pi session JSONL |
 
-### TETHER Architecture (Two-Stack)
+### TETHER design architecture (Two-Stack)
 
 TETHER defines two separate 10-layer stacks — a self-improving backend loop
 and an operator-facing frontend. The tables below describe the two-stack design
@@ -122,7 +125,7 @@ for implementation status and its layer-numbering notice.
 | F9 | Performance Measurement | design |
 | F10 | Learning Integration | design |
 
-Run with `systemctl --user status harnessd` on the workstation (TETHER daemon).
+Run with `systemctl --user status harnessd` on the workstation when the legacy dashboard is deployed.
 See [ARCHITECTURE.md](../ARCHITECTURE.md) for the full design and
 [scripts/harness/](../scripts/harness/) for the pipeline implementation.
 

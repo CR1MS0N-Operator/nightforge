@@ -86,12 +86,13 @@ and the run id derived from the report's start time, so the timestamped JSON,
 also records the revision the binary was built from (Go build info, not the
 live checkout's HEAD), the wrapper version, a run id, and the SHA-256 of the
 prompt file when one is given. `--reviewer-report FILE` copies a reviewer
-model's narrative report into the run directory, but only when `latest.json`
-is evidence published by that same run. A failed audit that never publishes
-new evidence leaves earlier reviewer files untouched. An unreadable
-`--prompt-file` is a loud warning, not a silent hash loss. A plain
-`auditctl --out` run removes a stale `provenance.json` so it never sits beside
-evidence it did not produce.
+model's narrative report into the run directory when `latest.json` is evidence
+published by that same run. Evidence publication is the gate, not auditctl's
+exit status: a nonzero exit can still leave valid newly published evidence,
+while an audit that exits before publishing leaves earlier reviewer files
+untouched. An unreadable `--prompt-file` is a loud warning, not a silent hash
+loss. A plain `auditctl --out` run removes a stale `provenance.json` so it
+never sits beside evidence it did not produce.
 
 To make a run reproducible, pin the model and seed, point `--prompt-file` at
 the canonical template the operator maintains under `~/security-audit/` (this

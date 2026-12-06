@@ -150,9 +150,10 @@ and `NET_ADMIN`, runs as the image's non-root `operator` user, and mounts only
 currently pass `--userns=keep-id` or automatically mount all five workflow
 roots.
 
-## TETHER control plane
+## Existing harnessd dashboard
 
-`harnessd` listens on `127.0.0.1:9191` and serves embedded assets from `web/`.
+The repository still ships the legacy/supporting `harnessd` dashboard. It
+listens on `127.0.0.1:9191` and serves embedded assets from `web/`.
 Its API surface is defined by `internal/api/routes.go`; see
 [the technical reference](REFERENCE.md#api) for exact routes. Pipeline data
 resolves through `NIGHTFORGE_DATA_DIR`, then
