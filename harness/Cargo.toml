@@ -25,5 +25,4 @@ serde_json = "1.0"
 
 # Error handling
 anyhow = "1.0"
-thiserror = "2.0"
 dirs = "6.0.0"
