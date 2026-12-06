@@ -24,10 +24,17 @@ fi
 CURRENT=""
 [[ -f "$CACHE_FILE" ]] && CURRENT="$(cat "$CACHE_FILE")"
 
-NEW_WALLPAPER="$CURRENT"
-while [[ "$NEW_WALLPAPER" == "$CURRENT" || -z "$NEW_WALLPAPER" ]]; do
-    NEW_WALLPAPER="${wallpapers[RANDOM % ${#wallpapers[@]}]}"
+# Pick from anything except the current image; with a one-image library
+# there is nothing to rotate to, so exit success without changing anything.
+candidates=()
+for wp in "${wallpapers[@]}"; do
+    [[ "$wp" == "$CURRENT" ]] || candidates+=("$wp")
 done
+if [[ ${#candidates[@]} -eq 0 ]]; then
+    echo "wallpaper-rotate: only the current image available, nothing to do"
+    exit 0
+fi
+NEW_WALLPAPER="${candidates[RANDOM % ${#candidates[@]}]}"
 
 mkdir -p "$(dirname "$CACHE_FILE")"
 printf '%s
