@@ -125,9 +125,9 @@ Important files:
 - `dotfiles/hypr/.config/hypr/hyprland.lua` loads Omarchy's bootstrap and
   defaults, then NightForge's `monitors`, `input`, `bindings`, `looknfeel`,
   `windowrules`, and `autostart` modules.
-- `dotfiles/hypr/.config/hypr/bindings.lua` adds only three operator bindings:
-  browser (`Super+B`), a floating `podman ps` TUI (`Super+Ctrl+Shift+T`), and
-  wallpaper rotation (`Super+Alt+R`).
+- `dotfiles/hypr/.config/hypr/bindings.lua` adds a small operator-specific
+  layer for browser launch, container inspection, and wallpaper rotation. Per
+  the documentation OPSEC policy, the exact bindings are not duplicated here.
 - `dotfiles/hypr/.config/hypr/windowrules.lua` adds generic settings-dialog
   floating plus workspace assignments for browser, Obsidian, and Steam.
 - `dotfiles/omarchy-user/.config/omarchy/themes/nightforge/colors.toml` keeps

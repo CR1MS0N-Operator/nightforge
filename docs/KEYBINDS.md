@@ -1,29 +1,23 @@
 # Omarchy / Hyprland Keybindings
 
-NightForge keeps Omarchy's default Hyprland bindings and adds only a small
-operator layer in `dotfiles/hypr/.config/hypr/bindings.lua`.
+NightForge keeps Omarchy's default Hyprland bindings and adds a small
+operator-specific layer in `dotfiles/hypr/.config/hypr/bindings.lua`.
 
-## NightForge additions
+## OPSEC rule
 
-| Key | Action |
-|-----|--------|
-| `Super+B` | Open the Omarchy default browser |
-| `Super+Ctrl+Shift+T` | `podman ps` |
-| `Super+Alt+R` | Rotate wallpaper |
+This guide intentionally does not duplicate exact operator-specific bindings.
+The repository's documentation policy requires docs to describe the
+environment generically rather than publish operator keybindings. Inspect the
+source file in a trusted checkout when the exact binding is needed.
 
-## Omarchy defaults to know
+## Live reference
 
-| Key | Action |
-|-----|--------|
-| `Super+Space` | Omarchy menu |
-| `Super+Return` | Terminal |
-| `Super+Q` / `Super+W` | Close window |
-| `Super+Shift+B` | Browser (Omarchy default; `Super+B` is the NightForge alias) |
-| `Super+1..0` | Switch workspace |
-| `Super+Shift+1..0` | Move window to workspace |
-| `Super+ArrowKeys` | Focus window directionally |
-| `Super+Shift+ArrowKeys` | Swap window directionally |
-| `Print` | Screenshot |
-| `Super+Ctrl+L` | Lock system |
+Use Omarchy itself for the authoritative live list:
 
-The authoritative live list is `omarchy menu keybindings --print`.
+```bash
+omarchy menu keybindings --print
+```
+
+Omarchy owns the default terminal, launcher, window-management, workspace,
+capture, and lock bindings. NightForge's additional layer is limited to
+browser launch, container inspection, and wallpaper rotation.

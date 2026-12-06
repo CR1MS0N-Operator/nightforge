@@ -39,16 +39,11 @@ NightForge modules:
 | `windowrules.lua` | dialog floating, workspace assignments, app polish |
 | `autostart.lua` | user services started with the session |
 
-Current NightForge bindings are limited to:
-
-| Key | Action |
-|-----|--------|
-| `Super+B` | open Omarchy's default browser |
-| `Super+Ctrl+Shift+T` | floating `podman ps` TUI |
-| `Super+Alt+R` | rotate wallpaper |
-
-Everything else comes from Omarchy defaults. Use
-`omarchy menu keybindings --print` for the live list.
+NightForge adds a small operator-specific binding layer for browser launch,
+container inspection, and wallpaper rotation. Per the documentation OPSEC
+policy, exact operator bindings are not duplicated in docs; inspect the source
+file in a trusted checkout when needed. Everything else comes from Omarchy
+defaults. Use `omarchy menu keybindings --print` for the live list.
 
 ### Window and workspace rules
 
