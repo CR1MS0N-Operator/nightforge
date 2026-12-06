@@ -11,7 +11,7 @@ ACTION="stow"
 
 for arg in "$@"; do
     case "$arg" in
-        --dry-run) DRY_RUN="--dry-run" ;;
+        --dry-run) DRY_RUN="-n" ;;
         --uninstall) ACTION="unstow" ;;
         -h|--help)
             echo "Usage: $0 [--dry-run] [--uninstall]"
