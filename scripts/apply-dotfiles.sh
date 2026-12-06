@@ -83,6 +83,15 @@ reclaim_collisions() {
         target="$HOME/$rel"
         # Skip symlinks (stow owns and rewrites them) and anything absent.
         [[ -e "$target" && ! -L "$target" ]] || continue
+        # Skip content stow already owns through a symlinked parent directory
+        # (a tree-folded deployment): the path then resolves inside this
+        # checkout, so the "collision" is our own file — backing it up would
+        # move it out of the repo. Restow rebuilds the structure on its own.
+        local resolved
+        resolved="$(readlink -f "$target")"
+        case "$resolved" in
+            "$DOTFILES_DIR"/*) continue ;;
+        esac
         # Skip directories: stow shares real dirs with other packages.
         [[ -d "$target" ]] && continue
         if [[ -n "$DRY_RUN" ]]; then
