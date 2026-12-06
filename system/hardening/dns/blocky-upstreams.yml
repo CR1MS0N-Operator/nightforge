@@ -1,0 +1,13 @@
+# Replace the upstreams / bootstrapDns sections of /etc/blocky/blocky.yml with
+# these. Queries leave NightForge only over DNS-over-TLS (port 853). The
+# bootstrap entry resolves the upstream hostnames, also over TLS, by IP.
+upstreams:
+  groups:
+    default:
+      - tcp-tls:dns.quad9.net
+      - tcp-tls:one.one.one.one
+bootstrapDns:
+  - upstream: tcp-tls:dns.quad9.net
+    ips:
+      - 9.9.9.9
+      - 149.112.112.112

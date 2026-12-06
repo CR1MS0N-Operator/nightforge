@@ -18,7 +18,7 @@
   <g>
     <rect x="80" y="110" width="380" height="300" rx="8" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
     <text x="95" y="135" fill="#22d3ee" font-size="12" font-weight="bold">NIGHTFORGE</text>
-    <text x="95" y="150" fill="#64748b" font-size="9">Operator workstation — Arch / Niri / RTX 3070 8GB</text>
+    <text x="95" y="150" fill="#64748b" font-size="9">Operator workstation — Arch / Omarchy / RTX 3070 8GB</text>
 
     <rect x="100" y="170" width="160" height="52" rx="6" fill="#0f172a"/><rect x="100" y="170" width="160" height="52" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
     <text x="112" y="193" fill="#e2e8f0" font-size="12">OffSec-35B (resident)</text>

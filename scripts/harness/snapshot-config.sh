@@ -24,7 +24,10 @@ snapshot_file() {
     fi
 }
 
-snapshot_file "${HOME}/.config/niri/config.kdl" "niri/config.kdl"
+for f in hyprland.lua bindings.lua input.lua looknfeel.lua monitors.lua autostart.lua; do
+    snapshot_file "${HOME}/.config/hypr/$f" "hypr/$f"
+done
+snapshot_file "${HOME}/.config/omarchy/shell.json" "omarchy/shell.json"
 snapshot_file "${NIGHTFORGE_DATA_DIR:-$HOME/nightforge}/AGENTS.md" "AGENTS.md"
 snapshot_file "${NIGHTFORGE_DATA_DIR:-$HOME/nightforge}/go.mod" "go.mod"
 snapshot_file "${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/tokens/current.json" "data/tokens.json"

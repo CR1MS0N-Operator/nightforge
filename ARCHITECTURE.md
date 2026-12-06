@@ -84,20 +84,6 @@ Ports and startup procedure: `10-layer-stack/README.md`,
 proposed for the vault registry in
 `10-layer-stack/observability-stack/PORT-REGISTRY-PROPOSAL.md`.
 
-### CUE Config Migration
-
-Hyprland config is migrating from hand-maintained Lua to CUE schemas
-(`cue/nightforge.cue`, `cue/schema.cue`) with a Go toolchain:
-
-```
-cue/nightforge.cue ──▶ cmd/cue-to-kdl ──▶ ~/.config/hypr/hyprland.lua
-       ▲
-cmd/cue-validate / cmd/fidelity-check / cmd/hypr-staging-validate
-```
-
-`scripts/*.sh` launchers build the tools into `build/bin/` on demand. See
-[docs/CUE-MIGRATION.md](docs/CUE-MIGRATION.md).
-
 ### Model Routing
 
 The live routing table is served at `GET /api/v1/routes` from the static
@@ -226,58 +212,23 @@ graph TB
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | Compositor | Hyprland (Wayland) | Window management, tiling, keybinds |
-| Shell / Bar | Omarchy shell (Quickshell) | Widget overlay + per-screen bar |
+| Shell / Bar | Omarchy shell | Bar, overlays, notifications, widgets |
 | Theming | Omarchy theming | Dynamic color extraction from wallpaper |
 
-### QML Source Layout
+### Desktop Config
 
-- **Canonical sources:** root `modules/` (incl. `Bar.qml`) and `services/` —
-  imported by `dotfiles/quickshell/.config/quickshell/main.qml`
-  (`import "../../../../services"`, `import "../../../../modules"`)
-- **Deploy copies:** `dotfiles/quickshell/.config/quickshell/` — stowed to
-  `~/.config/quickshell` by `scripts/apply-dotfiles.sh`; contains `shell.qml`,
-  `TopBar-legacy.qml`, `main.qml`, `modules/`, `services/`, `components/`,
-  `scripts/` (incl. `watchers/`)
+NightForge no longer ships a custom Quickshell/Niri shell. The desktop is
+Omarchy: `hyprland` for the compositor and Omarchy's shell for the bar,
+overlays, notifications, and theming.
 
-### Services
-
-| Service | Data | Updates |
-|---------|------|---------|
-| `OmarchyColors.qml` | Palette from Omarchy theme | File watcher |
-| `MpdClient.qml` | Track, artist, album, art URL, elapsed/total, play state | `mpc` polling + `idle` event |
-| `VpnStatus.qml` | WireGuard `wg show` connected state | 5s poll |
-| `PodmanStatus.qml` | Running container count + names/status | 5s poll |
-| `SysData.qml` | CPU/RAM/disk/temp via `/proc` | 3s poll |
-
-### IPC
-
-File-based router: `qs_manager.sh` writes commands to `/tmp/qs_widget_state`;
-`shell.qml` polls the file (with `inotifywait` fallback) and pushes widgets
-onto the overlay `StackView` (morph transitions).
-
-### Hyprland Config
-
-```
-~/.config/hypr/
-├── hyprland.lua       # Main config (loads Omarchy defaults, then user files)
-├── bindings.lua       # Keybindings
-├── monitors.lua       # Display configuration
-├── input.lua          # Keyboard/mouse settings
-├── looknfeel.lua      # Appearance (gaps, borders, animations)
-├── autostart.lua      # Startup applications
-├── hyprsunset.conf    # Night light / blue light filter
-└── xdph.conf          # Screen sharing / desktop portal
-```
-
-### Theming Pipeline
-
-```
-Wallpaper change → omarchy theme set → Omarchy palette
-    → OmarchyColors.qml (file watcher) → all QML components re-render
-```
-
-Templates live in `dotfiles/omarchy/.config/omarchy/themed/` (Ghostty,
-GTK/Qt, Neovim, btop, Mako, Rofi, Starship, Quickshell).
+- **Hyprland user config:** `dotfiles/hypr/.config/hypr/`
+  - `hyprland.lua` bootstraps Omarchy defaults, then loads NightForge files
+  - `bindings.lua`, `input.lua`, `looknfeel.lua`, `monitors.lua`, `autostart.lua`
+- **Omarchy user theme/menu:** `dotfiles/omarchy-user/.config/omarchy/`
+  - `themes/nightforge/colors.toml` preserves the crimson identity
+  - `extensions/omarchy-menu.jsonc` adds NightForge menu entries
+- **Deployment:** `scripts/apply-dotfiles.sh` is the only supported dotfile
+  deployment path.
 
 ---
 
@@ -286,7 +237,7 @@ GTK/Qt, Neovim, btop, Mako, Rofi, Starship, Quickshell).
 | Category | Packages |
 |----------|----------|
 | Compositor | `hyprland`, `omarchy` |
-| Shell | `quickshell` (Qt6, QML) |
+| Shell | `omarchy` (Hyprland shell) |
 | Theming | `omarchy`, `qt6ct` |
 | Media | `mpd`, `mpc`, `playerctl` |
 | Network | `networkmanager`, `wireguard-tools`, `bluetoothctl` |
@@ -295,16 +246,13 @@ GTK/Qt, Neovim, btop, Mako, Rofi, Starship, Quickshell).
 | Utils | `jq`, `inotify-tools`, `socat` |
 | Dashboard | Go 1.26+ (`go-chi/chi/v5` + stdlib) |
 | Observability | Docker + Docker Compose (`10-layer-stack/observability-stack/`) |
-| Config migration | CUE (`cue` CLI), Go tooling under `cmd/` |
 
 ---
 
 ## Known Issues
 
-1. **Two QML source trees**: root `modules/`+`services/` and
-   `dotfiles/quickshell/` copies have drifted (e.g. `modules/Bar.qml` differs
-   from the dotfiles copy). Root is canonical per `main.qml` imports;
-   reconciliation is a maintenance task, not a docs change.
+1. **Live desktop validation**: the Omarchy/Hyprland dotfiles are statically
+   checked in CI; they still need a smoke test on a live Omarchy session.
 2. **Workspace polling**: Hyprland event socket available; workspace state
    via `hyprctl` or event subscriptions.
 3. **Routing table drift**: `internal/handler/routes.go` still lists a

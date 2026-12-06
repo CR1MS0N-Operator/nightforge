@@ -2,7 +2,8 @@
 # Based on: offsec-toolbox:0.1.0
 # Methodology: Jason Haddix TBHM v4
 # Tools: nmap, rustscan, amass, naabu, httpx, dnsx, ffuf, webanalyze, gitleaks, cloud_enum
-FROM containers-storage:localhost/offsec-toolbox:0.1.0
+ARG TOOLBOX_IMAGE=containers-storage:localhost/offsec-toolbox:0.1.0
+FROM ${TOOLBOX_IMAGE}
 
 # Switch to root for installation
 USER root

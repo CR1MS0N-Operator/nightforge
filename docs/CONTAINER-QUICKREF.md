@@ -65,7 +65,7 @@ Each build creates two tags:
 - **Version tag**: `localhost/offsec-ad:0.1.0` (stable reference)
 - **Date tag**: `localhost/offsec-ad:20260214` (point-in-time snapshot)
 
-To update version, edit `VERSION="0.1.0"` in container.sh
+To update the version, edit the `version` constant in `cmd/containerctl/main.go`
 
 ## Troubleshooting
 
@@ -74,8 +74,10 @@ To update version, edit `VERSION="0.1.0"` in container.sh
 - Check that toolbox builds successfully first
 
 ### Container can't find base image
-- Verify `FROM containers-storage:localhost/offsec-toolbox:0.1.0`
-- Rebuild toolbox if needed
+- Derived profiles build `FROM ${TOOLBOX_IMAGE}`, which `container.sh` sets to
+  `containers-storage:localhost/offsec-toolbox:<VERSION>`; the Containerfile
+  default is `0.1.0` for standalone builds
+- Rebuild toolbox if needed: `./modules/container/scripts/container.sh build toolbox`
 
 ### Python packages fail to install
 - Check that `python` and `python-pip` are in the profile's packages.txt

@@ -1,7 +1,8 @@
 # ad-profile container
 # Purpose: Active Directory / enterprise engagement tooling
 # Base: offsec-toolbox (rootless bash + minimal Arch)
-FROM containers-storage:localhost/offsec-toolbox:0.1.0
+ARG TOOLBOX_IMAGE=containers-storage:localhost/offsec-toolbox:0.1.0
+FROM ${TOOLBOX_IMAGE}
 
 # Switch to root for package installation
 USER root

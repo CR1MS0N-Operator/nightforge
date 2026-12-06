@@ -3,10 +3,9 @@
 ## Scope
 
 NightForge is a single-operator workstation repository: desktop environment
-(Niri / Quickshell / Matugen dotfiles), Podman container profiles, the
-`harnessd` monitoring dashboard, the observability stack
-(`10-layer-stack/observability-stack/`), and the CUE config migration
-toolchain (`cue/` + `cmd/cue-*`). Keep changes conservative, evidence-based,
+(Hyprland/Omarchy dotfiles), Podman container profiles, the
+`harnessd` monitoring dashboard, and the observability stack
+(`10-layer-stack/observability-stack/`). Keep changes conservative, evidence-based,
 and scoped to what the task asks for.
 
 ## Prerequisites
@@ -14,9 +13,8 @@ and scoped to what the task asks for.
 - Go 1.26+ (`go.mod` declares `go 1.26.5`; the harness depends only on
   `go-chi/chi/v5` + stdlib)
 - `bash`, `git`
-- Optional: `podman` (container profiles), `quickshell`/`matugen`/`niri`
-  (desktop shell work), `docker` + `docker compose` (observability stack),
-  `cue` (config migration)
+- Optional: `podman` (container profiles), `stow` (dotfile deployment),
+  `docker` + `docker compose` (observability stack)
 
 ## Build & Run (harnessd)
 
@@ -57,7 +55,7 @@ The daemon runs as a systemd user service on the workstation
 - Conventional Commits (`feat`, `fix`, `docs`, `chore`, `ci`, …) — see `git log`
 - Micro-commits: one logical change per commit, meaningful messages
 - Stage **only your own files**. Never stage or modify these operator-owned
-  paths: `data/` (telemetry), `dotfiles/matugen/` (deploy state),
+  paths: `data/` (telemetry), `dotfiles/omarchy/` (deploy state),
   `docs/plans/`, `harnessd.bak`
 - No push without explicit approval
 

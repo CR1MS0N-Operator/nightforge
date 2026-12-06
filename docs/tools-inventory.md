@@ -112,7 +112,7 @@ Last audited: 2026-03-29 (S040)
 |---|---|---|---|
 | caido | Caido web proxy API scripts, prompts, workflow examples | Keep — reference | Extract when web assessment work starts |
 | ccsm | Claude Code session manager TUI (tmux-aware) | Active | Installed and documented |
-| DT-Wallpapers | DistroTube wallpaper collection (327 nature/landscape images) | Keep | matugen-compatible |
+| DT-Wallpapers | DistroTube wallpaper collection (327 nature/landscape images) | Keep | wallpaper collection for Omarchy theming |
 | gef | GDB Enhanced Features — exploit dev and RE | Active — RE track | Multi-arch, Python3 API, preferred over pwndbg |
 | gstack | YC/Garry Tan Claude Code workflow patterns | Reference — read-only | /investigate and /review extracted S029 |
 | llmfit | LLM hardware fit scoring tool | Active | Installed at /usr/local/bin/llmfit, GTX 1650 4GB detected |

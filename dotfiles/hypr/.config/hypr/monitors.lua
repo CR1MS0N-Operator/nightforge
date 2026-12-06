@@ -1,0 +1,5 @@
+-- Scale, resolution and arrangement are managed by Omarchy's monitor panel.
+-- Add hardware-agnostic overrides here only; avoid machine-specific outputs.
+--
+-- See https://wiki.hypr.land/Configuring/Basics/Monitors/
+-- List current monitors and supported resolutions with: hyprctl monitors all
