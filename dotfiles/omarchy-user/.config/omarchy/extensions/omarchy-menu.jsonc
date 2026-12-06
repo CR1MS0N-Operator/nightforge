@@ -2,7 +2,7 @@
   // NightForge Omarchy menu sections.
   // `when` guards hide entries whose tool is not installed, so this file is
   // safe on machines without the full operator toolchain. TUIs launch with
-  // the TUI.float app-id so Omarchy floats and centers them.
+  // distinct nightforge.* app-ids (float/center rules live in hypr/windowrules.lua).
 
   // --- Local AI: validated recipes, one loaded at a time -------------------
   // The toggle/status actions need cr1ms0n-local (local model manager);
@@ -16,19 +16,19 @@
 
   // --- Agents: agentic engineering surfaces ---------------------------------
   "agents": {"icon":"󰚩","label":"Agents"},
-  "agents.agentsview": {"icon":"󰖥","label":"AgentsView","description":"Agent session dashboard","action":"xdg-open http://127.0.0.1:50901"},
-  "agents.langfuse": {"icon":"󰓦","label":"Langfuse","description":"LLM observability","action":"xdg-open http://127.0.0.1:50598"},
-  "agents.opencode": {"icon":"","label":"opencode","description":"Terminal coding agent","action":"omarchy-launch-or-focus-tui --app-id=TUI.float opencode","when":"command -v opencode >/dev/null 2>&1"},
+  "agents.agentsview": {"icon":"󰖥","label":"AgentsView","description":"Agent session dashboard","action":"xdg-open http://127.0.0.1:50901","when":"curl -sf -m 1 -o /dev/null http://127.0.0.1:50901"},
+  "agents.langfuse": {"icon":"󰓦","label":"Langfuse","description":"LLM observability","action":"xdg-open http://127.0.0.1:50598","when":"curl -sf -m 1 -o /dev/null http://127.0.0.1:50598"},
+  "agents.opencode": {"icon":"","label":"opencode","description":"Terminal coding agent","action":"omarchy-launch-or-focus-tui --app-id=nightforge.opencode opencode","when":"command -v opencode >/dev/null 2>&1"},
 
   // --- Operator tools: everyday TUIs ----------------------------------------
   "tools": {"icon":"󰒓","label":"Operator tools"},
-  "tools.lazygit": {"icon":"","label":"Lazygit","description":"Git TUI — stage, commit, rebase, review","action":"omarchy-launch-or-focus-tui --app-id=TUI.float lazygit","when":"command -v lazygit >/dev/null 2>&1"},
-  "tools.lazydocker": {"icon":"","label":"Lazydocker","description":"Container TUI — pods, images, logs","action":"omarchy-launch-or-focus-tui --app-id=TUI.float lazydocker","when":"command -v lazydocker >/dev/null 2>&1"},
-  "tools.btop": {"icon":"","label":"btop","description":"System monitor — CPU, GPU, memory, network","action":"omarchy-launch-or-focus-tui --app-id=TUI.float btop","when":"command -v btop >/dev/null 2>&1"},
-  "tools.yazi": {"icon":"","label":"Yazi","description":"Terminal file manager","action":"omarchy-launch-or-focus-tui --app-id=TUI.float yazi","when":"command -v yazi >/dev/null 2>&1"},
-  "tools.lazysql": {"icon":"","label":"LazySQL","description":"Database TUI","action":"omarchy-launch-or-focus-tui --app-id=TUI.float lazysql","when":"command -v lazysql >/dev/null 2>&1"},
-  "tools.k9s": {"icon":"󱃾","label":"k9s","description":"Kubernetes TUI","action":"omarchy-launch-or-focus-tui --app-id=TUI.float k9s","when":"command -v k9s >/dev/null 2>&1"},
+  "tools.lazygit": {"icon":"","label":"Lazygit","description":"Git TUI — stage, commit, rebase, review","action":"omarchy-launch-or-focus-tui --app-id=nightforge.lazygit lazygit","when":"command -v lazygit >/dev/null 2>&1"},
+  "tools.lazydocker": {"icon":"","label":"Lazydocker","description":"Container TUI — pods, images, logs","action":"omarchy-launch-or-focus-tui --app-id=nightforge.lazydocker lazydocker","when":"command -v lazydocker >/dev/null 2>&1"},
+  "tools.btop": {"icon":"","label":"btop","description":"System monitor — CPU, GPU, memory, network","action":"omarchy-launch-or-focus-tui --app-id=nightforge.btop btop","when":"command -v btop >/dev/null 2>&1"},
+  "tools.yazi": {"icon":"","label":"Yazi","description":"Terminal file manager","action":"omarchy-launch-or-focus-tui --app-id=nightforge.yazi yazi","when":"command -v yazi >/dev/null 2>&1"},
+  "tools.lazysql": {"icon":"","label":"LazySQL","description":"Database TUI","action":"omarchy-launch-or-focus-tui --app-id=nightforge.lazysql lazysql","when":"command -v lazysql >/dev/null 2>&1"},
+  "tools.k9s": {"icon":"󱃾","label":"k9s","description":"Kubernetes TUI","action":"omarchy-launch-or-focus-tui --app-id=nightforge.k9s k9s","when":"command -v k9s >/dev/null 2>&1"},
 
   // --- Install: software management ------------------------------------------
-  "install.plugins": {"icon":"󰐱","label":"Plugins","action":"omarchy-launch-tui --app-id=TUI.float ~/.config/omarchy/plugins/juangalt.fast-plugin-tui-omarchy/bin/fast-plugin-tui-omarchy","when":"test -x ~/.config/omarchy/plugins/juangalt.fast-plugin-tui-omarchy/bin/fast-plugin-tui-omarchy"}
+  "install.plugins": {"icon":"󰐱","label":"Plugins","action":"omarchy-launch-tui --app-id=nightforge.plugins ~/.config/omarchy/plugins/juangalt.fast-plugin-tui-omarchy/bin/fast-plugin-tui-omarchy","when":"test -x ~/.config/omarchy/plugins/juangalt.fast-plugin-tui-omarchy/bin/fast-plugin-tui-omarchy"}
 }

@@ -41,7 +41,13 @@ o.window("^(mpv|spotify|Spotify)$", { workspace = "10 silent" })
 -- going full glass (Omarchy transparency is opt-in per window).
 o.transparent_window("^obsidian$", "0.98 0.94")
 
--- Browser video calls and conferencing windows stay on top of the strip:
--- float+pin keeps a shared-screen or camera preview reachable while working
--- in adjacent columns.
-o.window({ title = "^(Meet - .+|Zoom Meeting.*|.*is sharing (your|their) screen.*)$" }, { float = true, pin = true })
+-- Note on calls: Hyprland applies float/pin only when a window is first
+-- mapped, not when its title changes, so a browser window that navigates
+-- INTO a Meet/Zoom call cannot be auto-floated by a static rule. Omarchy
+-- already floats+pins separate PiP windows (default/hypr/apps/pip.lua);
+-- use the browser's built-in pop-out for call windows.
+
+-- Menu-launched operator TUIs carry distinct nightforge.* app-ids (a shared
+-- id would make omarchy-launch-or-focus return the wrong window). They get
+-- the same float/center/size treatment Omarchy gives its floating windows.
+o.window({ class = "^nightforge\\." }, { float = true, center = true, size = { 875, 600 } })
