@@ -8,8 +8,8 @@
   // The toggle/status actions need cr1ms0n-local (local model manager);
   // entries stay hidden where it is not installed.
   "models": {"icon":"󰒋","label":"Local AI","description":"Two validated recipes — one loaded at a time","aliases":["llm","llms"],"when":"command -v cr1ms0n-local >/dev/null 2>&1"},
-  "models.triage": {"icon":"󰚥","label":"Qwen3.5-9B · triage","description":"64K ctx, ~212 chars/s — filtering, log-digest","checked":"cr1ms0n-local is-loaded triage","action":"cr1ms0n-local toggle triage","when":"command -v cr1ms0n-local >/dev/null 2>&1"},
-  "models.quality": {"icon":"󰛩","label":"Gemma 4 12B · quality","description":"32K ctx, same speed — reasoning where accuracy wins","checked":"cr1ms0n-local is-loaded quality","action":"cr1ms0n-local toggle quality","when":"command -v cr1ms0n-local >/dev/null 2>&1"},
+  "models.triage": {"icon":"󰚥","label":"Triage","description":"Fast local model — filtering, log-digest. Recipe names stay out of the menu so it never goes stale; Status shows what is actually loaded","checked":"cr1ms0n-local is-loaded triage","action":"cr1ms0n-local toggle triage","when":"command -v cr1ms0n-local >/dev/null 2>&1"},
+  "models.quality": {"icon":"󰛩","label":"Quality","description":"Local reasoning model — accuracy where it wins. See Status for the current recipe","checked":"cr1ms0n-local is-loaded quality","action":"cr1ms0n-local toggle quality","when":"command -v cr1ms0n-local >/dev/null 2>&1"},
   "models.sep1": {"label":"---","when":"command -v cr1ms0n-local >/dev/null 2>&1"},
   "models.status": {"icon":"󰩈","label":"Status & VRAM","description":"What is loaded, its port and context","action":"omarchy-launch-tui --app-id=org.omarchy.local-ai-status bash -lc 'cr1ms0n-local status; cr1ms0n-local list; printf \"\\nPress Enter to close\"; read -r _'","when":"command -v cr1ms0n-local >/dev/null 2>&1"},
   "models.panel": {"icon":"󰊤","label":"Open Local AI panel","description":"Download and manage recipes","action":"omarchy-shell shell toggle sero.local-ai '{}'","when":"command -v cr1ms0n-local >/dev/null 2>&1"},
