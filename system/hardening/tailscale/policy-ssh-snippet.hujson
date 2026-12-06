@@ -2,18 +2,23 @@
 // Remote shells on NightForge go through the hardened sshd on tcp/22222 only,
 // from the two named devices only. Tailscale SSH is turned off on NightForge,
 // so the policy carries no "ssh" rule for it and never allows root.
+//
+// The host aliases are placeholders. Before merging, replace each <...> value
+// with that device's tailnet IPv4 from `tailscale ip -4` (run on the device)
+// or https://login.tailscale.com/admin/machines. Keep the real addresses in the
+// admin console only; never commit them here.
 {
   "hosts": {
-    "nightforge": "100.107.29.43",
-    "desktop-s1mmqsk": "100.100.208.21",
-    "iphone": "100.124.248.80",
+    "nightforge": "<nightforge-tailnet-ip>",
+    "owner-desktop": "<owner-desktop-tailnet-ip>",
+    "owner-phone": "<owner-phone-tailnet-ip>",
   },
 
   "acls": [
     // Owner's devices -> NightForge sshd only.
-    {"action": "accept", "src": ["desktop-s1mmqsk", "iphone"], "dst": ["nightforge:22222"]},
+    {"action": "accept", "src": ["owner-desktop", "owner-phone"], "dst": ["nightforge:22222"]},
     // NightForge may still reach the other devices.
-    {"action": "accept", "src": ["nightforge"], "dst": ["desktop-s1mmqsk:*", "iphone:*"]},
+    {"action": "accept", "src": ["nightforge"], "dst": ["owner-desktop:*", "owner-phone:*"]},
   ],
 
   // Empty: no Tailscale SSH access to any node. If you keep Tailscale SSH on
