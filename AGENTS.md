@@ -33,10 +33,9 @@ Authority: decision #289 and `~/Documents/ai-lab-vault/AGENTS.md` § "Language p
 | **OMP** | Executor — implements approved plans, code, docs, verification |
 | **zero** | Offsec / cron — quick fixes, scheduled maintenance tasks |
 
-The served harness API has **no** `GET /api/v1/routes` endpoint. The static
-table in `internal/handler/routes.go` belongs to an unserved legacy router and
-is not runtime truth. Do not hardcode model claims in docs; treat routing
-claims as unverified until the routing surface is reconciled in code.
+The served harness API has **no** `GET /api/v1/routes` endpoint. Do not
+hardcode model claims in docs; treat routing claims as unverified until a
+served routing surface exists.
 
 ## Session Strategy
 

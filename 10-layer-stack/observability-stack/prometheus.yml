@@ -11,10 +11,8 @@
 #     does not expose a Prometheus endpoint on the router that is actually
 #     served. cmd/harnessd/main.go builds internal/api.NewRouter(), which
 #     registers no /metrics route (verified 2026-10-19 by exercising the
-#     router: GET /metrics -> 404). The /metrics handler in
-#     internal/handler/metrics.go belongs to internal/server, a package that
-#     no binary imports. Scraping 9191 therefore always returned 404 and
-#     the target could never go green.
+#     router: GET /metrics -> 404). Scraping 9191 therefore always returned
+#     404 and the target could never go green.
 #
 # What remains is the one target that genuinely works: node-exporter, which
 # exposes host CPU/memory/disk/load on 127.0.0.1:31750.
