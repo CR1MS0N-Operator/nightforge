@@ -1,7 +1,8 @@
 package collector
 
 import (
-	"bufio"
+	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,26 +41,118 @@ func GetLogFiles() ([]model.LogFile, error) {
 // GetLogLines reads the last maxLines lines from filePath.
 // Returns a string slice with the lines (newest last).
 func GetLogLines(filePath string, maxLines int) ([]string, error) {
+	if maxLines <= 0 {
+		return []string{}, nil
+	}
+
 	f, err := os.Open(filePath)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
 
-	// Read all lines
-	var lines []string
-	scanner := bufio.NewScanner(f)
-	// Increase buffer for long lines
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		lines = append(lines, scanner.Text())
-	}
-	if err := scanner.Err(); err != nil {
+	info, err := f.Stat()
+	if err != nil {
 		return nil, err
 	}
 
-	if len(lines) <= maxLines {
-		return lines, nil
+	var lines []string
+	if err := scanLinesBackward(f, info.Size(), func(line string) bool {
+		lines = append(lines, line)
+		return len(lines) < maxLines
+	}); err != nil {
+		return nil, err
 	}
-	return lines[len(lines)-maxLines:], nil
+
+	for i, j := 0, len(lines)-1; i < j; i, j = i+1, j-1 {
+		lines[i], lines[j] = lines[j], lines[i]
+	}
+	return lines, nil
+}
+
+const backwardScanChunkSize = 64 * 1024
+
+// scanLinesBackward yields logical lines from r in reverse order. The yield
+// callback stops the scan by returning false. Lines follow bufio.ScanLines
+// semantics: end-of-line bytes are omitted and a trailing carriage return is
+// stripped.
+func scanLinesBackward(r io.ReaderAt, size int64, yield func(string) bool) error {
+	if size == 0 {
+		return nil
+	}
+
+	last := []byte{0}
+	if _, err := r.ReadAt(last, size-1); err != nil {
+		return err
+	}
+	skipFirstEmpty := last[0] == '\n'
+
+	var parts [][]byte
+	startsWithNewline := false
+	stopped := false
+
+	for pos := size; pos > 0 && !stopped; {
+		n := int64(backwardScanChunkSize)
+		if pos < n {
+			n = pos
+		}
+		start := pos - n
+		buf := make([]byte, n)
+		if _, err := r.ReadAt(buf, start); err != nil {
+			return err
+		}
+
+		lineEnd := len(buf)
+		for i := len(buf) - 1; i >= 0; i-- {
+			if buf[i] != '\n' {
+				continue
+			}
+
+			line := joinBackwardLine(buf[i+1:lineEnd], parts)
+			if skipFirstEmpty && line == "" {
+				skipFirstEmpty = false
+			} else if !yield(line) {
+				stopped = true
+			}
+			if start+int64(i) == 0 {
+				startsWithNewline = true
+			}
+			lineEnd = i
+			parts = parts[:0]
+			if stopped {
+				break
+			}
+		}
+		if stopped {
+			break
+		}
+
+		if lineEnd > 0 {
+			parts = append(parts, buf[:lineEnd])
+		}
+		pos = start
+	}
+
+	if stopped {
+		return nil
+	}
+	if len(parts) > 0 || startsWithNewline {
+		yield(joinBackwardLine(nil, parts))
+	}
+	return nil
+}
+
+func joinBackwardLine(first []byte, parts [][]byte) string {
+	total := len(first)
+	for _, part := range parts {
+		total += len(part)
+	}
+
+	var out bytes.Buffer
+	out.Grow(total)
+	out.Write(first)
+	for i := len(parts) - 1; i >= 0; i-- {
+		out.Write(parts[i])
+	}
+	return strings.TrimSuffix(out.String(), "\r")
 }

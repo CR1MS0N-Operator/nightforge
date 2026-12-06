@@ -1,7 +1,6 @@
 package collector
 
 import (
-	"bufio"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -46,56 +45,54 @@ func GetTasks() []model.Task {
 			tasks = append(tasks, task)
 			continue
 		}
-
-		// Read all lines into memory (log files are small)
-		var lines []string
-		scanner := bufio.NewScanner(f)
-		scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-		for scanner.Scan() {
-			lines = append(lines, scanner.Text())
-		}
-		f.Close()
-
-		if len(lines) == 0 {
+		info, err := f.Stat()
+		if err != nil {
+			f.Close()
 			tasks = append(tasks, task)
 			continue
-		}
-
-		// Find last completion timestamp
-		for i := len(lines) - 1; i >= 0; i-- {
-			line := strings.TrimSpace(lines[i])
-			if strings.Contains(line, "— Complete") {
-				task.LastRun = line
-				break
-			}
-		}
-
-		// Determine status from last 50 lines
-		tailStart := 0
-		if len(lines) > 50 {
-			tailStart = len(lines) - 50
 		}
 
 		hasError := false
 		hasWarning := false
 		allOK := false
+		scanned := 0
+		foundCompletion := false
 
-		for _, line := range lines[tailStart:] {
+		// Scan backward only until the latest completion marker and the 50
+		// lines needed for status have both been seen. If no completion marker
+		// exists, the scan reaches the start of the file exactly as before.
+		scanErr := scanLinesBackward(f, info.Size(), func(line string) bool {
+			scanned++
 			trimmed := strings.TrimSpace(line)
-			if strings.Contains(trimmed, "Error") ||
-				strings.Contains(trimmed, "FAILED") ||
-				strings.Contains(trimmed, "error") {
-				hasError = true
+
+			if !foundCompletion && strings.Contains(trimmed, "— Complete") {
+				task.LastRun = trimmed
+				foundCompletion = true
 			}
-			if strings.Contains(trimmed, "⚠") ||
-				strings.Contains(trimmed, "Updates available") ||
-				strings.Contains(trimmed, "outdated") {
-				hasWarning = true
+
+			if scanned <= 50 {
+				if strings.Contains(trimmed, "Error") ||
+					strings.Contains(trimmed, "FAILED") ||
+					strings.Contains(trimmed, "error") {
+					hasError = true
+				}
+				if strings.Contains(trimmed, "⚠") ||
+					strings.Contains(trimmed, "Updates available") ||
+					strings.Contains(trimmed, "outdated") {
+					hasWarning = true
+				}
+				if strings.Contains(trimmed, "up to date") ||
+					strings.Contains(trimmed, "No port changes") {
+					allOK = true
+				}
 			}
-			if strings.Contains(trimmed, "up to date") ||
-				strings.Contains(trimmed, "No port changes") {
-				allOK = true
-			}
+
+			return !(foundCompletion && scanned >= 50)
+		})
+		f.Close()
+		if scanErr != nil || scanned == 0 {
+			tasks = append(tasks, task)
+			continue
 		}
 
 		switch {
