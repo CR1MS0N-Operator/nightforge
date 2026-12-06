@@ -13,18 +13,22 @@ import (
 
 // Hub manages SSE client connections and broadcasts collector snapshots.
 type Hub struct {
-	mu         sync.RWMutex
-	clients    map[chan []byte]struct{}
-	register   chan chan []byte
-	unregister chan chan []byte
+	mu           sync.RWMutex
+	clients      map[chan []byte]struct{}
+	register     chan chan []byte
+	unregister   chan chan []byte
+	pollInterval time.Duration
+	snapshotFn   func() []byte
 }
 
 // NewHub creates an SSE hub and starts the background polling goroutine.
 func NewHub() *Hub {
 	h := &Hub{
-		clients:    make(map[chan []byte]struct{}),
-		register:   make(chan chan []byte),
-		unregister: make(chan chan []byte),
+		clients:      make(map[chan []byte]struct{}),
+		register:     make(chan chan []byte),
+		unregister:   make(chan chan []byte),
+		pollInterval: 10 * time.Second,
+		snapshotFn:   snapshot,
 	}
 	go h.run()
 	return h
@@ -32,14 +36,18 @@ func NewHub() *Hub {
 
 // snapshot collects all dashboard data into a combined JSON payload.
 func snapshot() []byte {
+	health := collector.GetHealth()
+	services := collector.GetServices()
+	ports := collector.GetPorts()
+
 	data := map[string]any{
-		"health":   collector.GetHealth(),
-		"services": collector.GetServices(),
-		"ports":    collector.GetPorts(),
+		"health":   health,
+		"services": services,
+		"ports":    ports,
 		"tasks":    collector.GetTasks(),
-		"analysis": collector.GetAnalysis(),
+		"analysis": collector.GetAnalysis(health, services, ports),
 		"layers":   collector.GetLayers(),
-		"alerts":   collector.GetAlerts(collector.GetHealth(), collector.GetServices()),
+		"alerts":   collector.GetAlerts(health, services),
 	}
 
 	// Log files list (non-fatal if it fails).
@@ -55,48 +63,68 @@ func snapshot() []byte {
 	return b
 }
 
-// run is the hub event loop. It polls collectors every 10 seconds and
-// re-broadcasts the latest snapshot to every connected client.
+// run is the hub event loop. While clients are connected it polls collectors
+// every 10 seconds and re-broadcasts the latest snapshot. With no clients it
+// does no collector work.
 func (h *Hub) run() {
-	ticker := time.NewTicker(10 * time.Second)
+	interval := h.pollInterval
+	if interval <= 0 {
+		interval = 10 * time.Second
+	}
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	// Send initial snapshot immediately.
-	initial := snapshot()
-	mu := sync.Mutex{} // serialise broadcast writes
+	collect := h.snapshotFn
+	if collect == nil {
+		collect = snapshot
+	}
 
+	var latest []byte
 	for {
 		select {
 		case ch := <-h.register:
 			h.mu.Lock()
 			h.clients[ch] = struct{}{}
+			clientCount := len(h.clients)
 			h.mu.Unlock()
-			// Send initial snapshot to new client.
-			go func() {
-				select {
-				case ch <- initial:
-				default:
-				}
-			}()
+
+			// The first client after an idle period needs a fresh snapshot.
+			// Clients joining an active stream can reuse the latest broadcast.
+			if clientCount == 1 || latest == nil {
+				latest = collect()
+			}
+			select {
+			case ch <- latest:
+			default:
+			}
 
 		case ch := <-h.unregister:
 			h.mu.Lock()
 			delete(h.clients, ch)
 			close(ch)
+			clientCount := len(h.clients)
 			h.mu.Unlock()
+			if clientCount == 0 {
+				latest = nil
+			}
 
 		case <-ticker.C:
-			payload := snapshot()
 			h.mu.RLock()
-			mu.Lock()
+			clientCount := len(h.clients)
+			h.mu.RUnlock()
+			if clientCount == 0 {
+				continue
+			}
+
+			latest = collect()
+			h.mu.RLock()
 			for ch := range h.clients {
 				// Non-blocking send: drop slow clients.
 				select {
-				case ch <- payload:
+				case ch <- latest:
 				default:
 				}
 			}
-			mu.Unlock()
 			h.mu.RUnlock()
 		}
 	}
