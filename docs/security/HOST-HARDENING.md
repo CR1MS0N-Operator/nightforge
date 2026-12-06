@@ -8,7 +8,7 @@ Run the blocks in order from the repository root on NightForge.
 
 ## 1. Hardened sshd on the tailnet (N1)
 
-**Why it was down:** `sshd_config` listens only on `100.107.29.43:22222`. At boot sshd
+**Why it was down:** `sshd_config` listens only on `<nightforge-tailnet-ip>:22222`. At boot sshd
 started before Tailscale had brought that address up, failed with
 `Cannot assign requested address` five times and hit systemd's start limit.
 The drop-in orders sshd after `tailscaled`, waits up to 90 s for the tailnet address,
@@ -42,6 +42,8 @@ These are set in the Tailscale admin console or across devices, not on NightForg
 1. **Policy:** merge [`system/hardening/tailscale/policy-ssh-snippet.hujson`](../../system/hardening/tailscale/policy-ssh-snippet.hujson)
    into the policy at <https://login.tailscale.com/admin/acls/file>. It allows only the Windows
    desktop and the iPhone to reach `nightforge:22222` and removes every Tailscale SSH rule.
+   Fill in the `<...-tailnet-ip>` placeholders in its `hosts` map with each device's
+   `tailscale ip -4` first; keep the real addresses out of the repository.
    If the policy is still the default allow-all, this replaces it, so add a rule for any other
    port you reach on NightForge over the tailnet before saving. Use the editor's preview to check it.
 2. **Tailnet lock:** needs two or more signing nodes. On the Windows desktop run
