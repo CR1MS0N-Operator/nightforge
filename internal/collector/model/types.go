@@ -115,7 +115,6 @@ type AlertSeverity string
 const (
 	AlertWarn AlertSeverity = "warning"
 	AlertCrit AlertSeverity = "critical"
-	AlertInfo AlertSeverity = "info"
 )
 
 // ActiveAlert represents a currently-triggered alert condition.

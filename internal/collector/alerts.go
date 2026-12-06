@@ -3,7 +3,6 @@ package collector
 import (
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -151,48 +150,4 @@ func compareValues(actual, threshold float64, operator string) bool {
 		return actual == threshold
 	}
 	return false
-}
-
-// IsServiceDown checks if a specific service by name is down in the given list.
-func IsServiceDown(services []model.Service, name string) bool {
-	for _, s := range services {
-		if s.Name == name && s.Status == "DOWN" {
-			return true
-		}
-	}
-	return false
-}
-
-// FormatBytes parses a size string like "45G", "16Gi", "8192" and returns the
-// raw numeric value for threshold comparison.
-func FormatBytes(s string) (int, error) {
-	s = strings.TrimSpace(s)
-	s = strings.TrimSuffix(s, "i")
-	s = strings.TrimSuffix(s, "B")
-	s = strings.TrimSuffix(s, "b")
-	if s == "" {
-		return 0, fmt.Errorf("empty string")
-	}
-
-	multiplier := 1
-	switch {
-	case strings.HasSuffix(s, "T"):
-		multiplier = 1024 * 1024 * 1024 * 1024
-	case strings.HasSuffix(s, "G"):
-		multiplier = 1024 * 1024 * 1024
-	case strings.HasSuffix(s, "M"):
-		multiplier = 1024 * 1024
-	case strings.HasSuffix(s, "K"):
-		multiplier = 1024
-	}
-
-	if multiplier > 1 {
-		s = s[:len(s)-1]
-	}
-
-	v, err := strconv.Atoi(s)
-	if err != nil {
-		return 0, fmt.Errorf("parse %q: %w", s, err)
-	}
-	return v * multiplier, nil
 }
