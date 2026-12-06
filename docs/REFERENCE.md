@@ -27,8 +27,7 @@ default address and JSON configuration file.
 ### API
 
 The routes below are the ones the served router (`internal/api`) actually
-registers. The API has no `/api/v1/routes` endpoint; the similarly named
-handler under `internal/handler/` belongs to a separate, unserved implementation.
+registers. The API has no `/api/v1/routes` endpoint.
 
 | Endpoint | Returns |
 |----------|---------|
@@ -53,12 +52,11 @@ handler under `internal/handler/` belongs to a separate, unserved implementation
 | `DELETE /api/v1/notifications` | Clear notifications |
 | `GET /api/v1/events` | SSE event stream |
 
-> **No `/metrics` endpoint is served.** The `GET /metrics` handler in
-> `internal/handler/metrics.go` belongs to `internal/server`, a package no
-> binary imports — `cmd/harnessd` builds `internal/api.NewRouter()`. A
-> Prometheus scrape of `:9191/metrics` therefore returns 404. That target was
-> removed from `prometheus.yml` on 2026-10-19 (bead `nightforge-aaj`).
-> Registering `/metrics` on the served router is a code change, still open.
+> **No `/metrics` endpoint is served.** `cmd/harnessd` builds
+> `internal/api.NewRouter()`, which registers no `/metrics` route, so a
+> Prometheus scrape of `:9191/metrics` returns 404. That target was removed
+> from `prometheus.yml` on 2026-10-19 (bead `nightforge-aaj`). Registering
+> `/metrics` on the served router is a code change, still open.
 
 ### Data Store (`data/`)
 

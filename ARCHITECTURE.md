@@ -234,10 +234,8 @@ The authoritative route list is `internal/api/routes.go`:
 | `GET /*` | embedded static files from `web/` |
 
 The served API does **not** include `/api/v1/routes`, `/api/v1/cost`,
-`/api/v1/sessions`, `/api/v1/snapshots`, or `/metrics`. The similarly named
-code under `internal/handler/` and `internal/server/` is an older, unserved
-implementation; `cmd/harnessd/frontend/` is likewise not the embedded asset
-source. Those legacy paths are reconciliation candidates, not runtime truth.
+`/api/v1/sessions`, `/api/v1/snapshots`, or `/metrics`. Add any of those only
+on the served `internal/api` router when a real consumer needs them.
 
 ### Data resolution and pipeline inputs
 
@@ -362,10 +360,7 @@ approval gates — are implementation priorities, not present behavior.
    a smoke test on a live Omarchy session.
 2. The served harnessd router has no `/metrics` endpoint. Adding one is a code
    change, not a documentation fix.
-3. `internal/server`, `internal/handler`, and `cmd/harnessd/frontend` remain
-   legacy/unused implementations beside the served `internal/api` + `web/`
-   path.
-4. Container runtime docs previously promised full directory-contract mounts
+3. Container runtime docs previously promised full directory-contract mounts
    and `--userns=keep-id`; the current CLI implements neither. Treat those as
    hardening/feature gaps until code changes land.
 

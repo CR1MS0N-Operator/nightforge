@@ -45,9 +45,7 @@ docker compose --env-file .env up -d
 - `harnessd` → `127.0.0.1:9191`: the control plane does not serve a
   Prometheus endpoint. `cmd/harnessd/main.go` builds
   `internal/api.NewRouter()`, which registers no `/metrics` route — verified
-  2026-10-19 by exercising the router (`GET /metrics` → 404). The
-  `/metrics` handler in `internal/handler/metrics.go` belongs to
-  `internal/server`, a package no binary imports.
+  2026-10-19 by exercising the router (`GET /metrics` → 404).
 
 **To bring harnessd metrics back**, register `/metrics` on the *served*
 router (`internal/api`) — that is a code change, not a config change. Do not
