@@ -70,7 +70,7 @@ for pkg in "${PACKAGES[@]}"; do
     if [[ "$ACTION" == "unstow" ]]; then
         stow -v $DRY_RUN -t "$HOME" -D "$pkg" || true
     else
-        stow -v $DRY_RUN -t "$HOME" "$pkg"
+        stow -v -R $DRY_RUN -t "$HOME" "$pkg"
     fi
 done
 

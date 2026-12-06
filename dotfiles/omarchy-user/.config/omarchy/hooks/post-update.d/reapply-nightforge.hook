@@ -1,0 +1,29 @@
+#!/bin/bash
+# Re-apply NightForge dotfiles after an Omarchy update.
+#
+# Omarchy upgrades refresh user config entry points in place
+# (hypr/*.lua and omarchy/extensions/omarchy-menu.jsonc are on the
+# always-copy list in omarchy-upgrade-to-quattro), which replaces the
+# symlinks stow created with plain files and hides the NightForge layer.
+# apply-dotfiles.sh stows with -R (restow), so running it here restores
+# the links idempotently after every update.
+#
+# Repo location: $NIGHTFORGE_REPO if set, else the first of the common
+# checkouts that exists. Silently does nothing when no checkout is found,
+# so this hook is safe on machines without the repo.
+
+set -euo pipefail
+
+repo="${NIGHTFORGE_REPO:-}"
+if [[ -z $repo ]]; then
+    for candidate in "$HOME/Projects/nightforge" "$HOME/Github/nightforge" "$HOME/nightforge"; do
+        if [[ -x "$candidate/scripts/apply-dotfiles.sh" ]]; then
+            repo="$candidate"
+            break
+        fi
+    done
+fi
+
+[[ -n $repo && -x "$repo/scripts/apply-dotfiles.sh" ]] || exit 0
+
+"$repo/scripts/apply-dotfiles.sh" >/dev/null 2>&1 || true
