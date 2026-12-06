@@ -4,9 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os/exec"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/CR1MS0N-Operator/nightforge/internal/collector/model"
@@ -35,13 +32,12 @@ var knownServices = []serviceDef{
 	{Name: "HTTP (nginx)", Port: 80},
 }
 
-// GetServices checks each known service port via lsof and returns UP/DOWN status.
-// Bonsai gets an extended check: HTTP GET to /v1/models for model load status.
+// GetServices checks each known service port using the shared listener scan
+// and returns UP/DOWN status. Bonsai gets an extended check: HTTP GET to
+// /v1/models for model load status.
 func GetServices() []model.Service {
 	var services []model.Service
-
-	// Get all listening ports once for efficiency
-	listening := getListeningPorts()
+	listening := getListenerScan().listening
 
 	for _, svc := range knownServices {
 		s := model.Service{
@@ -62,33 +58,6 @@ func GetServices() []model.Service {
 	}
 
 	return services
-}
-
-// getListeningPorts returns a set of ports currently in LISTEN state.
-func getListeningPorts() map[int]bool {
-	cmd := exec.Command("lsof", "-iTCP", "-sTCP:LISTEN", "-P", "-n")
-	out, err := cmd.Output()
-	if err != nil {
-		return nil
-	}
-
-	ports := make(map[int]bool)
-	for _, line := range strings.Split(string(out), "\n") {
-		parts := strings.Fields(line)
-		if len(parts) < 10 {
-			continue
-		}
-		addr := parts[len(parts)-2]
-		colonIdx := strings.LastIndex(addr, ":")
-		if colonIdx < 0 {
-			continue
-		}
-		portStr := strings.TrimRight(addr[colonIdx+1:], "]")
-		if n, err := strconv.Atoi(portStr); err == nil {
-			ports[n] = true
-		}
-	}
-	return ports
 }
 
 // checkBonsaiModel checks if Bonsai has a model loaded via its API.
