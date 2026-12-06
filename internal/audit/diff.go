@@ -1,10 +1,6 @@
 package audit
 
-import (
-	"encoding/json"
-	"os"
-	"sort"
-)
+import "sort"
 
 // Change is a finding that appeared or disappeared since a baseline run.
 type Change struct {
@@ -17,16 +13,6 @@ type Diff struct {
 	Baseline string   `json:"baseline"`
 	New      []Change `json:"new"`
 	Resolved []Change `json:"resolved"`
-}
-
-// LoadReport reads a JSON report written by an earlier run.
-func LoadReport(path string) (*Report, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var rep Report
-	return &rep, json.Unmarshal(b, &rep)
 }
 
 func findingKeys(rep *Report) map[string]Change {
