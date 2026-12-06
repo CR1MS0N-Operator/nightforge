@@ -15,9 +15,6 @@ var logsDir = func() string {
 	return filepath.Join(os.Getenv("HOME"), "local-dashboard", "logs")
 }()
 
-// LogsDir returns the configured logs directory path.
-func LogsDir() string { return logsDir }
-
 // GetLogFiles returns all .log files found in the logs directory.
 func GetLogFiles() ([]model.LogFile, error) {
 	entries, err := os.ReadDir(logsDir)
