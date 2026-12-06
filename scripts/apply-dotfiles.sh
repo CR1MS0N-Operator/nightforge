@@ -60,6 +60,41 @@ if ! command -v stow >/dev/null 2>&1; then
     exit 1
 fi
 
+# Omarchy upgrades overwrite some stowed paths (hypr/*.lua, the omarchy menu
+# extension) with plain files. GNU Stow correctly refuses to replace regular
+# files, which would abort deployment mid-list. Reclaim those managed paths:
+# move each colliding regular file into a timestamped backup before restowing.
+# Only paths the package itself carries are touched — anything else in $HOME
+# is left alone. Never use stow --adopt here: it would move the replacement
+# files INTO the checkout and silently turn upstream defaults into ours.
+# Stow runs with --no-folding so only leaf files are symlinks and every parent
+# directory is real; with the default tree folding, whole directories become
+# symlinks into the checkout and anything writing through them (Omarchy
+# upgrades, app config writes) would write into the repo itself.
+BACKUP_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/nightforge/backups"
+BACKUP_DIR="$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)"
+
+reclaim_collisions() {
+    local pkg="$1"
+    local backup_dir="$BACKUP_DIR"
+    local src rel target
+    while IFS= read -r -d '' src; do
+        rel="${src#$pkg/}"
+        target="$HOME/$rel"
+        # Skip symlinks (stow owns and rewrites them) and anything absent.
+        [[ -e "$target" && ! -L "$target" ]] || continue
+        # Skip directories: stow shares real dirs with other packages.
+        [[ -d "$target" ]] && continue
+        if [[ -n "$DRY_RUN" ]]; then
+            echo "[dry-run] would back up collision: $target"
+        else
+            mkdir -p "$backup_dir/$(dirname "$rel")"
+            mv "$target" "$backup_dir/$rel"
+            echo "[!] Backed up replaced config: $target -> $backup_dir/$rel"
+        fi
+    done < <(find "$pkg" -type f -print0)
+}
+
 cd "$DOTFILES_DIR"
 for pkg in "${PACKAGES[@]}"; do
     if [[ ! -d "$pkg" ]]; then
@@ -68,9 +103,10 @@ for pkg in "${PACKAGES[@]}"; do
     fi
     echo "[*] $ACTION $pkg"
     if [[ "$ACTION" == "unstow" ]]; then
-        stow -v $DRY_RUN -t "$HOME" -D "$pkg" || true
+        stow -v --no-folding $DRY_RUN -t "$HOME" -D "$pkg" || true
     else
-        stow -v -R $DRY_RUN -t "$HOME" "$pkg"
+        reclaim_collisions "$pkg"
+        stow -v -R --no-folding $DRY_RUN -t "$HOME" "$pkg"
     fi
 done
 
