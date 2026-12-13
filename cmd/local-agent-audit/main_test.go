@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,10 @@ import (
 
 	"github.com/CR1MS0N-Operator/nightforge/internal/audit"
 )
+
+func run(getenv func(string) string, stdout, stderr io.Writer, getuid func() int) int {
+	return runEnv(getenv, stdout, stderr, getuid, "", "", "", "", "", "", "")
+}
 
 func TestAuditArgs(t *testing.T) {
 	got := auditArgs("/out", "/repos", "none", "/out/latest.json", true, `{"kind":"auditctl"}`)

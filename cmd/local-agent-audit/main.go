@@ -99,10 +99,6 @@ func archiveReviewerReport(getenv func(string) string, stdout, stderr io.Writer,
 	return 0
 }
 
-func run(getenv func(string) string, stdout, stderr io.Writer, getuid func() int) int {
-	return runEnv(getenv, stdout, stderr, getuid, "", "", "", "", "", "", "")
-}
-
 func runEnv(getenv func(string) string, stdout, stderr io.Writer, getuid func() int,
 	kind, model, modelSeed, promptFile, collector, reviewer, reviewerReport string) int {
 
