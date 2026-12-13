@@ -1,6 +1,10 @@
 #!/bin/bash
 # Container Launcher - Interactive Menu with Engagement Selection
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+CONTAINER_SCRIPT="$REPO_ROOT/modules/container/scripts/container.sh"
+
 # First, select container
 CONTAINER=$(cat << 'EOF' | fuzzel --dmenu --prompt "Container:" --width 60
 🌐 Web (Recon & OSINT)
@@ -15,7 +19,7 @@ EOF
 # If Web/AD selected, prompt for engagement directory
 if [[ "$CONTAINER" =~ "Web" ]] || [[ "$CONTAINER" =~ "AD" ]]; then
     # Get list of engagement directories
-    ENGAGEMENTS=$(find ~/engage -maxdepth 1 -mindepth 1 -type d -printf "%f\n" | sort)
+    ENGAGEMENTS=$(find "$HOME/engage" -maxdepth 1 -mindepth 1 -type d -printf "%f\n" | sort)
     
     if [ -z "$ENGAGEMENTS" ]; then
         # No engagements, just use ~/engage
@@ -35,18 +39,26 @@ else
     ENGAGEMENT_DIR="$PWD"
 fi
 
-# Launch container in selected directory
+# Launch container in selected directory. The command string is fixed and all
+# operator-controlled values arrive as positional parameters, so paths with
+# quotes or whitespace cannot become shell syntax.
 case "$CONTAINER" in
     *"Web"*)
-        ghostty -e bash -c "cd '$ENGAGEMENT_DIR' && ~/Github/offsec-workstation/modules/container/scripts/container.sh run web; exec bash"
+        profile=web
         ;;
     *"RE"*)
-        ghostty -e bash -c "cd '$ENGAGEMENT_DIR' && ~/Github/offsec-workstation/modules/container/scripts/container.sh run re; exec bash"
+        profile=re
         ;;
     *"AD"*)
-        ghostty -e bash -c "cd '$ENGAGEMENT_DIR' && ~/Github/offsec-workstation/modules/container/scripts/container.sh run ad; exec bash"
+        profile=ad
         ;;
     *"Toolbox"*)
-        ghostty -e bash -c "cd '$ENGAGEMENT_DIR' && ~/Github/offsec-workstation/modules/container/scripts/container.sh run toolbox; exec bash"
+        profile=toolbox
+        ;;
+    *)
+        exit 0
         ;;
 esac
+
+ghostty -e bash -c 'cd -- "$1" && "$2" run "$3"; exec bash' bash \
+    "$ENGAGEMENT_DIR" "$CONTAINER_SCRIPT" "$profile"

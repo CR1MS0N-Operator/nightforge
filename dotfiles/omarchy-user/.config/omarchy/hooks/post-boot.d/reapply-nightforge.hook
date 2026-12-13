@@ -14,26 +14,20 @@
 # post-update hooks; the copy of this hook in post-boot.d/ covers that
 # case, because Omarchy runs post-boot hooks on every desktop startup.
 #
-# Repo location: $NIGHTFORGE_REPO if set, else the first of the common
-# checkouts that exists. Silently does nothing when no checkout is found,
-# so this hook is safe on machines without the repo.
+# Repo location: $NIGHTFORGE_REPO or $NIGHTFORGE_ROOT if set, else the
+# canonical ~/.local/share/nightforge link created by install.sh. Silently
+# does nothing when no checkout is found, so this hook is safe on machines
+# without the repo.
 
 set -euo pipefail
 
-repo="${NIGHTFORGE_REPO:-}"
-if [[ -z $repo ]]; then
-    for candidate in "$HOME/Projects/nightforge" "$HOME/Github/nightforge" "$HOME/nightforge"; do
-        if [[ -x "$candidate/scripts/apply-dotfiles.sh" ]]; then
-            repo="$candidate"
-            break
-        fi
-    done
-fi
+repo="${NIGHTFORGE_REPO:-${NIGHTFORGE_ROOT:-$HOME/.local/share/nightforge}}"
 
 [[ -n $repo && -x "$repo/scripts/apply-dotfiles.sh" ]] || exit 0
 
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nightforge"
 mkdir -p "$state_dir"
+chmod 700 "$state_dir"
 {
     echo "--- $(date -Is) reapply-nightforge ($0)"
     "$repo/scripts/apply-dotfiles.sh" || echo "reapply-nightforge: apply-dotfiles.sh failed"

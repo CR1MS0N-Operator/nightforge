@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Show system information before handing the operator a login shell.
+set -euo pipefail
+
+if command -v fastfetch >/dev/null 2>&1; then
+    fastfetch --config "$HOME/.config/fastfetch/config.jsonc" 2>/dev/null || fastfetch || true
+fi
+
+exec bash -l

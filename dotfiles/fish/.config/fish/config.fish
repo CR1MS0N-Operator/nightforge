@@ -2,8 +2,8 @@
 # Minimal, ops-focused — no desktop-environment branding
 
 # === PATH ===
-fish_add_path ~/.local/bin
-fish_add_path ~/Github/nightforge/scripts
+fish_add_path --append ~/.local/bin
+fish_add_path --append ~/.local/share/nightforge/scripts
 
 # === ENV ===
 set -gx EDITOR nvim
@@ -23,8 +23,8 @@ alias fgrep "fgrep --color=auto"
 alias egrep "egrep --color=auto"
 
 # NightForge ops aliases
-alias nf "cd ~/Github/nightforge"
-alias nfi "cd ~/Github/nightforge && nvim"
+alias nf "cd ~/.local/share/nightforge"
+alias nfi "cd ~/.local/share/nightforge && nvim"
 alias pods "podman ps --format 'table {{.Names}}\\t{{.Status}}\\t{{.Ports}}'"
 alias podlogs "podman logs -f"
 alias wgup "sudo wg-quick up wg0"
@@ -41,11 +41,16 @@ end
 # Performance mode toggle
 function perf
     set mode $argv[1]
+    set mode_file ~/.config/nightforge/performance-mode
     if test -z "$mode"
-        cat ~/.config/nightforge/performance-mode 2>/dev/null || echo "normal"
-    else
-        echo $mode > ~/.config/nightforge/performance-mode
+        cat "$mode_file" 2>/dev/null || echo "high"
+    else if contains -- "$mode" high low
+        mkdir -p (dirname "$mode_file")
+        echo "$mode" > "$mode_file"
         echo "Performance mode: $mode"
+    else
+        echo "Usage: perf [high|low]" >&2
+        return 2
     end
 end
 
@@ -79,6 +84,6 @@ function fish_greeting
 end
 
 # Added by LM Studio CLI (lms)
-set -gx PATH $PATH /home/ForeverLX/.lmstudio/bin
+set -gx PATH $PATH $HOME/.lmstudio/bin
 # End of LM Studio CLI section
 

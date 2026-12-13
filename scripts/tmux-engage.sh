@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Create or attach a structured tmux session for one engagement.
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -38,7 +39,7 @@ NOTES_DIR="$NOTES_ROOT/$NAME"
 EXPLOITDEV_DIR="$EXPLOITDEV_ROOT/$NAME"
 
 mkdir -p "$ENGAGE_DIR/recon" "$ENGAGE_DIR/reports" "$LOOT_DIR" "$NOTES_DIR" "$EXPLOITDEV_DIR"
-chmod 700 "$LOOT_DIR" 2>/dev/null || true
+chmod 700 "$ENGAGE_DIR" "$LOOT_DIR" "$NOTES_DIR" "$EXPLOITDEV_DIR"
 
 if tmux has-session -t "$SESSION_TARGET" 2>/dev/null; then
   if [[ -t 1 ]]; then

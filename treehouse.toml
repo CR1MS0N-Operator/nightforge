@@ -9,11 +9,9 @@
 # Pool size: unchanged from the generated default (16 slots).
 max_trees = 16
 
-# Explicit pool root. {root}/.treehouse/ resolves to
-# /home/cr1ms0n/.treehouse/nightforge-4cb3e6/{slot}/nightforge — the pool treehouse
-# had already been using while root was implicitly $HOME, so this pins the same
-# location and an unset/moved HOME can no longer silently relocate it.
-root = "/home/cr1ms0n"
+# Empty pool root lets treehouse resolve the invoking user's HOME. This keeps
+# the repository reproducible instead of pinning another operator's machine path.
+root = ""
 
 # base_branch = "main" — DELIBERATE. Measured in this checkout on 2026-10-19:
 #

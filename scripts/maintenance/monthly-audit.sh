@@ -5,6 +5,9 @@
 
 set -e
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+
 echo "🗂️  Monthly Organization & Audit - $(date)"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
@@ -24,7 +27,8 @@ echo "  Let's organize your workspace!"
 echo ""
 echo "  Areas to review:"
 echo "    [1] ~/Downloads (current size: $(du -sh ~/Downloads 2>/dev/null | awk '{print $1}'))"
-echo "    [2] ~/Projects (current size: $(du -sh ~/Projects 2>/dev/null | awk '{print $1}'))"
+projects_dir="${PROJECTS_DIR:-$HOME/projects}"
+echo "    [2] $projects_dir (current size: $(du -sh "$projects_dir" 2>/dev/null | awk '{print $1}'))"
 echo "    [3] ~/engage (current size: $(du -sh ~/engage 2>/dev/null | awk '{print $1}'))"
 echo "    [4] ~/Labs (current size: $(du -sh ~/Labs 2>/dev/null | awk '{print $1}'))"
 echo "    [5] Container storage"
@@ -40,8 +44,8 @@ case $REPLY in
         ncdu ~/Downloads
         ;;
     2)
-        echo "  📂 Opening ~/Projects in ncdu..."
-        ncdu ~/Projects
+        echo "  📂 Opening $projects_dir in ncdu..."
+        ncdu "$projects_dir"
         ;;
     3)
         echo "  📂 Opening ~/engage in ncdu..."
@@ -105,8 +109,8 @@ fi
 
 # 6. Git Repository Status
 echo "[6/6] Git repository health..."
-if [ -d ~/Github/offsec-workstation ]; then
-    cd ~/Github/offsec-workstation
+if [ -d "$REPO_ROOT/.git" ]; then
+    cd "$REPO_ROOT"
     UNCOMMITTED=$(git status --porcelain 2>/dev/null | wc -l)
     BRANCH=$(git branch --show-current 2>/dev/null)
     echo "  📝 Branch: $BRANCH"

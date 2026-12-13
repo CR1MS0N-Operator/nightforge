@@ -5,6 +5,9 @@
 
 set -e
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+
 echo "📊 Quarterly System Review - $(date)"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
@@ -148,8 +151,9 @@ fi
 
 # 7. Git Repository Status
 echo "[7/9] Git repository health..."
-if [ -d ~/Github/offsec-workstation ]; then
-    cd ~/Github/offsec-workstation
+UNCOMMITTED=0
+if [ -d "$REPO_ROOT/.git" ]; then
+    cd "$REPO_ROOT"
     UNCOMMITTED=$(git status --porcelain 2>/dev/null | wc -l)
     BRANCH=$(git branch --show-current 2>/dev/null)
     LAST_COMMIT=$(git log -1 --format="%cr" 2>/dev/null)

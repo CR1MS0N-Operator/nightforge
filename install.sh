@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$REPO_ROOT"
@@ -38,6 +39,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n "$PROFILE" ]] || { echo "Missing --profile"; usage; exit 1; }
+case "$PROFILE" in
+  local-only|solo-operator|team-operator) ;;
+  *) echo "Invalid profile: $PROFILE" >&2; exit 2 ;;
+esac
 
 PROFILE_FILE="profiles/${PROFILE}.profile"
 [[ -f "$PROFILE_FILE" ]] || { echo "Profile not found: $PROFILE_FILE"; exit 1; }
@@ -67,12 +72,20 @@ fi
 
 PKGS=()
 for manifest in "${MANIFESTS[@]}"; do
+  if [[ ! "$manifest" =~ ^manifests/[A-Za-z0-9._-]+\.pacman\.txt$ ]]; then
+    echo "Invalid manifest path in $PROFILE_FILE: $manifest" >&2
+    exit 1
+  fi
   [[ -f "$manifest" ]] || { echo "Missing manifest: $manifest"; exit 1; }
 
   echo "[*] Reading manifest: $manifest"
   while IFS= read -r line; do
     [[ -z "$line" ]] && continue
     [[ "$line" =~ ^[[:space:]]*# ]] && continue
+    if [[ ! "$line" =~ ^[A-Za-z0-9@._+][A-Za-z0-9@._+-]*$ ]]; then
+      echo "Invalid package name in $manifest: $line" >&2
+      exit 1
+    fi
     PKGS+=("$line")
   done < "$manifest"
 done
@@ -123,7 +136,20 @@ if [[ "${#PKGS[@]}" -gt 0 ]]; then
 fi
 
 mkdir -p "$HOME/engage" "$HOME/loot" "$HOME/notes" "$HOME/exploitdev" "$HOME/projects"
-chmod 700 "$HOME/loot" || true
+chmod 700 "$HOME/engage" "$HOME/loot" "$HOME/notes" "$HOME/exploitdev"
+
+# Enable the repository-managed security and Beads hooks for this checkout.
+# Git cannot safely activate hooks from a fresh clone by itself; installation
+# is the operator's explicit trust boundary. Preserve an existing hooks path.
+if [[ -d "$REPO_ROOT/.beads/hooks" ]]; then
+  existing_hooks_path="$(git -C "$REPO_ROOT" config --local --get core.hooksPath 2>/dev/null || true)"
+  if [[ -z "$existing_hooks_path" ]]; then
+    git -C "$REPO_ROOT" config core.hooksPath .beads/hooks
+    echo "[*] Enabled repository git hooks: .beads/hooks"
+  elif [[ "$existing_hooks_path" != ".beads/hooks" ]]; then
+    echo "[!] core.hooksPath is already $existing_hooks_path; leaving it unchanged" >&2
+  fi
+fi
 
 if [[ -L "$NIGHTFORGE_ROOT" || ! -e "$NIGHTFORGE_ROOT" ]]; then
   mkdir -p "$(dirname "$NIGHTFORGE_ROOT")"

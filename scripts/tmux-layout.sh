@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Create or attach the base NightForge operator tmux session.
 set -euo pipefail
+umask 077
 
 SESSION="${NIGHTFORGE_TMUX_SESSION:-${OFFSEC_TMUX_SESSION:-ops}}"
+if [[ ! "$SESSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+  echo "Invalid tmux session name: $SESSION" >&2
+  exit 2
+fi
 SESSION="${SESSION//./%2E}"
 SESSION_TARGET="=$SESSION"
 ENGAGE_ROOT="$(realpath -m "${NIGHTFORGE_ENGAGE_ROOT:-$HOME/engage}")"
@@ -16,7 +21,7 @@ if ! command -v tmux >/dev/null 2>&1; then
 fi
 
 mkdir -p "$ENGAGE_ROOT" "$LOOT_ROOT" "$NOTES_ROOT" "$EXPLOITDEV_ROOT"
-chmod 700 "$LOOT_ROOT" 2>/dev/null || true
+chmod 700 "$ENGAGE_ROOT" "$LOOT_ROOT" "$NOTES_ROOT" "$EXPLOITDEV_ROOT"
 
 if tmux has-session -t "$SESSION_TARGET" 2>/dev/null; then
   if [[ -t 1 ]]; then

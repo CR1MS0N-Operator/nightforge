@@ -21,7 +21,7 @@
 ## Remote access and network trust
 -w /etc/ssh/sshd_config -p wa -k sshd
 -w /etc/ssh/sshd_config.d/ -p wa -k sshd
--w /home/cr1ms0n/.ssh/authorized_keys -p wa -k sshd
+-w {{HOME}}/.ssh/authorized_keys -p wa -k sshd
 -w /var/lib/tailscale/ -p wa -k tailscale
 
 ## Boot chain and kernel
@@ -35,7 +35,7 @@
 
 ## Persistence locations
 -w /etc/systemd/system/ -p wa -k systemd
--w /home/cr1ms0n/.config/systemd/user/ -p wa -k systemd-user
+-w {{HOME}}/.config/systemd/user/ -p wa -k systemd-user
 -w /etc/pacman.d/hooks/ -p wa -k pacman-hooks
 -w /etc/ld.so.preload -p wa -k ld-preload
 
