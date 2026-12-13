@@ -2,10 +2,12 @@
 
 [Documentation index](docs/README.md) · [Architecture guide](docs/guides/architecture-guide.md) · [Decision records](docs/adr/README.md) · [Roadmap](ROADMAP.md)
 
-NightForge is a single-operator Arch Linux workstation repository. Its current
-operator-facing subsystems are workstation installation/configuration,
-Omarchy/Hyprland desktop configuration, rootless container toolchains, the
-reproducible security audit, and the optional host-metrics stack.
+NightForge is an Arch Linux workstation repository that operators can adopt
+in their own environments. It is not a multi-tenant service or standalone
+distribution. Its current operator-facing subsystems are workstation
+installation/configuration, Omarchy/Hyprland desktop configuration, rootless
+container toolchains, the reproducible security audit, and the optional
+host-metrics stack.
 
 NightForge is also the workstation substrate for the wider operator projects:
 [C4](https://github.com/CR1MS0N-Operator/c4) for C2 lifecycle control,
@@ -178,10 +180,10 @@ Builds use host networking for package installation. Each build tags both the
 semantic version (`0.1.0`) and the build date (`YYYYMMDD`). Export writes a
 Docker-archive tar into `EXPORT_DIR` (default: caller's current directory).
 
-Runtime is rootless Podman, but the current CLI does **not** pass
-`--userns=keep-id` and does **not** mount the full five-directory contract. It
-runs the image's non-root `operator` user, uses bridge networking, adds only
-`NET_RAW` and `NET_ADMIN`, and mounts one caller-selected directory:
+Runtime is rootless Podman. It runs the image's non-root `operator` user,
+passes `--userns=keep-id:uid=1000,gid=1000` so mounted workspace files stay
+owned by the calling host user, uses bridge networking, adds only `NET_RAW`
+and `NET_ADMIN`, and mounts one caller-selected directory:
 
 ```text
 WORK_DIR (default: caller's cwd) → /work:z
@@ -197,10 +199,14 @@ to an offline target.
 ## 4. Supporting component: harnessd/TETHER dashboard
 
 `cmd/harnessd` is a small Go HTTP service. It loads `internal/config`, sets
-the collector data directory, builds `internal/api.NewRouter()`, and listens
-on `127.0.0.1:9191` by default. The dashboard assets are embedded from
-`web/` through the root `embed.go`; there is no separate frontend build,
-database, or npm runtime.
+the collector data directory, rejects a non-loopback listen address,
+loads/creates the owner-only dashboard token, builds
+`internal/api.NewRouter(token)`, and listens on `127.0.0.1:9191` by default.
+The router authenticates every route, validates loopback `Host`/`Origin`, and
+requires a custom header for state changes. Dashboard assets are embedded
+from `web/` through the root `embed.go`, including vendored runtime
+dependencies; there is no separate frontend build, database, npm runtime, or
+CDN dependency.
 
 TETHER is documented here as a supporting legacy component because the code
 and scripts remain in the repository. It should not be presented as a current
@@ -362,9 +368,10 @@ approval gates — are implementation priorities, not present behavior.
    a smoke test on a live Omarchy session.
 2. The served harnessd router has no `/metrics` endpoint. Adding one is a code
    change, not a documentation fix.
-3. Container runtime docs previously promised full directory-contract mounts
-   and `--userns=keep-id`; the current CLI implements neither. Treat those as
-   hardening/feature gaps until code changes land.
+3. `containerctl` mounts only one caller-selected `WORK_DIR`; the full
+   five-directory workflow contract is implemented by
+   `modules/container/scripts/toolbox.sh`, not the main CLI. Treat that as a
+   hardening/feature gap until the CLI contract is unified.
 
 ## Design decisions
 

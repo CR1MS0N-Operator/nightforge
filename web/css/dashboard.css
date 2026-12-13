@@ -51,6 +51,7 @@ body {
   letter-spacing: 0.04em;
 }
 .card-body { color: var(--nf-text); }
+.text-pre-wrap { white-space: pre-wrap; }
 
 /* ---- Tables ---- */
 .table {

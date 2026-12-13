@@ -145,16 +145,21 @@ toolbox
 ```
 
 Builds use host networking. Runtime uses bridge networking, adds `NET_RAW`
-and `NET_ADMIN`, runs as the image's non-root `operator` user, and mounts only
-`WORK_DIR` (default: the caller's current directory) at `/work:z`. It does not
-currently pass `--userns=keep-id` or automatically mount all five workflow
-roots.
+and `NET_ADMIN`, runs as the image's non-root `operator` user, and passes
+`--userns=keep-id:uid=1000,gid=1000` so mounted workspace files stay owned by
+the calling host user. `containerctl` mounts only `WORK_DIR` (default: the
+caller's current directory) at `/work:z`; it does not automatically mount all
+five workflow roots. The interactive `toolbox.sh` script mounts those roots
+explicitly.
 
 ## Existing harnessd dashboard
 
 The repository still ships the legacy/supporting `harnessd` dashboard. It
-listens on `127.0.0.1:9191` and serves embedded assets from `web/`.
-Its API surface is defined by `internal/api/routes.go`; see
+listens on a validated loopback address (`127.0.0.1:9191` by default),
+requires SHA-256 Digest auth with the generated owner-only token in
+`~/.config/tether/dashboard-token`, validates loopback `Host`/`Origin`, and
+serves embedded assets from `web/` with no runtime CDN dependency. Its API
+surface is defined by `internal/api/routes.go`; see
 [the technical reference](REFERENCE.md#api) for exact routes. Pipeline data
 resolves through `NIGHTFORGE_DATA_DIR`, then
 `~/.config/tether/config.json`, then `$HOME/nightforge/data`.

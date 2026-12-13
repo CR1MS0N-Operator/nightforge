@@ -197,8 +197,10 @@ function renderAlerts() {
   banner.innerHTML = `<div class="alert alert-${critical.length > 0 ? 'danger' : 'warning'} d-flex align-items-center mb-0 py-2">
     ${badge}
     <span class="small">${state.alerts.map(a => esc(a.message)).join("; ")}</span>
-    <button type="button" class="btn-close ms-auto" onclick="document.getElementById('alertBanner').classList.add('d-none')"></button>
+    <button type="button" class="btn-close ms-auto"></button>
   </div>`;
+  const closeButton = banner.querySelector(".btn-close");
+  if (closeButton) closeButton.addEventListener("click", () => banner.classList.add("d-none"));
 }
 
 // ---- Overview ----
@@ -262,8 +264,8 @@ function renderGpuMem() {
   const used = state.health.gpu_mem || 0;
   const total = state.health.gpu_total || 0;
   const pct = total ? ((used / total) * 100).toFixed(1) : "?";
-  el.innerHTML = `<div class="fs-4 fw-bold">${pct}%</div>
-    <small class="text-muted">${used} MB / ${total} MB</small>`;
+  el.innerHTML = `<div class="fs-4 fw-bold">${esc(pct)}%</div>
+    <small class="text-muted">${esc(used)} MB / ${esc(total)} MB</small>`;
 }
 
 function renderOverviewTaskTable() {
@@ -325,7 +327,7 @@ function renderAnalysis() {
   container.innerHTML = state.analysis.map(a => `<div class="col-lg-6 mb-3">
     <div class="card h-100">
       <div class="card-header">${esc(a.source || "analysis")}</div>
-      <div class="card-body"><p class="mb-0" style="white-space:pre-wrap">${esc(a.text || "")}</p></div>
+      <div class="card-body"><p class="mb-0 text-pre-wrap">${esc(a.text || "")}</p></div>
     </div>
   </div>`).join("");
 }
@@ -420,12 +422,12 @@ function renderLayerDetailTable(tab, items) {
     case "l6":
       return `<div class="table-responsive"><table class="table table-striped mb-0">
         <thead><tr><th>Name</th><th>Status</th><th>Evaluated</th><th>Duration</th><th>Error</th></tr></thead>
-        <tbody>${items.map(i => `<tr><td>${esc(i.name || "")}</td><td><span class="service-pill ${i.status === "PASS" ? "badge-up" : i.status === "FAIL" ? "badge-down" : "badge-warn"}">${esc(i.status || "")}</span></td><td>${i.total_evaluated != null ? i.total_evaluated : "—"}</td><td>${i.duration ? i.duration.toFixed(3) + "s" : "—"}</td><td>${esc(i.error || "—")}</td></tr>`).join("")}</tbody>
+        <tbody>${items.map(i => `<tr><td>${esc(i.name || "")}</td><td><span class="service-pill ${i.status === "PASS" ? "badge-up" : i.status === "FAIL" ? "badge-down" : "badge-warn"}">${esc(i.status || "")}</span></td><td>${i.total_evaluated != null ? esc(i.total_evaluated) : "—"}</td><td>${i.duration ? esc(i.duration.toFixed(3) + "s") : "—"}</td><td>${esc(i.error || "—")}</td></tr>`).join("")}</tbody>
       </table></div>`;
     case "l7":
       return `<div class="table-responsive"><table class="table table-striped mb-0">
         <thead><tr><th>ID</th><th>Timestamp</th><th>Size</th></tr></thead>
-        <tbody>${items.map(i => `<tr><td>${esc(i.id || "")}</td><td>${esc(i.timestamp || "")}</td><td>${i.size ? formatBytes(i.size) : "—"}</td></tr>`).join("")}</tbody>
+        <tbody>${items.map(i => `<tr><td>${esc(i.id || "")}</td><td>${esc(i.timestamp || "")}</td><td>${i.size ? esc(formatBytes(i.size)) : "—"}</td></tr>`).join("")}</tbody>
       </table></div>`;
     default:
       return `<pre>${esc(JSON.stringify(items, null, 2))}</pre>`;
@@ -459,7 +461,7 @@ function renderLayers() {
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-start mb-2">
             <span class="badge ${esc(s.cls)}"><i class="bi ${esc(s.icon)} me-1"></i>${esc(l.status)}</span>
-            <small class="text-muted fw-bold">L${l.id}</small>
+            <small class="text-muted fw-bold">L${esc(l.id)}</small>
           </div>
           <h6 class="fw-bold mb-1">${esc(l.name)}</h6>
           <p class="small text-muted mb-0">${esc(l.description || "")}</p>
@@ -484,10 +486,10 @@ function renderApiUsage() {
     tbody.innerHTML = records.map(r => `<tr>
       <td><strong>${esc(r.provider)}</strong></td>
       <td>${esc(r.model)}</td>
-      <td>${r.tokens_in ? r.tokens_in.toLocaleString() : "—"}</td>
-      <td>${r.tokens_out ? r.tokens_out.toLocaleString() : "—"}</td>
-      <td>${r.cost != null ? "$" + r.cost.toFixed(4) : "—"}</td>
-      <td>${r.sessions ? r.sessions.toLocaleString() : "—"}</td>
+      <td>${r.tokens_in ? esc(r.tokens_in.toLocaleString()) : "—"}</td>
+      <td>${r.tokens_out ? esc(r.tokens_out.toLocaleString()) : "—"}</td>
+      <td>${r.cost != null ? esc("$" + r.cost.toFixed(4)) : "—"}</td>
+      <td>${r.sessions ? esc(r.sessions.toLocaleString()) : "—"}</td>
       <td><small class="text-muted">${esc(r.period)}</small></td>
     </tr>`).join("");
 
@@ -627,7 +629,11 @@ function renderDoughnut(canvasId, label, pct, colors) {
 // ---- Helpers ----
 function esc(s) {
   if (s == null) return "";
-  const div = document.createElement("div");
-  div.textContent = String(s);
-  return div.innerHTML;
+  return String(s).replace(/[&<>"']/g, ch => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[ch]));
 }

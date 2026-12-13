@@ -58,10 +58,11 @@ operator runbook.
 
 ## Quick Start
 
-NightForge targets an **Arch Linux / Omarchy workstation**. This is a
-single-operator configuration repository, not a standalone Linux distribution.
-Review the [installation guide](docs/INSTALL.md), [profiles](docs/PROFILES.md),
-and manifests before applying host changes.
+NightForge targets an **Arch Linux / Omarchy workstation**. It is a
+configuration repository an operator can adopt in their own environment, not
+a standalone Linux distribution or multi-tenant service. Review the
+[installation guide](docs/INSTALL.md), [profiles](docs/PROFILES.md), and
+manifests before applying host changes.
 
 ```bash
 owner=CR1MS0N-Operator
@@ -93,11 +94,14 @@ go build ./cmd/harnessd/
 ./harnessd
 ```
 
-Open the address printed at startup. See [configuration](internal/config/config.go)
-for defaults and the JSON configuration file, and the
-[API and data reference](docs/REFERENCE.md#api) for the served routes.
-Host telemetry depends on workstation services and local data; a build alone
-does not provision them.
+Open `http://127.0.0.1:9191` in a browser and sign in as user `operator`
+with the generated token in `~/.config/tether/dashboard-token` (created on
+first start, mode `0600`). For a terminal check, use `curl --digest -u operator` so
+curl prompts instead of placing the token on its command line. See
+[configuration](internal/config/config.go) for defaults and the JSON
+configuration file, and the [API and data reference](docs/REFERENCE.md#api)
+for the served routes. Host telemetry depends on workstation services and
+local data; a build alone does not provision them.
 
 ## Architecture Overview
 
@@ -121,7 +125,7 @@ OTel services are not part of the current stack.
 - **[Troubleshooting](TROUBLESHOOTING.md)** — Desktop, containers, terminal, theming, and network issues.
 - **[Changelog](CHANGELOG.md)** — Change history; this repository follows a rolling model.
 - **[Contributing](CONTRIBUTING.md)** — Development workflow and validation commands.
-- **[Security policy](SECURITY.md)** — Reporting issues and repository security practices.
+- **[Security policy](SECURITY.md)** — Reporting issues, repository security practices, and the [threat model](docs/security/THREAT-MODEL.md).
 
 ## In the wider system
 

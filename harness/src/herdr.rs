@@ -1,10 +1,24 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use std::env;
 use std::path::PathBuf;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
-const HERDR_SOCKET: &str = "/tmp/herdr.sock";
+const HERDR_SOCKET_ENV: &str = "HERDR_SOCKET_PATH";
+
+fn default_socket_path() -> PathBuf {
+    if let Some(path) = env::var_os(HERDR_SOCKET_ENV).filter(|path| !path.is_empty()) {
+        return PathBuf::from(path);
+    }
+    let data_dir = dirs::data_dir().unwrap_or_else(|| {
+        dirs::home_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join(".local")
+            .join("share")
+    });
+    data_dir.join("herdr").join("herdr.sock")
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct PaneInfo {
@@ -28,24 +42,24 @@ pub struct HerdrClient {
 impl HerdrClient {
     pub fn new() -> Self {
         HerdrClient {
-            socket_path: PathBuf::from(HERDR_SOCKET),
+            socket_path: default_socket_path(),
         }
     }
 
     pub async fn list_panes(&self) -> Result<Vec<PaneInfo>> {
         let response = self.send_command("pane list").await?;
-        let panes: Vec<PaneInfo> = serde_json::from_value(
-            response.data.unwrap_or(serde_json::Value::Null)
-        ).context("Failed to parse pane list")?;
+        let panes: Vec<PaneInfo> =
+            serde_json::from_value(response.data.unwrap_or(serde_json::Value::Null))
+                .context("Failed to parse pane list")?;
         Ok(panes)
     }
 
     pub async fn create_pane(&self, name: &str, agent: &str) -> Result<PaneInfo> {
         let cmd = format!("pane create --name {} --agent {}", name, agent);
         let response = self.send_command(&cmd).await?;
-        let pane: PaneInfo = serde_json::from_value(
-            response.data.unwrap_or(serde_json::Value::Null)
-        ).context("Failed to parse created pane")?;
+        let pane: PaneInfo =
+            serde_json::from_value(response.data.unwrap_or(serde_json::Value::Null))
+                .context("Failed to parse created pane")?;
         Ok(pane)
     }
 
@@ -64,7 +78,8 @@ impl HerdrClient {
     pub async fn read_output(&self, pane_id: &str) -> Result<String> {
         let cmd = format!("pane output {}", pane_id);
         let response = self.send_command(&cmd).await?;
-        Ok(response.data
+        Ok(response
+            .data
             .and_then(|v| v.as_str().map(String::from))
             .unwrap_or_default())
     }
@@ -75,15 +90,17 @@ impl HerdrClient {
             .context("Failed to connect to herdr socket")?;
 
         // Send command
-        stream.write_all(format!("{}\n", command).as_bytes()).await?;
+        stream
+            .write_all(format!("{}\n", command).as_bytes())
+            .await?;
 
         // Read response
         let reader = BufReader::new(stream);
         let mut lines = reader.lines();
 
         if let Some(line) = lines.next_line().await? {
-            let response: HerdrResponse = serde_json::from_str(&line)
-                .context("Failed to parse herdr response")?;
+            let response: HerdrResponse =
+                serde_json::from_str(&line).context("Failed to parse herdr response")?;
             Ok(response)
         } else {
             anyhow::bail!("No response from herdr")

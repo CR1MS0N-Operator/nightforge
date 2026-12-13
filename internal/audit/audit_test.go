@@ -2,6 +2,8 @@ package audit
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -131,11 +133,73 @@ func TestRepoChecks(t *testing.T) {
 	}
 }
 
+func TestLoopbackServicesProbesAuthenticationWithoutOrigin(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		noOriginStatus int
+		wantFinding    bool
+	}{
+		{"authenticated", http.StatusUnauthorized, false},
+		{"unauthenticated", http.StatusOK, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Origin") == "https://evil.example" {
+					http.Error(w, "origin rejected", http.StatusForbidden)
+					return
+				}
+				w.WriteHeader(tc.noOriginStatus)
+			}))
+			defer server.Close()
+
+			env := &Env{Opts: Options{Probe: []Endpoint{{Name: "test-service", URL: server.URL}}}}
+			var result Result
+			checkLoopbackServices(env, &result)
+
+			found := false
+			for _, finding := range result.Findings {
+				if finding.Title == "Loopback service answers unauthenticated requests" {
+					found = true
+				}
+			}
+			if found != tc.wantFinding {
+				t.Fatalf("unauthenticated finding = %v, want %v (findings: %#v)", found, tc.wantFinding, result.Findings)
+			}
+		})
+	}
+}
+
+func TestLoopbackServicesFlagsServerErrorAsInconclusive(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") == "https://evil.example" {
+			http.Error(w, "origin rejected", http.StatusForbidden)
+			return
+		}
+		http.Error(w, "unhealthy", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	env := &Env{Opts: Options{Probe: []Endpoint{{Name: "test-service", URL: server.URL}}}}
+	var result Result
+	checkLoopbackServices(env, &result)
+
+	found := false
+	for _, finding := range result.Findings {
+		if finding.Title == "Loopback service authentication probe is inconclusive" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("503 probe did not produce an inconclusive finding: %#v", result.Findings)
+	}
+}
+
 func TestSecretFilePermissions(t *testing.T) {
 	home := t.TempDir()
 	ssh := filepath.Join(home, ".ssh")
 	_ = os.MkdirAll(ssh, 0o755)
 	key := filepath.Join(ssh, "id_ed25519")
+	// secscan:ignore SEC-SECRET-PRIVATE-KEY -- generated test fixture, not a real key
 	if err := os.WriteFile(key, []byte("-----BEGIN OPENSSH PRIVATE KEY-----\nx\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

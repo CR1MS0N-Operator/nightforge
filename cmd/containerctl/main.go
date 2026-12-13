@@ -309,6 +309,23 @@ func inEngagementDir() bool {
 	return false
 }
 
+func runPodmanArgs(profile, image, workDir string) []string {
+	return []string{
+		"run", "-it", "--rm",
+		// Map the caller to the image's operator uid/gid (1000) so files
+		// written through /work keep the caller's ownership instead of a
+		// subordinate uid. Never solve that with a world-writable host directory.
+		"--userns=keep-id:uid=1000,gid=1000",
+		"-v", workDir + ":/work:z",
+		"-w", "/work",
+		"--cap-add=NET_RAW",
+		"--cap-add=NET_ADMIN",
+		"--hostname", "offsec-" + profile,
+		image,
+		"bash", "-l",
+	}
+}
+
 func runProfile(profile string) int {
 	image := imageName(profile)
 	if err := podman("image", "exists", image); err != nil {
@@ -324,8 +341,8 @@ func runProfile(profile string) int {
 		info("Will mount: %s → /work", workDir)
 		fmt.Println()
 		info("Recommended:")
-		fmt.Println("  1. cd ~/engage/<engagement-name>")
-		fmt.Println("  2. chmod 777 .")
+		fmt.Println("  1. mkdir -p ~/engage/<engagement-name>")
+		fmt.Println("  2. cd ~/engage/<engagement-name>")
 		fmt.Println()
 		fmt.Print("Continue? (y/N) ")
 		reader := bufio.NewReader(os.Stdin)
@@ -338,17 +355,9 @@ func runProfile(profile string) int {
 	info("Running %s...", profile)
 	info("Mount: %s → /work", workDir)
 	info("Network: bridge (isolated)")
+	info("User namespace: keep-id uid/gid 1000")
 
-	err := podman(
-		"run", "-it", "--rm",
-		"-v", workDir+":/work:z",
-		"-w", "/work",
-		"--cap-add=NET_RAW",
-		"--cap-add=NET_ADMIN",
-		"--hostname", "offsec-"+profile,
-		image,
-		"bash", "-l",
-	)
+	err := podman(runPodmanArgs(profile, image, workDir)...)
 	if err != nil {
 		fail("Run failed: %v", err)
 		// Propagate the container's exit status so scripts can tell a

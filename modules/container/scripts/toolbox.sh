@@ -58,7 +58,7 @@ fi
 exec podman run --rm -it \
   --name offsec-toolbox \
   --network "$NET_MODE" \
-  --userns=keep-id \
+  --userns=keep-id:uid=1000,gid=1000 \
   -e TERM="$TERM" \
   -e COLORTERM="${COLORTERM:-truecolor}" \
   -v "${ENGAGE}:/work/engage:rw" \
