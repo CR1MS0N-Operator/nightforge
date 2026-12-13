@@ -175,6 +175,15 @@ func applyHealthLoad(h *model.Health, m healthLoadFields) {
 	h.Load = []float64{a, b, c}
 }
 
+func pushHealthToken(window []healthToken, token healthToken, size int) []healthToken {
+	if len(window) < size {
+		return append(window, token)
+	}
+	copy(window, window[1:])
+	window[size-1] = token
+	return window
+}
+
 func scanHealthTokens(line string, yield func(token healthToken)) {
 	start := -1
 	for i := 0; i <= len(line); i++ {
@@ -225,20 +234,14 @@ func parseHealth(r io.Reader) model.Health {
 			if !foundMem || !foundLoad {
 				scanHealthTokens(line, func(token healthToken) {
 					if !foundMem {
-						memWindow = append(memWindow, token)
-						if len(memWindow) > 4 {
-							memWindow = memWindow[1:]
-						}
+						memWindow = pushHealthToken(memWindow, token, 4)
 						if m, ok := memFieldsFromWindow(memWindow); ok {
 							applyHealthMem(&h, m)
 							foundMem = true
 						}
 					}
 					if !foundLoad {
-						loadWindow = append(loadWindow, token)
-						if len(loadWindow) > 3 {
-							loadWindow = loadWindow[1:]
-						}
+						loadWindow = pushHealthToken(loadWindow, token, 3)
 						if m, ok := loadFieldsFromWindow(loadWindow); ok {
 							applyHealthLoad(&h, m)
 							foundLoad = true

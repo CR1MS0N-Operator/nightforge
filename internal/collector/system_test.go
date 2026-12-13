@@ -124,3 +124,18 @@ func BenchmarkParseHealthLargeLog(b *testing.B) {
 		parseHealth(strings.NewReader(log))
 	}
 }
+
+func BenchmarkParseHealthMissingMemory(b *testing.B) {
+	block := strings.ReplaceAll(healthFixtureBlock, "8.3Gi", "8.3Xi")
+	var input strings.Builder
+	for i := 0; i < 1_000; i++ {
+		input.WriteString(block)
+	}
+	log := input.String()
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		parseHealth(strings.NewReader(log))
+	}
+}
