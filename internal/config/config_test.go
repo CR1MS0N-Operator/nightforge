@@ -131,6 +131,35 @@ func TestLoadRejectsGroupWritableConfigDirectory(t *testing.T) {
 	}
 }
 
+func TestLoadAcceptsReadableButNotWritableConfigDirectory(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("NIGHTFORGE_DATA_DIR", "")
+	customDir := filepath.Join(home, "custom-data")
+	writeConfigTestFile(t, home, `{"data_dir":"`+customDir+`"}`, 0755, 0600)
+
+	if got := Load().DataDir; got != customDir {
+		t.Errorf("Load().DataDir = %q for non-writable config directory, want %q", got, customDir)
+	}
+}
+
+func TestLoadRejectsWritableConfigAncestor(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("NIGHTFORGE_DATA_DIR", "")
+	customDir := filepath.Join(home, "custom-data")
+	writeConfigTestFile(t, home, `{"data_dir":"`+customDir+`"}`, 0700, 0600)
+	configRoot := filepath.Join(home, ".config")
+	if err := os.Chmod(configRoot, 0777); err != nil {
+		t.Fatal(err)
+	}
+
+	want := filepath.Join(home, "nightforge", "data")
+	if got := Load().DataDir; got != want {
+		t.Errorf("Load().DataDir = %q for writable config ancestor, want default %q", got, want)
+	}
+}
+
 func TestLoadRejectsSymlinkConfig(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

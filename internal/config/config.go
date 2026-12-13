@@ -89,15 +89,33 @@ func validatePrivateConfigFile(configPath string) error {
 	if info.Mode().Perm()&0o077 != 0 {
 		return fmt.Errorf("config file permissions are not owner-only: %s", configPath)
 	}
-	parent := filepath.Dir(configPath)
-	parentInfo, err := os.Stat(parent)
-	if err != nil {
-		return err
+	return validateConfigDirectoryChain(filepath.Dir(configPath))
+}
+
+// validateConfigDirectoryChain rejects every ancestor another local user can
+// use to rename or replace the config directory. Read/execute bits are not a
+// exposure while the file itself is owner-only; write bits are the integrity
+// boundary. Sticky directories such as /tmp already prevent one user from
+// renaming another user's entries.
+func validateConfigDirectoryChain(dir string) error {
+	for {
+		info, err := os.Stat(dir)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("config path ancestor is not a directory: %s", dir)
+		}
+		perm := info.Mode().Perm()
+		if perm&0o022 != 0 && info.Mode()&os.ModeSticky == 0 {
+			return fmt.Errorf("config directory ancestor is writable by another local user: %s", dir)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return nil
+		}
+		dir = parent
 	}
-	if !parentInfo.IsDir() || parentInfo.Mode().Perm()&0o077 != 0 {
-		return fmt.Errorf("config directory permissions are not owner-only: %s", parent)
-	}
-	return nil
 }
 
 // ValidateListenAddr requires an explicit loopback host:port pair. TETHER is
