@@ -1,10 +1,12 @@
 package collector
 
 import (
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -108,6 +110,22 @@ func TestParseHealthMatchesWholeFileMemoryAndLoadSemantics(t *testing.T) {
 				t.Errorf("load = %v, want %v", h.Load, wantLoad)
 			}
 		})
+	}
+}
+
+func TestGetHealthRejectsNonRegularLog(t *testing.T) {
+	dir := t.TempDir()
+	fifo := filepath.Join(dir, "system-health.log")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := healthLogPath
+	healthLogPath = fifo
+	t.Cleanup(func() { healthLogPath = old })
+
+	h := GetHealth()
+	if h.GPUTotal != 8192 || h.GPUMem != 0 || h.DiskRootPct != 0 || len(h.Load) != 0 {
+		t.Fatalf("GetHealth() = %+v, want default health for a FIFO", h)
 	}
 }
 

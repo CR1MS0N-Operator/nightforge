@@ -28,6 +28,10 @@ var (
 // GetHealth parses system-health.log and returns structured health data.
 // Returns default health if the file is missing or unreadable.
 func GetHealth() model.Health {
+	info, err := os.Lstat(healthLogPath)
+	if err != nil || !info.Mode().IsRegular() {
+		return defaultHealth()
+	}
 	f, err := os.Open(healthLogPath)
 	if err != nil {
 		return defaultHealth()

@@ -13,6 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
   connectSSE();
   setupLogs();
   setupLayerTabs();
+  loadLayerDetail("l4");
 });
 
 // ---- Navigation ----
@@ -290,9 +291,9 @@ function renderTasks() {
 
 function taskRow(t) {
   const status = t.status || "";
-  let cls = "badge-ok";
+  let cls = "badge-warn";
   if (/err|fail|down/i.test(status)) cls = "badge-err";
-  else if (/warn/i.test(status)) cls = "badge-warn";
+  else if (/^(ok|up|pass|success)$/i.test(status)) cls = "badge-ok";
   return `<tr>
     <td>${esc(t.name)}</td>
     <td><span class="service-pill ${cls}">${esc(status)}</span></td>
@@ -501,16 +502,19 @@ function renderApiUsage() {
 }
 
 function renderUsageCharts(records) {
-  // Aggregate by provider
-  const byProvider = {};
+  // Aggregate by provider. A Map keeps special keys such as "__proto__" as
+  // data instead of mutating an object prototype.
+  const byProvider = new Map();
   records.forEach(r => {
-    if (!byProvider[r.provider]) byProvider[r.provider] = { tokensIn: 0, tokensOut: 0, cost: 0 };
-    byProvider[r.provider].tokensIn += asNumber(r.tokens_in);
-    byProvider[r.provider].tokensOut += asNumber(r.tokens_out);
-    byProvider[r.provider].cost += asNumber(r.cost);
+    const provider = r.provider == null ? "" : String(r.provider);
+    if (!byProvider.has(provider)) byProvider.set(provider, { tokensIn: 0, tokensOut: 0, cost: 0 });
+    const totals = byProvider.get(provider);
+    totals.tokensIn += asNumber(r.tokens_in);
+    totals.tokensOut += asNumber(r.tokens_out);
+    totals.cost += asNumber(r.cost);
   });
 
-  const providers = Object.keys(byProvider);
+  const providers = Array.from(byProvider.keys());
   if (providers.length === 0) return;
 
   const colors = ["#58a6ff", "#3fb950", "#f0883e", "#bc8cff", "#f85149", "#db6d28", "#e3b341"];
@@ -523,9 +527,9 @@ function renderUsageCharts(records) {
     charts["chartUsageTokens"] = new Chart(ctx, {
       type: "doughnut",
       data: {
-        labels: providers.map(esc),
+        labels: providers,
         datasets: [{
-          data: providers.map(p => byProvider[p].tokensIn + byProvider[p].tokensOut),
+          data: providers.map(p => byProvider.get(p).tokensIn + byProvider.get(p).tokensOut),
           backgroundColor: colors.slice(0, providers.length),
           borderColor: "#0d1117",
           borderWidth: 2,
@@ -551,10 +555,10 @@ function renderUsageCharts(records) {
     charts["chartUsageCost"] = new Chart(ctx, {
       type: "bar",
       data: {
-        labels: providers.map(esc),
+        labels: providers,
         datasets: [{
           label: "Cost ($)",
-          data: providers.map(p => byProvider[p].cost),
+          data: providers.map(p => byProvider.get(p).cost),
           backgroundColor: colors.slice(0, providers.length),
           borderColor: "#0d1117",
           borderWidth: 1,

@@ -31,6 +31,14 @@ for escaped in ['&amp;', '&lt;', '&gt;', '&#39;', '&quot;', '&#x60;']:
         fail('HTML escaping helper is incomplete')
 if 'function asNumber' not in js:
     fail('numeric coercion helper missing')
+if 'loadLayerDetail("l4")' not in js:
+    fail('initially selected layer detail tab is never loaded')
+if 'labels: providers.map(esc)' in js:
+    fail('canvas chart labels are HTML-escaped and render entities literally')
+if 'const byProvider = {};' in js:
+    fail('provider aggregation uses a prototype-bearing plain object')
+if 'let cls = "badge-ok"' in js:
+    fail('unknown task status defaults to the success badge')
 
 print('dashboard security regression tests passed')
 PY
