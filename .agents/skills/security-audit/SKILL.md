@@ -65,7 +65,9 @@ A local-model run is only reproducible when these are pinned every time:
   `latest.md` and `latest.json` only enough to confirm the run completed and to
   list skipped or errored checks. Do not run root commands, change files, or
   remediate.
-- **Reviewer model:** audit the JSON and Markdown evidence, rank confirmed
+- **Reviewer model:** for a small local model (LFM3, Qwen-class), use
+  `audit-review` below instead of reading the evidence freehand. For a larger
+  model reviewing by hand: audit the JSON and Markdown evidence, rank confirmed
   findings, separate new and resolved items, and write the owner-facing
   report. It may propose fixes but must not apply them. Its report must:
   - label every finding **CONFIRMED**, **UNVERIFIED** or **CLEAN** with the
@@ -88,6 +90,32 @@ existing review:
 ```bash
 local-agent-audit --archive-reviewer ~/security-audit/reviewer-report.md
 ```
+
+### Small-model review (`audit-review`)
+
+A run's evidence (hundreds of KB) does not fit a small model's context, and a
+small model cannot reliably build a coverage matrix. `audit-review`
+(`cmd/audit-review`) does all of that in Go and asks the model one thing per
+finding: CONFIRMED, UNVERIFIED or CLEAN, with a short reason. The prompt is
+embedded in the binary, so its hash is fixed per release.
+
+```bash
+go build -o ~/.local/bin/audit-review ./cmd/audit-review/
+audit-review kit                                 # runs/latest.json -> runs/review-<run-id>/
+audit-review label --kit ~/security-audit/runs/review-<run-id> \
+                   --model local-smol --seed 0   # one request per chunk, temperature 0
+audit-review assemble --kit ~/security-audit/runs/review-<run-id>
+local-agent-audit --archive-reviewer ~/security-audit/runs/review-<run-id>/reviewer-report-local-smol.md
+```
+
+- `label` reads the endpoint from `SECURITY_AUDIT_LLM_URL` (default the local
+  lane, `http://127.0.0.1:12434/v1`), the key from `SECURITY_AUDIT_LLM_KEY_FILE`,
+  and refuses a non-loopback endpoint unless `--allow-remote` is given.
+- It retries once for findings the model skipped; anything still unlabeled is
+  listed as UNVERIFIED under **Unlabeled** and `label`/`assemble` exit 1. Do not
+  hand-edit labels into the JSON: re-run `label` (it resumes from `raw-<model>/`).
+- To measure a model, label the same kit with two models and run
+  `audit-review score --labels labels-A.json --reference labels-B.json`.
 
 Keep the evidence local: the reviewer role is for the local model, not a hosted
 API. Model names and endpoints stay out of the skill; the live agent routing

@@ -114,6 +114,24 @@ the report's read-only **Needs root** commands. The LUKS header backup is a
 separate optional write, not part of the read-only audit. The skill at
 `.agents/skills/security-audit/SKILL.md` carries the same workflow for agents.
 
+## Small-model review (`audit-review`)
+
+`audit-review` turns one auditctl run into a review a 2B-class local model can
+do at the same quality as a large one. Everything except the per-finding
+judgement is deterministic Go:
+
+| Step | What it does |
+|---|---|
+| `kit` | Reads `latest.json` (and `diff-<run-id>.json` when present) and writes `review-<run-id>/`: `manifest.json`, the embedded `prompt.md`, and `chunk-NNN.txt` files of at most `--chunk` (default 12) findings from one check and target. Each finding gets a stable id (`F0001`…) and, when its path is a test/fixture (or, inside a repository, documentation) path, a deterministic `hint:` line. Remediation text is kept for the report but never sent to the model. Same input gives byte-identical kits; an existing kit is never overwritten. |
+| `label` | Sends each chunk to an OpenAI-compatible `/chat/completions` endpoint with temperature 0, `top_p` 1 and a pinned `--seed`, parses one `F0001 \| LABEL \| reason` line per finding, retries once for missing ids, and writes `labels-<model>.json`. Raw replies are kept in `raw-<model>/` and reused, so an interrupted run resumes. Chunk hashes are checked against the manifest. Non-loopback endpoints are refused without `--allow-remote`. |
+| `assemble` | Writes `reviewer-report-<model>.md`: provenance, label × severity summary, coverage matrix over every check `auditctl` knows, class exhaustion with skip reasons, new and resolved items from the diff, critical/high and medium tables with labels and reasons, aggregated low/info, unlabeled findings, proposed fixes grouped by fix, and the Needs root commands. It refuses a label set made from a different report or prompt. |
+| `score` | Compares two label sets by finding key: agreement, Cohen's kappa, per-severity agreement, confusion matrix, and every critical/high disagreement. |
+
+Environment: `SECURITY_AUDIT_OUT`, `SECURITY_AUDIT_LLM_URL`,
+`SECURITY_AUDIT_LLM_KEY_FILE`, `SECURITY_AUDIT_MODEL`,
+`SECURITY_AUDIT_MODEL_SEED`. `label` and `assemble` exit 1 when any finding is
+left unlabeled; the report still lists it as UNVERIFIED.
+
 ## What it checks
 
 System (once per host): secret-bearing files and permissions (S1, S2, S8, S9),
