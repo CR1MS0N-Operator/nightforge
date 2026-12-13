@@ -1,5 +1,9 @@
 # System Snapshot History
 
+> **Historical point-in-time host state.** These snapshots are retained for
+> project history only; they are not current hardware, service, network, or
+> workstation truth. See the [documentation index](README.md).
+
 ## 2026-02-10 — Performance + Network Audit
 
 **Boot / Performance**
@@ -16,7 +20,7 @@
 ## 2026-02-07 — Current Reality Snapshot
 
 **Host**
-- Hostname: Konoha
+- Hostname: [REDACTED - operator-specific]
 - Firmware: Gigabyte B560 DS3H AC-Y1, BIOS F11 (2023-12-19)
 
 **OS / Kernel / Boot**

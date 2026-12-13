@@ -62,7 +62,7 @@ Each build creates two tags:
 - **Version tag**: `localhost/offsec-ad:0.1.0` (stable reference)
 - **Date tag**: `localhost/offsec-ad:20260214` (point-in-time snapshot)
 
-To update the version, edit the `version` constant in `cmd/containerctl/main.go`
+To update the version, edit the `version` constant in `cmd/containerctl/main.go`.
 
 ## Troubleshooting
 
@@ -84,9 +84,9 @@ To update the version, edit the `version` constant in `cmd/containerctl/main.go`
 
 ```
 toolbox (base)
-├── ad-profile    (Impacket, Kerberos, LDAP)
-├── re-profile    (radare2, GDB, pwntools)
-└── web-profile   (nmap, naabu, httpx, ffuf)
+├── ad    (Impacket, Kerberos, LDAP)
+├── re    (radare2, GDB, pwntools)
+└── web   (nmap, rustscan, amass, naabu, httpx, dnsx, ffuf)
 ```
 
 All profiles inherit from toolbox and add specialized tooling.

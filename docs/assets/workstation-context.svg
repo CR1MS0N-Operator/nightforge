@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" font-family="JetBrains Mono, monospace" role="img" aria-label="NIGHTFORGE SYSTEM CONTEXT">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrowCrimson" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#f43f5e"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="720" fill="#020617"/>
+  <rect width="1200" height="720" fill="url(#grid)"/>
+  <text x="56" y="58" fill="#f43f5e" font-size="18" font-weight="700" letter-spacing="1.2">NIGHTFORGE SYSTEM CONTEXT</text>
+  <text x="56" y="80" fill="#64748b" font-size="11">Workstation substrate, public documentation boundary, and separate operator projects</text>
+  <rect x="40" y="105" width="1120" height="565" rx="12" fill="none" stroke="#f43f5e" stroke-width="1.2" stroke-dasharray="8,5" opacity="0.65"/>
+  <text x="58" y="128" fill="#f43f5e" font-size="8">PUBLIC REPOSITORY + LOCAL WORKSTATION BOUNDARY</text>
+  <rect x="70" y="155" width="270" height="112" rx="9" fill="rgba(15,23,42,0.72)" stroke="#22d3ee" stroke-width="1.5"/>
+  <text x="86" y="181" fill="#22d3ee" font-size="12" font-weight="700">VERSIONED INPUTS</text>
+  <text x="86" y="204" fill="#e2e8f0" font-size="9">install.sh · profiles · manifests</text>
+  <text x="86" y="221" fill="#e2e8f0" font-size="9">dotfiles/* · apply-dotfiles.sh</text>
+  <text x="86" y="238" fill="#e2e8f0" font-size="9">engagement + tmux scripts</text>
+  <text x="86" y="255" fill="#e2e8f0" font-size="9">system/hardening inputs</text>
+  <rect x="70" y="315" width="270" height="112" rx="9" fill="rgba(15,23,42,0.72)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="86" y="341" fill="#a78bfa" font-size="12" font-weight="700">UPSTREAM DEPENDENCIES</text>
+  <text x="86" y="364" fill="#e2e8f0" font-size="9">Arch packages + Omarchy</text>
+  <text x="86" y="381" fill="#e2e8f0" font-size="9">container base images</text>
+  <text x="86" y="398" fill="#e2e8f0" font-size="9">Python / Go / GitHub tool sources</text>
+  <text x="86" y="415" fill="#e2e8f0" font-size="9">language toolchains</text>
+  <rect x="70" y="475" width="270" height="104" rx="9" fill="rgba(15,23,42,0.72)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="86" y="501" fill="#34d399" font-size="12" font-weight="700">PUBLIC DOCUMENTATION</text>
+  <text x="86" y="524" fill="#e2e8f0" font-size="9">README + architecture</text>
+  <text x="86" y="541" fill="#e2e8f0" font-size="9">docs index · ADRs · roadmap</text>
+  <text x="86" y="558" fill="#e2e8f0" font-size="9">demo plan + diagrams</text>
+  <text x="86" y="575" fill="#e2e8f0" font-size="9">sanitized examples only</text>
+  <rect x="430" y="165" width="340" height="330" rx="9" fill="rgba(15,23,42,0.72)" stroke="#f43f5e" stroke-width="1.5"/>
+  <text x="446" y="191" fill="#f43f5e" font-size="12" font-weight="700">NIGHTFORGE WORKSTATION</text>
+  <text x="446" y="214" fill="#e2e8f0" font-size="9">Arch Linux + Omarchy/Hyprland</text>
+  <text x="446" y="231" fill="#e2e8f0" font-size="9">rootless Podman tool profiles</text>
+  <text x="446" y="248" fill="#e2e8f0" font-size="9">engagement directory contract</text>
+  <text x="446" y="265" fill="#e2e8f0" font-size="9">operator terminal + tmux workspaces</text>
+  <text x="446" y="282" fill="#e2e8f0" font-size="9">read-only audit + hardening inputs</text>
+  <text x="446" y="299" fill="#e2e8f0" font-size="9">optional loopback host metrics</text>
+  <text x="446" y="316" fill="#e2e8f0" font-size="9"></text>
+  <text x="446" y="333" fill="#e2e8f0" font-size="9">legacy/supporting:</text>
+  <text x="446" y="350" fill="#e2e8f0" font-size="9">harnessd dashboard + pipeline evidence</text>
+  <text x="600" y="477" fill="#94a3b8" font-size="9" text-anchor="middle">single-operator · local-first · reproducible</text>
+  <rect x="860" y="135" width="270" height="150" rx="9" fill="rgba(15,23,42,0.72)" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="876" y="161" fill="#fbbf24" font-size="12" font-weight="700">WIDER OPERATOR PROJECTS</text>
+  <text x="876" y="184" fill="#e2e8f0" font-size="9">C4 — C2 lifecycle control</text>
+  <text x="876" y="201" fill="#e2e8f0" font-size="9">Lantern/ACLGuard — AD auditing</text>
+  <text x="876" y="218" fill="#e2e8f0" font-size="9">V3IL — validation infrastructure</text>
+  <text x="876" y="235" fill="#e2e8f0" font-size="9">Azrael Security — public record</text>
+  <text x="876" y="252" fill="#e2e8f0" font-size="9"></text>
+  <text x="876" y="269" fill="#e2e8f0" font-size="9">separate repos · explicit contracts</text>
+  <rect x="860" y="330" width="270" height="82" rx="9" fill="rgba(15,23,42,0.72)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="876" y="356" fill="#a78bfa" font-size="12" font-weight="700">EXTERNAL TRACING</text>
+  <text x="876" y="379" fill="#e2e8f0" font-size="9">canonical Langfuse endpoint</text>
+  <text x="876" y="396" fill="#e2e8f0" font-size="9">operated outside this repo</text>
+  <rect x="860" y="460" width="270" height="118" rx="9" fill="rgba(15,23,42,0.72)" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="876" y="486" fill="#fb7185" font-size="12" font-weight="700">OWNER-ONLY LOCAL DATA</text>
+  <text x="876" y="509" fill="#e2e8f0" font-size="9">audit reports + provenance</text>
+  <text x="876" y="526" fill="#e2e8f0" font-size="9">telemetry + pipeline output</text>
+  <text x="876" y="543" fill="#e2e8f0" font-size="9">loot + engagement artifacts</text>
+  <text x="876" y="560" fill="#e2e8f0" font-size="9">raw recordings + screenshots</text>
+  <text x="876" y="577" fill="#e2e8f0" font-size="9">never committed</text>
+  <line x1="340" y1="210" x2="430" y2="245" stroke="#22d3ee" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="340" y1="370" x2="430" y2="330" stroke="#a78bfa" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="340" y1="525" x2="430" y2="420" stroke="#34d399" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="770" y1="245" x2="860" y2="210" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="6,5" marker-end="url(#arrow)"/>
+  <line x1="770" y1="355" x2="860" y2="371" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="6,5" marker-end="url(#arrow)"/>
+  <line x1="770" y1="430" x2="860" y2="515" stroke="#fb7185" stroke-width="1.4" marker-end="url(#arrowCrimson)"/>
+  <text x="354" y="200" fill="#22d3ee" font-size="8">defines and rebuilds</text>
+  <text x="350" y="360" fill="#a78bfa" font-size="8">initial builds pull sources</text>
+  <text x="350" y="516" fill="#34d399" font-size="8">publishes sanitized docs</text>
+  <text x="766" y="190" fill="#fbbf24" font-size="8">operator use / planned handoffs</text>
+  <text x="778" y="345" fill="#a78bfa" font-size="8">optional traces</text>
+  <text x="779" y="470" fill="#fb7185" font-size="8">writes locally</text>
+  <text x="600" y="635" fill="#e2e8f0" font-size="11" font-weight="700" text-anchor="middle">Trust rule: public docs explain contracts; operational evidence stays local.</text>
+  <text x="600" y="653" fill="#64748b" font-size="9" text-anchor="middle">The wider projects are not bundled features of this repository.</text>
+  <text x="56" y="696" fill="#475569" font-size="9">NightForge documentation suite · system context · 2026-12-13</text>
+</svg>

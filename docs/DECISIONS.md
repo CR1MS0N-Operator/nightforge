@@ -1,5 +1,10 @@
 # Decisions
 
+This file is the older narrative decision log. Structured current decision
+records live in [docs/adr/](adr/README.md); read those first for current
+architectural direction. Entries below remain valuable historical context, but
+runtime code and the ADRs win when they conflict.
+
 This file records project decisions to keep the workstation reproducible and avoid drift.
 
 ## Scope / Direction

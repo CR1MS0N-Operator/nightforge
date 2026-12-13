@@ -26,9 +26,9 @@ sudo ufw status numbered | grep -E '22222|tailscale0' || echo "no UFW rule for 2
 sudo ufw allow in on tailscale0 to any port 22222 proto tcp comment 'sshd over tailnet'
 ```
 
-Check a login from the Windows desktop or the phone: `ssh -p 22222 cr1ms0n@nightforge`.
+Check a login from an approved operator device: `ssh -p 22222 <user>@<host>`.
 Only after that works, turn Tailscale SSH off so sshd is the one remote-shell path
-(no sudo needed, `cr1ms0n` is the Tailscale operator):
+(no sudo needed when the operator account is the Tailscale operator):
 
 ```bash
 tailscale set --ssh=false
@@ -40,25 +40,25 @@ tailscale debug prefs | grep RunSSH   # expect false
 These are set in the Tailscale admin console or across devices, not on NightForge alone.
 
 1. **Policy:** merge [`system/hardening/tailscale/policy-ssh-snippet.hujson`](../../system/hardening/tailscale/policy-ssh-snippet.hujson)
-   into the policy at <https://login.tailscale.com/admin/acls/file>. It allows only the Windows
-   desktop and the iPhone to reach `nightforge:22222` and removes every Tailscale SSH rule.
+   into the policy at <https://login.tailscale.com/admin/acls/file>. It allows only approved
+   operator devices to reach `<workstation-tailnet-name>:22222` and removes every Tailscale SSH rule.
    Fill in the `<...-tailnet-ip>` placeholders in its `hosts` map with each device's
    `tailscale ip -4` first; keep the real addresses out of the repository.
    If the policy is still the default allow-all, this replaces it, so add a rule for any other
    port you reach on NightForge over the tailnet before saving. Use the editor's preview to check it.
-2. **Tailnet lock:** needs two or more signing nodes. On the Windows desktop run
-   `tailscale lock status` and copy its `tlpub:` key, then on NightForge:
+2. **Tailnet lock:** needs two or more signing nodes. On the second signing device run
+   `tailscale lock status` and copy its `tlpub:` key, then on the workstation:
    ```bash
    tailscale lock init --gen-disablements 3 --confirm \
-     tlpub:ef0ca57881c3727921c835a20d4f6b3f9dd285bd2379eabd8c262eabe6af2cbe \
-     tlpub:<desktop key>
+     tlpub:<workstation-signing-key> \
+     tlpub:<second-device-signing-key>
    ```
    Store the three printed disablement secrets in your password manager. They are the only way
    to turn tailnet lock off if both signing nodes are lost. New devices then have to be signed:
    `tailscale lock sign <nodekey>`.
-3. **Node key expiry:** already on. Keys expire 2027-03-01 (NightForge), 2027-05-15 (desktop) and
-   2027-05-10 (iPhone). Keep "Disable key expiry" unset on each machine at
-   <https://login.tailscale.com/admin/machines>. You can shorten the period (default 180 days) at
+3. **Node key expiry:** confirm expiry is enabled for each approved device and keep
+   "Disable key expiry" unset at <https://login.tailscale.com/admin/machines>.
+   You can shorten the period (default 180 days) at
    <https://login.tailscale.com/admin/settings/keys>.
 4. **Device approval:** turn it on at <https://login.tailscale.com/admin/settings/device-management>.
 

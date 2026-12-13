@@ -6,6 +6,10 @@ date: 2026‑01‑18
 
 # Offensive Security Workstation Audit
 
+> **Historical point-in-time audit.** The installed tools, weaknesses, and
+> checklist below reflect an early workstation state and are not current truth.
+> Use the [documentation index](README.md) for canonical current docs.
+
 ## 📌 Executive Summary
 
 This audit captures the current state of the offensive security workstation, including strengths, weaknesses, and a prioritized improvement plan. It also includes a **tool taxonomy** and an **actionable checklist** that drives the next phases of implementation (e.g., Dradis reporting, Metasploit integration).
