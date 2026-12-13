@@ -304,6 +304,9 @@ func checkEndpoint(raw string, allowRemote bool) error {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("endpoint %q is not an http(s) URL", raw)
 	}
+	if u.User != nil {
+		return errors.New("endpoint embeds credentials; use SECURITY_AUDIT_LLM_KEY_FILE")
+	}
 	host := u.Hostname()
 	if host == "localhost" {
 		return nil
@@ -320,10 +323,28 @@ func checkEndpoint(raw string, allowRemote bool) error {
 	return nil
 }
 
-// readKey returns the first non-comment line of the key file.
+// readKey returns the first non-comment line of an owner-only key file.
 func readKey(path string) (string, error) {
 	if path == "" {
 		return "", nil
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return "", fmt.Errorf("key file: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("key file is not a regular file: %s", path)
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		return "", fmt.Errorf("key file permissions are not owner-only: %s", path)
+	}
+	parent := filepath.Dir(path)
+	parentInfo, err := os.Stat(parent)
+	if err != nil {
+		return "", fmt.Errorf("key file directory: %w", err)
+	}
+	if !parentInfo.IsDir() || parentInfo.Mode().Perm()&0o022 != 0 {
+		return "", fmt.Errorf("key file directory is replaceable by another local user: %s", parent)
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {

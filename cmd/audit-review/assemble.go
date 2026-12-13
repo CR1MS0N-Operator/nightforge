@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"html"
 	"io"
 	"os"
 	"path/filepath"
@@ -364,7 +365,9 @@ func genericFix(fix string) string {
 	return fix
 }
 
-func cell(s string) string { return strings.ReplaceAll(oneLine(s), "|", "\\|") }
+func cell(s string) string {
+	return strings.ReplaceAll(html.EscapeString(oneLine(s)), "|", "\\|")
+}
 
 func short(h string) string {
 	if len(h) > 12 {

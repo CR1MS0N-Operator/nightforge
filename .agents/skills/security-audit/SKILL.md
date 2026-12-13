@@ -111,7 +111,9 @@ local-agent-audit --archive-reviewer ~/security-audit/runs/review-<run-id>/revie
 - `label` reads the endpoint from `SECURITY_AUDIT_LLM_URL` (default the local
   lane, `http://127.0.0.1:12434/v1`), the key from `SECURITY_AUDIT_LLM_KEY_FILE`,
   refuses a non-loopback endpoint unless `--allow-remote` is given (and then
-  only over https), and never follows a redirect.
+  only over https), rejects credentials embedded in the endpoint URL, requires
+  the key file to be owner-only in a directory another local user cannot write,
+  and never follows a redirect.
 - `hint:` lines are computed in Go and name the label: a credential match in a
   test, fixture or repo documentation path is UNVERIFIED, because the evidence
   never shows the value. A path alone never makes a match CLEAN.

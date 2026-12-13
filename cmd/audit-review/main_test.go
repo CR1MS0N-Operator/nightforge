@@ -272,6 +272,90 @@ func TestReadKey(t *testing.T) {
 	}
 }
 
+func TestReadKeyRejectsExposeOrReplaceableFiles(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "key")
+	if err := os.WriteFile(p, []byte("sk-local\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readKey(p); err == nil {
+		t.Fatal("readKey accepted a group-readable key file")
+	}
+	if err := os.Chmod(p, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readKey(p); err != nil {
+		t.Fatalf("owner-only key file rejected: %v", err)
+	}
+
+	writable := filepath.Join(dir, "writable")
+	if err := os.Mkdir(writable, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(writable, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	p = filepath.Join(writable, "key")
+	if err := os.WriteFile(p, []byte("sk-local\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readKey(p); err == nil {
+		t.Fatal("readKey accepted a key in a world-writable directory")
+	}
+}
+
+func TestCheckEndpointRejectsEmbeddedCredentials(t *testing.T) {
+	for _, raw := range []string{
+		"http://user:pass@127.0.0.1:12434/v1",
+		"https://user:pass@api.example.com/v1",
+	} {
+		if err := checkEndpoint(raw, true); err == nil {
+			t.Errorf("%s accepted embedded credentials", raw)
+		}
+	}
+}
+
+func TestLoadManifestRejectsUnsafeIdentifiers(t *testing.T) {
+	kit, m := makeKit(t, 12)
+	write := func() {
+		t.Helper()
+		b, err := json.MarshalIndent(m, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(kit, "manifest.json")
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	m.Chunks[0].File = "../chunk-001.txt"
+	write()
+	if _, err := loadManifest(kit); err == nil || !strings.Contains(err.Error(), "invalid chunk file") {
+		t.Fatalf("manifest traversal chunk accepted: %v", err)
+	}
+
+	m.Chunks[0].File = "chunk-001.txt"
+	m.Findings[0].ID = "F0001/../../x"
+	write()
+	if _, err := loadManifest(kit); err == nil || !strings.Contains(err.Error(), "invalid finding id") {
+		t.Fatalf("manifest traversal finding id accepted: %v", err)
+	}
+}
+
+func TestMarkdownCellEscapesHTMLAndPipes(t *testing.T) {
+	got := cell(`<img src=x onerror=alert(1)> | pipe`)
+	if !strings.Contains(got, "&lt;img src=x onerror=alert(1)&gt;") || !strings.Contains(got, `\| pipe`) {
+		t.Fatalf("cell() = %q, want HTML escaped and pipe escaped", got)
+	}
+}
+
 func fullLabels(m *Manifest, model string, pick func(FindingRef) string) *Labels {
 	l := &Labels{Version: version, RunID: m.RunID, ReportSHA: m.ReportSHA, PromptSHA: m.PromptSHA, Model: model}
 	for _, f := range m.Findings {
@@ -309,7 +393,7 @@ func TestAssembleReport(t *testing.T) {
 		"## Resolved since baseline", "Old key",
 		"| F0001 | high | CONFIRMED | `sys.ssh-identity` | .ssh/id_ed25519 |",
 		"## Unlabeled", "F0004 [low]",
-		"Private key has no passphrase — ssh-keygen -p -f <file> (F0001)",
+		"Private key has no passphrase — ssh-keygen -p -f &lt;file&gt; (F0001)",
 		"sudo nft list ruleset",
 	} {
 		if !strings.Contains(r, want) {
