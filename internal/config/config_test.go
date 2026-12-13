@@ -89,6 +89,8 @@ func TestResolveToken(t *testing.T) {
 	good := write("good", token+"\n", 0o600)
 	open := write("open", token, 0o644)
 	short := write("short", "short", 0o600)
+	multiline := write("multiline", token+"\n"+token+"\n", 0o600)
+	spaced := write("spaced", token+" "+token, 0o600)
 	missing := filepath.Join(dir, "missing")
 
 	tests := []struct {
@@ -107,6 +109,8 @@ func TestResolveToken(t *testing.T) {
 		{name: "non-loopback no token_file", addr: "192.0.2.1:9191", wantErr: true},
 		{name: "non-loopback world-readable token", addr: "0.0.0.0:9191", tokenFile: open, wantErr: true},
 		{name: "non-loopback short token", addr: "0.0.0.0:9191", tokenFile: short, wantErr: true},
+		{name: "non-loopback multiline token", addr: "0.0.0.0:9191", tokenFile: multiline, wantErr: true},
+		{name: "non-loopback spaced token", addr: "0.0.0.0:9191", tokenFile: spaced, wantErr: true},
 		{name: "non-loopback directory token", addr: "0.0.0.0:9191", tokenFile: dir, wantErr: true},
 		{name: "non-loopback with token", addr: "0.0.0.0:9191", tokenFile: good, want: token},
 	}

@@ -125,5 +125,10 @@ func (c *Config) ResolveToken() (string, error) {
 	if len(token) < minTokenLen {
 		return "", fmt.Errorf("token file %s must hold at least %d characters", c.TokenFile, minTokenLen)
 	}
+	for _, ch := range token {
+		if ch <= ' ' || ch > '~' {
+			return "", fmt.Errorf("token file %s must hold a single token of printable ASCII without spaces or line breaks", c.TokenFile)
+		}
+	}
 	return token, nil
 }
