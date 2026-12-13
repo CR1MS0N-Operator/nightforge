@@ -53,7 +53,7 @@ func cmdLabel(args []string, getenv func(string) string, stdout, stderr io.Write
 	allowRemote := fs.Bool("allow-remote", false, "allow a non-loopback endpoint; audit evidence names credential locations")
 	timeout := fs.Duration("timeout", 10*time.Minute, "per-request timeout")
 	maxTokens := fs.Int("max-tokens", 1024, "max completion tokens per chunk")
-	out := fs.String("out", "", "label set to write (default <kit>/labels-<model>.json)")
+	out := fs.String("out", "", "label set to write (default <kit>/labels-<model>-s<seed>.json)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -75,17 +75,19 @@ func cmdLabel(args []string, getenv func(string) string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "audit-review label:", err)
 		return 2
 	}
-	slug := modelSlug(*model)
+	run := fmt.Sprintf("%s-s%d", modelSlug(*model), *seed)
 	if *out == "" {
-		*out = filepath.Join(*kit, "labels-"+slug+".json")
+		*out = filepath.Join(*kit, "labels-"+run+".json")
 	}
-	rawDir := filepath.Join(*kit, "raw-"+slug)
+	// The cache is keyed by every setting that changes a reply, so a reply
+	// is never credited to a different model, seed, endpoint or prompt.
+	settings := fmt.Sprintf("%s\x00%d\x00%s\x00%d\x00%s", *model, *seed, strings.TrimRight(*endpoint, "/"), *maxTokens, m.PromptSHA)
+	rawDir := filepath.Join(*kit, "raw-"+run+"-"+short(sha([]byte(settings)))[:8])
 	if err := os.MkdirAll(rawDir, 0o700); err != nil {
 		fmt.Fprintln(stderr, "audit-review label:", err)
 		return 1
 	}
-	c := &client{base: strings.TrimRight(*endpoint, "/"), key: key, model: *model, seed: *seed, maxTokens: *maxTokens,
-		http: &http.Client{Timeout: *timeout}}
+	c := newClient(*endpoint, key, *model, *seed, *maxTokens, *timeout)
 
 	l, err := labelKit(*kit, rawDir, m, c, stderr)
 	if err != nil {
@@ -94,7 +96,7 @@ func cmdLabel(args []string, getenv func(string) string, stdout, stderr io.Write
 	}
 	l.Endpoint = *endpoint
 	b, _ := json.MarshalIndent(l, "", "  ")
-	if err := writeNew(*out, append(b, '\n')); err != nil {
+	if err := writeReplace(*out, append(b, '\n')); err != nil {
 		fmt.Fprintln(stderr, "audit-review label:", err)
 		return 1
 	}
@@ -150,18 +152,18 @@ func labelKit(kit, rawDir string, m *Manifest, c completer, stderr io.Writer) (*
 				miss = append(miss, byID[id])
 			}
 		}
+		// A small model that skips findings in a chunk usually answers when
+		// asked about one finding at a time.
 		retry := map[string][2]string{}
-		if len(miss) > 0 {
-			ids := make([]string, len(miss))
-			for i, f := range miss {
-				ids[i] = f.ID
-			}
-			sub := renderChunk(ch.Check, titles[ch.Check], ch.Target, miss)
-			reply, err := cachedComplete(c, filepath.Join(rawDir, strings.TrimSuffix(ch.File, ".txt")+".retry.txt"), string(sub))
+		for _, f := range miss {
+			one := renderChunk(ch.Check, titles[ch.Check], ch.Target, []FindingRef{f})
+			reply, err := cachedComplete(c, filepath.Join(rawDir, strings.TrimSuffix(ch.File, ".txt")+"."+f.ID+".txt"), string(one))
 			if err != nil {
-				fmt.Fprintf(stderr, "audit-review label: %s retry: %v\n", ch.File, err)
-			} else {
-				retry = parseLabels(reply, ids)
+				fmt.Fprintf(stderr, "audit-review label: %s retry: %v\n", f.ID, err)
+				continue
+			}
+			for k, v := range parseLabels(reply, []string{f.ID}) {
+				retry[k] = v
 			}
 		}
 		for _, id := range ch.IDs {
@@ -229,6 +231,13 @@ type client struct {
 	http             *http.Client
 }
 
+func newClient(endpoint, key, model string, seed, maxTokens int, timeout time.Duration) *client {
+	return &client{base: strings.TrimRight(endpoint, "/"), key: key, model: model, seed: seed, maxTokens: maxTokens,
+		http: &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error {
+			return errors.New("endpoint redirected; refusing to follow (evidence must reach only the configured endpoint)")
+		}}}
+}
+
 func (c *client) complete(system, user string) (string, error) {
 	req := map[string]any{
 		"model": c.model,
@@ -285,9 +294,6 @@ func checkEndpoint(raw string, allowRemote bool) error {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("endpoint %q is not an http(s) URL", raw)
 	}
-	if allowRemote {
-		return nil
-	}
 	host := u.Hostname()
 	if host == "localhost" {
 		return nil
@@ -295,7 +301,13 @@ func checkEndpoint(raw string, allowRemote bool) error {
 	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
 		return nil
 	}
-	return fmt.Errorf("endpoint %s is not loopback; audit evidence names credential locations (use --allow-remote to override)", host)
+	if !allowRemote {
+		return fmt.Errorf("endpoint %s is not loopback; audit evidence names credential locations (use --allow-remote to override)", host)
+	}
+	if u.Scheme != "https" {
+		return fmt.Errorf("remote endpoint %s must use https", host)
+	}
+	return nil
 }
 
 // readKey returns the first non-comment line of the key file.

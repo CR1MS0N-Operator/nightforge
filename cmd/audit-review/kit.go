@@ -196,7 +196,7 @@ func buildKit(reportPath, diffPath string, chunkSize int) (*Manifest, map[string
 			ref := FindingRef{
 				ID: fmt.Sprintf("F%04d", n), Check: r.ID, Target: r.Target, Category: r.Category,
 				Severity: f.Severity, Title: f.Title, Location: f.Location,
-				Detail: clip(f.Detail), Fix: clip(f.Remediation), Hint: pathHint(f.Location, r.Target != ""),
+				Detail: clip(f.Detail), Fix: clip(f.Remediation), Hint: pathHint(f.Location, f.Detail, r.Target != ""),
 			}
 			if newKeys[ref.Key()] {
 				ref.Change = "new"
@@ -244,22 +244,41 @@ func renderChunk(check, title, target string, fs []FindingRef) []byte {
 }
 
 var (
-	testPath = regexp.MustCompile(`(?i)(^|[/._-])(tests?|testdata|testing|fixtures?|mocks?|spec|__tests__|examples?|samples?)([/._-]|$)|_test\.[a-z]+$`)
-	docPath  = regexp.MustCompile(`(?i)(^|/)(docs?|documentation)/|(^|/)(README|CHANGELOG|CONTRIBUTING)[^/]*$`)
+	testPath  = regexp.MustCompile(`(?i)(^|[/._-])(tests?|testdata|testing|fixtures?|mocks?|spec|__tests__|examples?|samples?)([/._-]|$)|_test\.[a-z]+$`)
+	docPath   = regexp.MustCompile(`(?i)(^|/)(docs?|documentation)/|(^|/)(README|CHANGELOG|CONTRIBUTING)[^/]*$`)
+	ruleNames = regexp.MustCompile(`^rules? ([a-z0-9,_-]+)`)
 )
 
-// pathHint is a deterministic fact about the location that a small model
-// would otherwise have to infer. Documentation hints apply only inside
-// repositories: a Markdown file in the home directory is usually a transcript
-// or note that can hold real values.
-func pathHint(loc string, inRepo bool) string {
+// genericRules match a shape (key = "..."), not a provider's token format,
+// so in test or documentation paths they are almost always sample values.
+var genericRules = map[string]bool{"assigned-secret": true, "url-credentials": true}
+
+// pathHint is a deterministic judgement a small model would otherwise have
+// to infer. A path alone never proves a match is fake: only generic patterns
+// in test or documentation paths are hinted CLEAN; provider tokens and
+// private keys there are hinted UNVERIFIED, because real keys get pasted into
+// tests. Documentation hints apply only inside repositories: a Markdown file
+// in the home directory is usually a transcript or note with real values.
+func pathHint(loc, detail string, inRepo bool) string {
+	m := ruleNames.FindStringSubmatch(detail)
+	if m == nil {
+		return ""
+	}
+	kind := ""
 	switch {
 	case testPath.MatchString(loc):
-		return "test or fixture path"
+		kind = "test or fixture path"
 	case inRepo && docPath.MatchString(loc):
-		return "documentation path"
+		kind = "documentation path"
+	default:
+		return ""
 	}
-	return ""
+	for _, r := range strings.Split(m[1], ",") {
+		if !genericRules[r] {
+			return kind + ", but the rule is a provider token or private key format (label UNVERIFIED)"
+		}
+	}
+	return kind + " with a generic pattern (label CLEAN)"
 }
 
 func clip(s string) string {
@@ -302,6 +321,27 @@ func writeNew(path string, b []byte) error {
 		return err
 	}
 	return f.Close()
+}
+
+// writeReplace atomically replaces a derived output (a label set or report)
+// so a rerun can update it, but never writes through a symlink.
+func writeReplace(path string, b []byte) error {
+	if st, err := os.Lstat(path); err == nil && st.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("%s is a symlink; refusing to write through it", path)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(b); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 func loadManifest(dir string) (*Manifest, error) {

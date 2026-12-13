@@ -20,7 +20,7 @@ func cmdAssemble(args []string, getenv func(string) string, stdout, stderr io.Wr
 	fs.SetOutput(stderr)
 	kit := fs.String("kit", "", "kit directory")
 	labelsPath := fs.String("labels", "", "label set (default: the only labels-*.json in the kit)")
-	out := fs.String("out", "", "reviewer report to write (default <kit>/reviewer-report-<model>.md)")
+	out := fs.String("out", "", "reviewer report to write (default <kit>/reviewer-report-<model>-s<seed>.md)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -59,11 +59,11 @@ func cmdAssemble(args []string, getenv func(string) string, stdout, stderr io.Wr
 		}
 	}
 	if *out == "" {
-		*out = filepath.Join(*kit, "reviewer-report-"+modelSlug(l.Model)+".md")
+		*out = filepath.Join(*kit, fmt.Sprintf("reviewer-report-%s-s%d.md", modelSlug(l.Model), l.Seed))
 	}
 	var b strings.Builder
 	missing := writeReport(&b, m, l, d)
-	if err := writeNew(*out, []byte(b.String())); err != nil {
+	if err := writeReplace(*out, []byte(b.String())); err != nil {
 		fmt.Fprintln(stderr, "audit-review assemble:", err)
 		return 1
 	}
@@ -107,7 +107,9 @@ func writeReport(w io.Writer, m *Manifest, l *Labels, d *audit.Diff) int {
 		labels = append(labels, x)
 	}
 
-	p("# NightForge security review — run %s\n\n", m.RunID)
+	// local-agent-audit --archive-reviewer reads this marker and refuses to
+	// file the report under any other run.
+	p("<!-- audit-run-id: %s -->\n# NightForge security review — run %s\n\n", m.RunID, m.RunID)
 	p("- Reviewer: `%s`, seed %d, temperature 0, via audit-review %s (assembled by %s)\n", l.Model, l.Seed, l.Version, version)
 	p("- Evidence: `%s` (sha256 `%s`)", m.Report, short(m.ReportSHA))
 	if m.Diff != "" {

@@ -294,6 +294,42 @@ func TestArchiveReviewerReportRefusesSymlinkAndExisting(t *testing.T) {
 	}
 }
 
+func TestArchiveReviewerReportRefusesOtherRun(t *testing.T) {
+	tmp := t.TempDir()
+	out := filepath.Join(tmp, "runs")
+	if err := os.MkdirAll(out, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	rep := audit.Report{StartedAt: time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)}
+	b, _ := json.Marshal(rep)
+	if err := os.WriteFile(filepath.Join(out, "latest.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	getenv := func(key string) string {
+		if key == "SECURITY_AUDIT_OUT" {
+			return out
+		}
+		return ""
+	}
+	old := filepath.Join(tmp, "old.md")
+	_ = os.WriteFile(old, []byte("<!-- audit-run-id: 20261201T090000Z -->\n# review\n"), 0o600)
+	var stdout, stderr strings.Builder
+	if code := archiveReviewerReport(getenv, &stdout, &stderr, old); code != 1 || !strings.Contains(stderr.String(), "wrong audit") {
+		t.Fatalf("archive of another run's review = %d, stderr %q", code, stderr.String())
+	}
+	if _, err := os.Lstat(filepath.Join(out, "reviewer-20261202T090000Z.md")); err == nil {
+		t.Fatal("mismatched review was filed and now blocks the right one")
+	}
+	if err := fileReviewerReport(old, out, "20261202T090000Z"); err == nil {
+		t.Fatal("fileReviewerReport filed another run's review")
+	}
+	match := filepath.Join(tmp, "match.md")
+	_ = os.WriteFile(match, []byte("<!-- audit-run-id: 20261202T090000Z -->\n# review\n"), 0o600)
+	if code := archiveReviewerReport(getenv, &stdout, &stderr, match); code != 0 {
+		t.Fatalf("matching review refused: %s", stderr.String())
+	}
+}
+
 func TestBuildRevisionNonEmpty(t *testing.T) {
 	if rev := buildRevision(); rev == "(devel)" {
 		t.Skip("no build info in test binary")

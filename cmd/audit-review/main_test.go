@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,7 +89,8 @@ func TestBuildKitDeterministicAndChunked(t *testing.T) {
 	if len(m1.Chunks) != 3 || m1.Chunks[0].Check != "sys.ssh-identity" || len(m1.Chunks[1].IDs) != 2 || len(m1.Chunks[2].IDs) != 1 {
 		t.Fatalf("chunks = %+v", m1.Chunks)
 	}
-	if m1.Findings[1].Hint != "test or fixture path" || m1.Findings[2].Hint != "" || m1.Findings[3].Hint != "documentation path" {
+	if m1.Findings[1].Hint != "test or fixture path with a generic pattern (label CLEAN)" || m1.Findings[2].Hint != "" ||
+		m1.Findings[3].Hint != "documentation path with a generic pattern (label CLEAN)" || m1.Findings[0].Hint != "" {
 		t.Fatalf("hints = %q %q %q", m1.Findings[1].Hint, m1.Findings[2].Hint, m1.Findings[3].Hint)
 	}
 	if m1.Findings[2].Change != "new" || m1.Findings[1].Change != "" {
@@ -98,15 +101,22 @@ func TestBuildKitDeterministicAndChunked(t *testing.T) {
 	}
 }
 
-func TestPathHintHomeMarkdownIsNotDocs(t *testing.T) {
-	if h := pathHint(".local/share/devin/cli/summaries/history_1.md", false); h != "" {
-		t.Fatalf("home markdown hinted %q", h)
-	}
-	if h := pathHint("README.md", true); h != "documentation path" {
-		t.Fatalf("README hint %q", h)
-	}
-	if h := pathHint("pkg/foo_test.go", true); h != "test or fixture path" {
-		t.Fatalf("go test hint %q", h)
+func TestPathHint(t *testing.T) {
+	for _, c := range []struct {
+		loc, detail string
+		inRepo      bool
+		want        string
+	}{
+		{".local/share/devin/cli/summaries/history_1.md", "rules openai-key at line(s) 3", false, ""},
+		{"README.md", "rules assigned-secret at line(s) 4", true, "documentation path with a generic pattern (label CLEAN)"},
+		{"pkg/foo_test.go", "rule url-credentials in an added line", true, "test or fixture path with a generic pattern (label CLEAN)"},
+		{"worktrees/a/tests/app.test.ts", "rules private-key at line(s) 737", false, "test or fixture path, but the rule is a provider token or private key format (label UNVERIFIED)"},
+		{"tests/x.ts", "rules assigned-secret,openai-key at line(s) 1", true, "test or fixture path, but the rule is a provider token or private key format (label UNVERIFIED)"},
+		{"tests/compose.yml", "host networking bypasses published-port scoping", true, ""},
+	} {
+		if got := pathHint(c.loc, c.detail, c.inRepo); got != c.want {
+			t.Errorf("pathHint(%q, %q) = %q, want %q", c.loc, c.detail, got, c.want)
+		}
 	}
 }
 
@@ -167,8 +177,10 @@ func TestLabelKitRetryMissingAndResume(t *testing.T) {
 			return "F0001 | CONFIRMED | no passphrase"
 		case strings.Contains(user, "F0002") && strings.Contains(user, "F0003"):
 			return "F0002 | CLEAN | testdata" // F0003 and F0004 omitted
+		case strings.Contains(user, "F0003"):
+			return "F0003 | UNVERIFIED | normal source" // single-finding retry answers
 		default:
-			return "F0003 | UNVERIFIED | normal source" // retry answers F0003 only
+			return "no idea" // F0004 retry gives nothing usable
 		}
 	}}
 	raw := filepath.Join(kit, "raw-test")
@@ -185,8 +197,8 @@ func TestLabelKitRetryMissingAndResume(t *testing.T) {
 		got["F0003"].Source != "retry" || got["F0004"].Source != "missing" || got["F0004"].Label != "UNVERIFIED" {
 		t.Fatalf("labels = %+v", l.Labels)
 	}
-	if fm.calls != 3 {
-		t.Fatalf("calls = %d, want 3", fm.calls)
+	if fm.calls != 4 {
+		t.Fatalf("calls = %d, want 4 (two chunks, two single-finding retries)", fm.calls)
 	}
 	fm.calls = 0
 	if _, err := labelKit(kit, raw, m, fm, io.Discard); err != nil || fm.calls != 0 {
@@ -219,6 +231,9 @@ func TestCheckEndpoint(t *testing.T) {
 	if err := checkEndpoint("https://api.example.com/v1", true); err != nil {
 		t.Error(err)
 	}
+	if err := checkEndpoint("http://api.example.com/v1", true); err == nil {
+		t.Error("cleartext remote endpoint accepted with --allow-remote")
+	}
 }
 
 func TestReadKey(t *testing.T) {
@@ -247,18 +262,19 @@ func TestAssembleReport(t *testing.T) {
 	})
 	l.Labels = l.Labels[:3] // F0004 unlabeled
 	b, _ := json.Marshal(l)
-	lp := filepath.Join(kit, "labels-local-smol.json")
+	lp := filepath.Join(kit, "labels-local-smol-s0.json")
 	os.WriteFile(lp, b, 0o600)
 	var out, errb bytes.Buffer
 	if rc := dispatch([]string{"assemble", "--kit", kit}, func(string) string { return "" }, &out, &errb); rc != 1 {
 		t.Fatalf("rc = %d (want 1 for an unlabeled finding): %s", rc, errb.String())
 	}
-	rb, err := os.ReadFile(filepath.Join(kit, "reviewer-report-local-smol.md"))
+	rb, err := os.ReadFile(filepath.Join(kit, "reviewer-report-local-smol-s0.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := string(rb)
 	for _, want := range []string{
+		"<!-- audit-run-id: 20261206T120000Z -->\n# NightForge security review",
 		"## Coverage matrix", "| `sys.firewall` | system | 0 | 0 | 1 |", "not run",
 		"## Class exhaustion", "`sys.firewall` skipped on 1 target(s): needs root (1)",
 		"## New since baseline", "| F0003 | medium | CONFIRMED | `repo.secrets` | app: internal/client/config.go |",
@@ -271,6 +287,10 @@ func TestAssembleReport(t *testing.T) {
 		if !strings.Contains(r, want) {
 			t.Errorf("report lacks %q", want)
 		}
+	}
+	// Re-assembling after a re-label replaces the derived report.
+	if rc := dispatch([]string{"assemble", "--kit", kit}, func(string) string { return "" }, io.Discard, io.Discard); rc != 1 {
+		t.Fatalf("re-assemble rc = %d", rc)
 	}
 	// A label set from a different prompt is refused.
 	l.PromptSHA = "other"
@@ -318,5 +338,75 @@ func TestScore(t *testing.T) {
 	writeScore(&w, all, ref, s)
 	if !strings.Contains(w.String(), "Agreement: 2/4 (50.0%)") {
 		t.Fatal(w.String())
+	}
+}
+
+func TestScoreDuplicatesAndUnanswered(t *testing.T) {
+	f := FindingRef{ID: "F0001", Check: "repo.remotes", Target: "/p/app", Severity: audit.SevHigh, Title: "Credential in remote URL", Location: "origin"}
+	g := f
+	g.ID = "F0002"
+	mk := func(a, b, srcB string) *Labels {
+		return &Labels{Labels: []Label{{FindingRef: f, Label: a, Source: "model"}, {FindingRef: g, Label: b, Source: srcB}}}
+	}
+	ref := mk("CONFIRMED", "CLEAN", "model")
+	if s := score(mk("CONFIRMED", "CLEAN", "model"), ref); s.Agree != 2 || s.Common != 2 {
+		t.Fatalf("duplicate keys mispaired: %+v", s)
+	}
+	refMissing := mk("CONFIRMED", "UNVERIFIED", "missing")
+	if s := score(mk("CONFIRMED", "UNVERIFIED", "missing"), refMissing); s.Common != 1 || s.Agree != 1 || s.Unanswered != 1 {
+		t.Fatalf("fallback labels counted as agreement: %+v", s)
+	}
+}
+
+func TestWriteReplaceRefusesSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	os.WriteFile(target, []byte("keep"), 0o600)
+	link := filepath.Join(dir, "labels.json")
+	os.Symlink(target, link)
+	if err := writeReplace(link, []byte("x")); err == nil {
+		t.Fatal("wrote through a symlink")
+	}
+	if b, _ := os.ReadFile(target); string(b) != "keep" {
+		t.Fatal("symlink target changed")
+	}
+	p := filepath.Join(dir, "out.md")
+	if err := writeReplace(p, []byte("a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeReplace(p, []byte("b")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != "b" {
+		t.Fatal("not replaced")
+	}
+}
+
+func TestClientRefusesRedirect(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://example.com/v1/chat/completions", http.StatusTemporaryRedirect)
+	}))
+	defer srv.Close()
+	c := newClient(srv.URL, "", "m", 0, 16, time.Second)
+	if _, err := c.complete("s", "u"); err == nil || !strings.Contains(err.Error(), "redirect") {
+		t.Fatalf("redirect followed or wrong error: %v", err)
+	}
+}
+
+func TestClientSendsPinnedSampling(t *testing.T) {
+	var got map[string]any
+	var auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		json.NewDecoder(r.Body).Decode(&got)
+		w.Write([]byte(`{"choices":[{"message":{"content":"F0001 | CLEAN | x"}}]}`))
+	}))
+	defer srv.Close()
+	reply, err := newClient(srv.URL+"/", "k", "local-smol", 7, 64, time.Second).complete("s", "u")
+	if err != nil || reply != "F0001 | CLEAN | x" {
+		t.Fatalf("reply %q err %v", reply, err)
+	}
+	if got["temperature"].(float64) != 0 || got["seed"].(float64) != 7 || got["model"] != "local-smol" || auth != "Bearer k" {
+		t.Fatalf("request = %v auth %q", got, auth)
 	}
 }

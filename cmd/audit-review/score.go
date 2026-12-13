@@ -13,14 +13,15 @@ import (
 // Score compares a label set against a reference by finding key, so two
 // label sets from different runs of the same evidence still line up.
 type Score struct {
-	Common    int
-	Agree     int
-	Kappa     float64
-	Confusion map[[2]string]int
-	BySev     map[audit.Severity][2]int // agree, total
-	Disagree  []string
-	OnlyLabel int
-	OnlyRef   int
+	Common     int
+	Agree      int
+	Kappa      float64
+	Confusion  map[[2]string]int
+	BySev      map[audit.Severity][2]int // agree, total
+	Disagree   []string
+	OnlyLabel  int
+	OnlyRef    int
+	Unanswered int // either side has no model label
 }
 
 func cmdScore(args []string, stdout, stderr io.Writer) int {
@@ -49,21 +50,41 @@ func cmdScore(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func score(l, ref *Labels) Score {
-	r := map[string]Label{}
-	for _, x := range ref.Labels {
-		r[x.Key()] = x
-	}
-	s := Score{Confusion: map[[2]string]int{}, BySev: map[audit.Severity][2]int{}}
-	seen := map[string]bool{}
-	for _, x := range l.Labels {
+// occurrenceKeys keys each label by finding key plus its occurrence number,
+// so findings that legitimately repeat (fetch and push of one remote) pair up
+// one to one instead of collapsing.
+func occurrenceKeys(ls []Label) map[string]Label {
+	n := map[string]int{}
+	out := map[string]Label{}
+	for _, x := range ls {
 		k := x.Key()
+		out[fmt.Sprintf("%s\x00%d", k, n[k])] = x
+		n[k]++
+	}
+	return out
+}
+
+func score(l, ref *Labels) Score {
+	r := occurrenceKeys(ref.Labels)
+	got := occurrenceKeys(l.Labels)
+	keys := make([]string, 0, len(got))
+	for k := range got {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	s := Score{Confusion: map[[2]string]int{}, BySev: map[audit.Severity][2]int{}}
+	for _, k := range keys {
+		x := got[k]
 		y, ok := r[k]
 		if !ok {
 			s.OnlyLabel++
 			continue
 		}
-		seen[k] = true
+		// A fallback label is not a judgement: count it apart, never as agreement.
+		if x.Source == "missing" || y.Source == "missing" {
+			s.Unanswered++
+			continue
+		}
 		s.Common++
 		s.Confusion[[2]string{y.Label, x.Label}]++
 		bs := s.BySev[y.Severity]
@@ -78,7 +99,7 @@ func score(l, ref *Labels) Score {
 		s.BySev[y.Severity] = bs
 	}
 	for k := range r {
-		if !seen[k] {
+		if _, ok := got[k]; !ok {
 			s.OnlyRef++
 		}
 	}
@@ -110,7 +131,7 @@ func writeScore(w io.Writer, l, ref *Labels, s Score) {
 	if s.Common > 0 {
 		pct = 100 * float64(s.Agree) / float64(s.Common)
 	}
-	p("- Findings compared: %d (only in labels: %d, only in reference: %d)\n", s.Common, s.OnlyLabel, s.OnlyRef)
+	p("- Findings compared: %d (unanswered by either side: %d, only in labels: %d, only in reference: %d)\n", s.Common, s.Unanswered, s.OnlyLabel, s.OnlyRef)
 	p("- Agreement: %d/%d (%.1f%%), Cohen's kappa %.3f\n\n", s.Agree, s.Common, pct, s.Kappa)
 	p("| Severity | Agree | Total |\n|---|---|---|\n")
 	for _, sev := range severities {

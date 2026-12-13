@@ -105,17 +105,28 @@ audit-review kit                                 # runs/latest.json -> runs/revi
 audit-review label --kit ~/security-audit/runs/review-<run-id> \
                    --model local-smol --seed 0   # one request per chunk, temperature 0
 audit-review assemble --kit ~/security-audit/runs/review-<run-id>
-local-agent-audit --archive-reviewer ~/security-audit/runs/review-<run-id>/reviewer-report-local-smol.md
+local-agent-audit --archive-reviewer ~/security-audit/runs/review-<run-id>/reviewer-report-local-smol-s0.md
 ```
 
 - `label` reads the endpoint from `SECURITY_AUDIT_LLM_URL` (default the local
   lane, `http://127.0.0.1:12434/v1`), the key from `SECURITY_AUDIT_LLM_KEY_FILE`,
-  and refuses a non-loopback endpoint unless `--allow-remote` is given.
-- It retries once for findings the model skipped; anything still unlabeled is
-  listed as UNVERIFIED under **Unlabeled** and `label`/`assemble` exit 1. Do not
-  hand-edit labels into the JSON: re-run `label` (it resumes from `raw-<model>/`).
+  refuses a non-loopback endpoint unless `--allow-remote` is given (and then
+  only over https), and never follows a redirect.
+- `hint:` lines are computed in Go and name the label: a generic pattern in a
+  test, fixture or repo documentation path is CLEAN; a provider token or
+  private key there is UNVERIFIED. A path alone never makes a match CLEAN.
+- It re-asks for each finding the model skipped, one finding per request;
+  anything still unlabeled is listed as UNVERIFIED under **Unlabeled** and
+  `label`/`assemble` exit 1. Do not hand-edit labels into the JSON: re-run
+  `label`; it reuses the cached replies in `raw-<model>-s<seed>-<settings>/`
+  (keyed by model, seed, endpoint, token limit and prompt) and replaces the
+  label set and report.
+- The report starts with `<!-- audit-run-id: … -->`; `--archive-reviewer`
+  refuses it unless that matches the run in `latest.json`, so a review of an
+  older kit is never filed under a newer audit.
 - To measure a model, label the same kit with two models and run
-  `audit-review score --labels labels-A.json --reference labels-B.json`.
+  `audit-review score --labels labels-A-s0.json --reference labels-B-s0.json`.
+  Findings either side left unlabeled are counted apart, not as agreement.
 
 Keep the evidence local: the reviewer role is for the local model, not a hosted
 API. Model names and endpoints stay out of the skill; the live agent routing
