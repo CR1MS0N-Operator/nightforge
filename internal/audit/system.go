@@ -601,10 +601,10 @@ func checkLoopbackServices(e *Env, r *Result) {
 				fmt.Sprintf("Access-Control-Allow-Origin: %s for Origin https://evil.example", acao),
 				"allowlist only the local origins the UI uses")
 		}
-		if resp.StatusCode == http.StatusOK && ep.Name != "node-exporter" {
+		if resp.StatusCode == http.StatusOK {
 			r.add(SevLow, "Loopback service answers unauthenticated requests", ep.Name,
 				fmt.Sprintf("GET %s returned 200 without credentials", ep.URL),
-				"require auth on the service, or accept it as loopback-only exposure and document it")
+				"require authentication, or prevent other host users from reaching the service")
 		}
 	}
 	if reached == 0 {
