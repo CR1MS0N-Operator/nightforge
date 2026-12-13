@@ -20,11 +20,19 @@ func newAccessGuard(listenAddr, token string) *accessGuard {
 	if token != "" {
 		g.token = []byte(token)
 	}
-	_, port, err := net.SplitHostPort(listenAddr)
+	listenHost, port, err := net.SplitHostPort(listenAddr)
 	if err != nil || port == "" {
 		return g
 	}
-	for _, h := range []string{"127.0.0.1", "localhost", "[::1]"} {
+	hosts := []string{"127.0.0.1", "localhost", "[::1]"}
+	if ip := net.ParseIP(listenHost); ip != nil && ip.IsLoopback() {
+		h := ip.String()
+		if ip.To4() == nil {
+			h = "[" + h + "]"
+		}
+		hosts = append(hosts, h)
+	}
+	for _, h := range hosts {
 		g.allowedHosts[h+":"+port] = true
 		if port == "80" {
 			g.allowedHosts[h] = true

@@ -21,6 +21,7 @@ func TestAccessGuard(t *testing.T) {
 		origin string
 		auth   string
 		token  string
+		listen string
 		want   int
 	}{
 		{name: "loopback ip host", method: http.MethodGet, path: "/api/v1/config", host: "127.0.0.1:9191", want: http.StatusOK},
@@ -31,6 +32,8 @@ func TestAccessGuard(t *testing.T) {
 		{name: "rebinding host on sse", method: http.MethodGet, path: "/api/v1/events", host: "evil.example", want: http.StatusForbidden},
 		{name: "rebinding host on static", method: http.MethodGet, path: "/", host: "evil.example", want: http.StatusForbidden},
 		{name: "rebinding host preflight", method: http.MethodOptions, path: "/api/v1/notifications", host: "evil.example", want: http.StatusForbidden},
+		{name: "alternate loopback listen host", method: http.MethodGet, path: "/api/v1/config", host: "127.0.0.2:9191", listen: "127.0.0.2:9191", want: http.StatusOK},
+		{name: "alternate loopback not listening", method: http.MethodGet, path: "/api/v1/config", host: "127.0.0.2:9191", want: http.StatusForbidden},
 		{name: "loopback host wrong port", method: http.MethodGet, path: "/api/v1/config", host: "127.0.0.1:8080", want: http.StatusForbidden},
 		{name: "cross-site post", method: http.MethodPost, path: "/api/v1/notifications/read", host: "127.0.0.1:9191", origin: "https://evil.example", want: http.StatusForbidden},
 		{name: "cross-site delete", method: http.MethodDelete, path: "/api/v1/notifications", host: "127.0.0.1:9191", origin: "https://evil.example", want: http.StatusForbidden},
@@ -45,7 +48,11 @@ func TestAccessGuard(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			router := NewRouter(testListenAddr, tt.token)
+			listen := testListenAddr
+			if tt.listen != "" {
+				listen = tt.listen
+			}
+			router := NewRouter(listen, tt.token)
 			req := httptest.NewRequest(tt.method, tt.path, nil)
 			req.Host = tt.host
 			req.RemoteAddr = "127.0.0.1:50000"
