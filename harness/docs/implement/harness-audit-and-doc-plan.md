@@ -1,6 +1,6 @@
 # GN Harness Audit and Doc Plan
 
-**Scope:** Map the current `~/Github/nightforge/harness` code state, surface gaps,
+**Scope:** Map the current `$NIGHTFORGE_ROOT/harness` code state, surface gaps,
 define publish-ready documentation structure, and fix any variances against source code.
 
 **Ground truth:** `Cargo.toml`, `src/main.rs`, `src/config.rs`, `src/agent.rs`,

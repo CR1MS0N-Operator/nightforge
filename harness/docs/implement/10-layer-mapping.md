@@ -1,6 +1,6 @@
 # GN Harness ↔ 10-Layer Architecture Mapping
 
-**Purpose:** Map `~/Github/nightforge/harness` onto `~/Documents/ai-lab-vault/10-Stack/10-layer-architecture-review-2026.md`.
+**Purpose:** Map `$NIGHTFORGE_ROOT/harness` onto `~/Documents/ai-lab-vault/10-Stack/10-layer-architecture-review-2026.md`.
 Primary audience: `handbook.md`, future loop/prompt engineering decisions, and eval targets.
 
 ---

@@ -63,16 +63,19 @@ something real and was not duplicated by anything else.
 | `otel-collector.yml` | Config for the retired collector. | — |
 | `grafana-dashboard.json` (four-agent dashboard) | Every panel queried a metric nothing emits (`harness_*`, `agentgateway_*`, `DCGM_FI_DEV_GPU_UTIL`). | `nightforge-metrics.json` — only panels backed by node-exporter. |
 
-Ports (all loopback-bound). The authoritative registry is
+Host-published ports (loopback only). The authoritative registry is
 `~/Documents/ai-lab-vault/05-Architecture/port-registry.md`; the rows this
 stack still needs are written out in
 [`observability-stack/PORT-REGISTRY-PROPOSAL.md`](observability-stack/PORT-REGISTRY-PROPOSAL.md):
 
-| Port | Service | Bind | Status |
-|------|---------|------|--------|
+| Port | Service | Host bind | Status |
+|------|---------|-----------|--------|
 | 31745 | Prometheus UI/API | 127.0.0.2 | configured, down (operator-started) |
 | 31746 | Grafana | 127.0.0.1 | configured, down (operator-started) |
-| 31750 | node-exporter | 127.0.0.1 | configured, down (operator-started) |
+
+node-exporter listens on container port 31750 only inside the dedicated
+`observability` bridge network. It has no host-published port; Prometheus
+reaches it as `node-exporter:31750`.
 
 Prometheus binds the loopback alias `127.0.0.2` so the number cannot collide
 with a future `127.0.0.1:31745` service. The old dual-role claim on `31745`
@@ -85,15 +88,14 @@ The stack is **not** started automatically. Before first run, create `.env`
 with a real Grafana admin password:
 
 ```bash
-cd ~/Projects/nightforge/10-layer-stack/observability-stack
+cd ~/.local/share/nightforge/10-layer-stack/observability-stack
 cp .env.example .env
 printf 'GRAFANA_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> .env
+chmod 600 .env
 ```
 
-> **Path note:** the repository lives at `~/Projects/nightforge`.
-> `~/Github/nightforge` **does not exist** on this workstation — `~/Github`
-> is not present at all. The old startup path in this file was wrong and
-> resolved to nothing.
+> **Path note:** use the canonical `~/.local/share/nightforge` link created
+> by `install.sh`, or replace it with `$NIGHTFORGE_ROOT` on a custom checkout.
 
 `GRAFANA_ADMIN_PASSWORD` is **required**: `docker-compose.yml` uses
 `${GRAFANA_ADMIN_PASSWORD:?...}`, so compose refuses to parse the file when

@@ -21,16 +21,15 @@ error instead of a silent placeholder.
 **Fix:**
 
 ```bash
-cd ~/Projects/nightforge/10-layer-stack/observability-stack
+cd ~/.local/share/nightforge/10-layer-stack/observability-stack
 cp .env.example .env
 printf 'GRAFANA_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> .env
+chmod 600 .env
 docker compose --env-file .env up -d
 ```
 
-> **Path note:** the repository is at `~/Projects/nightforge`.
-> `~/Github/nightforge` does not exist on this workstation — `~/Github` is
-> not present at all. Any command using the old path fails with
-> "No such file or directory".
+> **Path note:** use the canonical `~/.local/share/nightforge` link created
+> by `install.sh`, or replace it with `$NIGHTFORGE_ROOT` on a custom checkout.
 
 ### Prometheus shows only one target, and it is `node`
 
@@ -93,7 +92,9 @@ behaved this way in the retired Langfuse stack.
 ### Ports are not listening
 
 Expected: the stack is **operator-started** and is not running by default.
-As of 2026-10-19 nothing listens on `31745`, `31746` or `31750`.
+When it is up, only `31745` and `31746` should listen on the host (both
+loopback). `31750` is node-exporter's container-network port and must not
+appear as a host listener.
 
 ```bash
 ss -tln | grep -E ':(31745|31746|31750)\b'
@@ -184,7 +185,7 @@ generate via: openssl rand -hex 32
 **Fix** — generate a real `.env` (mode 600, gitignored via `*.env`):
 
 ```bash
-cd ~/Projects/nightforge/10-layer-stack/observability-stack
+cd ~/.local/share/nightforge/10-layer-stack/observability-stack
 umask 077
 {
   echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"

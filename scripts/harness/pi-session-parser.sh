@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export NIGHTFORGE_HARNESS_PY_LIB="$REPO_ROOT/scripts/harness"
 
 SESSION_DIR="$HOME/.omp/agent/sessions"
 OUT_DIR="${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/cost"
@@ -7,9 +11,13 @@ OUT_SESSIONS="$OUT_DIR/pi-costs.json"
 OUT_DAILY="$OUT_DIR/pi-costs-daily.json"
 NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-mkdir -p "$OUT_DIR"
+mkdir -p -- "$OUT_DIR"
+chmod 700 "$OUT_DIR"
+OUT_SESSIONS_TMP="$(mktemp "$OUT_DIR/.pi-costs.XXXXXX")"
+trap 'rm -f "$OUT_SESSIONS_TMP"' EXIT
 
-find "$SESSION_DIR" -name "*.jsonl" 2>/dev/null | while IFS= read -r f; do
+if [ -d "$SESSION_DIR" ]; then
+  find "$SESSION_DIR" -name "*.jsonl" -print0 2>/dev/null | while IFS= read -r -d '' f; do
   python3 /dev/stdin "$f" 2>/dev/null <<'PYEOF' || true
 import json, sys, os
 
@@ -128,18 +136,26 @@ session['cost'] = round(session['cost'], 6)
 if session['session_id'] or session['total_tokens'] > 0:
     print(json.dumps(session))
 PYEOF
-done > "$OUT_SESSIONS.tmp"
+done > "$OUT_SESSIONS_TMP"
+fi
 
-if [ ! -s "$OUT_SESSIONS.tmp" ]; then
-  echo '{"sessions":[],"last_updated":"'"$NOW"'"}' > "$OUT_SESSIONS"
-  echo '{"daily":[],"last_updated":"'"$NOW"'"}' > "$OUT_DAILY"
+if [ ! -s "$OUT_SESSIONS_TMP" ]; then
+  python3 /dev/stdin "$OUT_SESSIONS" "$OUT_DAILY" "$NOW" <<'PYEOF'
+import sys, os
+sys.path.insert(0, os.environ["NIGHTFORGE_HARNESS_PY_LIB"])
+from json_atomic import write_json_atomic
+write_json_atomic(sys.argv[1], {'sessions': [], 'last_updated': sys.argv[3]})
+write_json_atomic(sys.argv[2], {'daily': [], 'last_updated': sys.argv[3]})
+PYEOF
   echo "No Pi session data found"
-  rm -f "$OUT_SESSIONS.tmp"
+  rm -f "$OUT_SESSIONS_TMP"
   exit 0
 fi
 
-python3 /dev/stdin "$OUT_SESSIONS.tmp" "$OUT_SESSIONS" "$OUT_DAILY" "$NOW" <<'PYEOF' || true
-import json, sys
+python3 /dev/stdin "$OUT_SESSIONS_TMP" "$OUT_SESSIONS" "$OUT_DAILY" "$NOW" <<'PYEOF'
+import json, sys, os
+sys.path.insert(0, os.environ["NIGHTFORGE_HARNESS_PY_LIB"])
+from json_atomic import write_json_atomic
 
 tmpfile = sys.argv[1]
 sessfile = sys.argv[2]
@@ -150,8 +166,7 @@ with open(tmpfile) as f:
     sessions = [json.loads(line) for line in f if line.strip()]
 
 output = {'sessions': sessions, 'last_updated': now}
-with open(sessfile, 'w') as f:
-    json.dump(output, f, indent=2)
+write_json_atomic(sessfile, output)
 
 daily = {}
 for s in sessions:
@@ -170,10 +185,9 @@ for d in daily_list:
     d['cost'] = round(d['cost'], 6)
 
 daily_output = {'daily': daily_list, 'last_updated': now}
-with open(dailyfile, 'w') as f:
-    json.dump(daily_output, f, indent=2)
+write_json_atomic(dailyfile, daily_output)
 
 print(f'Parsed {len(sessions)} sessions, {len(daily_list)} days')
 PYEOF
 
-rm -f "$OUT_SESSIONS.tmp"
+rm -f "$OUT_SESSIONS_TMP"

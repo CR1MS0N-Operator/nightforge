@@ -5,7 +5,7 @@ mod presets;
 mod terminal;
 
 use anyhow::Result;
-use tracing_subscriber::{fmt, EnvFilter};
+use tracing_subscriber::{EnvFilter, fmt};
 
 fn main() -> Result<()> {
     // Initialize logging
