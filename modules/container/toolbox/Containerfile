@@ -1,6 +1,6 @@
 # offsec-toolbox (minimal)
 # Purpose: Base container with core CLI tooling
-FROM archlinux:base
+FROM archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
 RUN echo 'Server = https://mirrors.kernel.org/archlinux/$repo/os/$arch' > /etc/pacman.d/mirrorlist
 
 # Keep pacman predictable + non-interactive inside builds
@@ -11,13 +11,14 @@ RUN sed -i 's/^#Color/Color/' /etc/pacman.conf && \
 # Install from repo-owned package list (tight + auditable)
 COPY modules/container/toolbox/packages.txt /tmp/packages.txt
 
-# Install everything with aggressive overwrite (include all gcc-libs conflicts)
+# Install everything through pacman so package signatures and file ownership stay enforced
 RUN pacman -Sy --noconfirm --needed archlinux-keyring && \
-    pacman -Syu --noconfirm --overwrite='*' && \
-    pacman -S --noconfirm --needed --overwrite='*' $(grep -vE '^\s*#|^\s*$' /tmp/packages.txt) && \
+    pacman -Syu --noconfirm && \
+    pacman -S --noconfirm --needed $(grep -vE '^\s*#|^\s*$' /tmp/packages.txt) && \
     ldconfig && \
     pacman -Scc --noconfirm && \
-    rm -f /tmp/packages.txt
+    rm -f /tmp/packages.txt && \
+    rm -f /usr/bin/captree
 
 # Non-root runtime user (rootless-friendly)
 RUN useradd -m -s /bin/bash operator && \
@@ -27,7 +28,7 @@ RUN useradd -m -s /bin/bash operator && \
 # Set default shell and working directory
 USER operator
 WORKDIR /work
-SHELL ["/bin/bash", "-l"]
+SHELL ["/bin/bash", "-lc"]
 
 # Default command: interactive shell
 CMD ["bash", "-l"]

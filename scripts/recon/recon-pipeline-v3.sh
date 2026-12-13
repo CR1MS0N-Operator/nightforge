@@ -4,6 +4,11 @@
 # Tools: subfinder, alterx, puredns, naabu, httpx, dnsx, nuclei, ffuf, gitleaks, cloud_enum
 
 set -euo pipefail
+umask 077
+
+RECON_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scope-filter-lib.sh
+source "$RECON_SCRIPT_DIR/scope-filter-lib.sh"
 
 # Colors
 RED='\033[0;31m'
@@ -12,9 +17,21 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-# Defaults
-RESOLVERS="$HOME/Tools/wordlists/SecLists/Miscellaneous/dns-resolvers.txt"
-WORDLIST="$HOME/Tools/wordlists/SecLists/Discovery/DNS/subdomains-top1million-20000.txt"
+# Defaults. SecLists does not have one portable install location across
+# distributions; prefer explicit configuration, then distro paths, then the
+# legacy operator path for compatibility.
+if [ -z "${SECLISTS_DIR:-}" ]; then
+    for seclists_candidate in /usr/share/seclists /usr/share/SecLists "$HOME/Tools/wordlists/SecLists"; do
+        if [ -d "$seclists_candidate" ]; then
+            SECLISTS_DIR="$seclists_candidate"
+            break
+        fi
+    done
+fi
+SECLISTS_DIR="${SECLISTS_DIR:-/usr/share/seclists}"
+RESOLVERS="$SECLISTS_DIR/Miscellaneous/dns-resolvers.txt"
+WORDLIST="$SECLISTS_DIR/Discovery/DNS/subdomains-top1million-20000.txt"
+NUCLEI_TEMPLATES_DIR="${NUCLEI_TEMPLATES_DIR:-$HOME/nuclei-templates}"
 
 MODE="balanced"
 OUTPUT_DIR=""
@@ -22,10 +39,12 @@ CUSTOM_PORTS=""
 SCOPE_FILE=""
 EXCLUDE_FILE=""
 SKIP_SUBDOMAIN=false
+ENABLE_CLOUD=false
 SKIP_CLOUD=false
 SKIP_CONTENT=false
 SKIP_SECRETS=false
 RATE_LIMIT=""
+SECRETS_SOURCE=""
 SHIELD_MODE=false
 IP_TARGET=""
 TARGET=""
@@ -41,9 +60,11 @@ OPTIONS:
     -s, --scope          Scope file (one domain/IP per line)
     -e, --exclude        Exclusion file (out-of-scope hosts)
     --no-subdomain       Skip subdomain enumeration
-    --no-cloud           Skip cloud asset discovery
+    --cloud              Enable keyword-based cloud asset discovery (outside strict host scope; opt-in)
+    --no-cloud           Skip cloud asset discovery [default]
     --no-content         Skip content discovery (even in deep mode)
-    --no-secrets         Skip GitHub secret scanning
+    --no-secrets         Skip secret scanning
+    --secrets-source     Local file, directory, or git repository to scan with gitleaks
     -r, --rate-limit     Rate limit for port scanning (packets/sec) [default: auto]
     --shield-mode        Passive-safe mode: no subdomain/cloud/secrets/content, fast ports, nuclei exposures only, writes REPORT.json
     --ip <address>       Direct IP target (implies --no-subdomain)
@@ -54,13 +75,14 @@ OPTIONS:
 MODES:
     fast        Passive subdomain enum + quick port scan (15-30 min)
     balanced    Active subdomain enum + full port scan + HTTP probing (1-2 hrs)
-    deep        Everything + content discovery + GitHub secrets (4-8 hrs)
+    deep        Everything + content discovery + optional local secret scanning (4-8 hrs)
 
 EXAMPLES:
     $0 target.com
     $0 -m fast -p "80,443,8080,8443" target.com
     $0 -m balanced --scope inscope.txt --exclude outofscope.txt target.com
-    $0 -m deep --no-cloud --no-secrets target.com
+    $0 -m deep --no-secrets target.com
+    $0 -m balanced --cloud target.com   # explicit out-of-scope-aware opt-in
     $0 --no-subdomain -p "22,80,443" single-host.target.com
     $0 --shield-mode --ip 1.2.3.4 target.com
 EOF
@@ -68,6 +90,14 @@ EOF
 }
 
 while [[ $# -gt 0 ]]; do
+    case $1 in
+        -m|--mode|-o|--output|-p|--ports|-s|--scope|-e|--exclude|-r|--rate-limit|--ip|--resolvers|--wordlist|--secrets-source)
+            if [[ $# -lt 2 ]]; then
+                echo "Missing value for $1" >&2
+                exit 2
+            fi
+            ;;
+    esac
     case $1 in
         -m|--mode)
             MODE="$2"
@@ -93,7 +123,13 @@ while [[ $# -gt 0 ]]; do
             SKIP_SUBDOMAIN=true
             shift
             ;;
+        --cloud)
+            ENABLE_CLOUD=true
+            SKIP_CLOUD=false
+            shift
+            ;;
         --no-cloud)
+            ENABLE_CLOUD=false
             SKIP_CLOUD=true
             shift
             ;;
@@ -104,6 +140,10 @@ while [[ $# -gt 0 ]]; do
         --no-secrets)
             SKIP_SECRETS=true
             shift
+            ;;
+        --secrets-source)
+            SECRETS_SOURCE="$2"
+            shift 2
             ;;
         -r|--rate-limit)
             RATE_LIMIT="$2"
@@ -156,10 +196,107 @@ if [ -n "$IP_TARGET" ]; then
     fi
 fi
 
-# Validate target
+# Validate target and mode before creating output or invoking scanners. The
+# target is embedded in default output paths and report filenames, so path
+# separators, whitespace, backslashes, and control characters are rejected.
 if [ -z "${TARGET:-}" ]; then
     echo -e "${RED}[ERROR]${NC} Target domain required"
     usage
+fi
+if [[ "$TARGET" =~ [[:cntrl:][:space:]] || "$TARGET" == */* || "$TARGET" == *\\* || ! "$TARGET" =~ ^[A-Za-z0-9._:-]+$ ]]; then
+    echo -e "${RED}[ERROR]${NC} Invalid target: use a domain, hostname, or IP address without path or shell metacharacters"
+    exit 2
+fi
+case "$MODE" in
+    fast|balanced|deep) ;;
+    *)
+        echo -e "${RED}[ERROR]${NC} Invalid mode: $MODE (use fast, balanced, or deep)"
+        exit 2
+        ;;
+esac
+if [ -n "${IP_TARGET:-}" ]; then
+    if [[ "$IP_TARGET" =~ [[:cntrl:][:space:]] || "$IP_TARGET" == */* || "$IP_TARGET" == *\\* || ! "$IP_TARGET" =~ ^[A-Fa-f0-9:.]+$ ]] || \
+        ! python3 -c 'import ipaddress, sys; ipaddress.ip_address(sys.argv[1])' "$IP_TARGET" >/dev/null 2>&1; then
+        echo -e "${RED}[ERROR]${NC} Invalid IP target"
+        exit 2
+    fi
+fi
+if [ -n "$RATE_LIMIT" ] && [[ ! "$RATE_LIMIT" =~ ^[0-9]+$ ]]; then
+    echo -e "${RED}[ERROR]${NC} Rate limit must be numeric"
+    exit 2
+fi
+if [ -n "$CUSTOM_PORTS" ] && [[ ! "$CUSTOM_PORTS" =~ ^[0-9,-]+$ ]]; then
+    echo -e "${RED}[ERROR]${NC} Custom ports may contain only digits, commas, and ranges"
+    exit 2
+fi
+for boundary_file in "$SCOPE_FILE" "$EXCLUDE_FILE"; do
+    if [ -n "$boundary_file" ] && [ ! -f "$boundary_file" ]; then
+        echo -e "${RED}[ERROR]${NC} Scope/exclusion file is not readable: $boundary_file"
+        exit 2
+    fi
+done
+
+# A direct --ip target is scanned without DNS discovery, so enforce the same
+# scope boundary before any output or scanner invocation. Otherwise the DNS
+# fallback could reintroduce an explicitly excluded IP after filtering.
+if [ -n "$IP_TARGET" ]; then
+    ip_scope_dir="$(mktemp -d)"
+    printf '%s\n' "$IP_TARGET" > "$ip_scope_dir/input"
+    if ! scope_filter_file "$SCOPE_FILE" "$EXCLUDE_FILE" "$ip_scope_dir/input" "$ip_scope_dir/output" || \
+        ! grep -Fxq -- "$IP_TARGET" "$ip_scope_dir/output" 2>/dev/null; then
+        rm -rf -- "$ip_scope_dir"
+        echo -e "${RED}[ERROR]${NC} Direct IP target is outside the scan scope: $IP_TARGET" >&2
+        exit 2
+    fi
+    rm -rf -- "$ip_scope_dir"
+fi
+
+
+if [ -n "$SECRETS_SOURCE" ] && [ ! -e "$SECRETS_SOURCE" ]; then
+    echo -e "${RED}[ERROR]${NC} Secret scan source is not readable: $SECRETS_SOURCE"
+    exit 2
+fi
+
+
+required_tools=(python3 dnsx httpx jq naabu nuclei)
+if [ "$SKIP_SUBDOMAIN" = false ]; then
+    required_tools+=(subfinder)
+    [ "$MODE" = "balanced" ] && required_tools+=(alterx puredns)
+    [ "$MODE" = "deep" ] && required_tools+=(alterx puredns rustscan)
+fi
+[ "$ENABLE_CLOUD" = true ] && [ "$SKIP_CLOUD" = false ] && { [ "$MODE" = "balanced" ] || [ "$MODE" = "deep" ]; } && required_tools+=(cloud_enum)
+[ "$MODE" = "deep" ] && [ "$SKIP_CONTENT" = false ] && required_tools+=(ffuf)
+[ "$MODE" = "deep" ] && [ "$SKIP_SECRETS" = false ] && [ -n "$SECRETS_SOURCE" ] && required_tools+=(gitleaks)
+
+missing_tools=()
+for tool in "${required_tools[@]}"; do
+    command -v "$tool" >/dev/null 2>&1 || missing_tools+=("$tool")
+done
+if ((${#missing_tools[@]})); then
+    echo -e "${RED}[ERROR]${NC} Missing required recon tool(s): ${missing_tools[*]}"
+    echo "Install the missing tool(s) or choose a mode/flags that do not require them."
+    exit 2
+fi
+
+if [ "$SKIP_SUBDOMAIN" = false ] && { [ "$MODE" = "balanced" ] || [ "$MODE" = "deep" ]; }; then
+    [ -r "$RESOLVERS" ] || { echo -e "${RED}[ERROR]${NC} Resolver file not readable: $RESOLVERS"; exit 2; }
+fi
+if [ "$SKIP_SUBDOMAIN" = false ] && [ "$MODE" = "deep" ]; then
+    [ -r "$WORDLIST" ] || { echo -e "${RED}[ERROR]${NC} Subdomain wordlist not readable: $WORDLIST"; exit 2; }
+fi
+
+nuclei_template_paths=(http/exposures http/misconfiguration http/exposed-panels)
+if [ "$SHIELD_MODE" = false ]; then
+    nuclei_template_paths+=(http/technologies network)
+fi
+missing_templates=()
+for template_path in "${nuclei_template_paths[@]}"; do
+    [ -d "$NUCLEI_TEMPLATES_DIR/$template_path" ] || missing_templates+=("$NUCLEI_TEMPLATES_DIR/$template_path")
+done
+if ((${#missing_templates[@]})); then
+    echo -e "${RED}[ERROR]${NC} Nuclei template directory not found: ${missing_templates[*]}"
+    echo "Set NUCLEI_TEMPLATES_DIR or install nuclei-templates; refusing to emit a falsely empty report."
+    exit 2
 fi
 
 # Set output directory
@@ -168,7 +305,15 @@ if [ -z "$OUTPUT_DIR" ]; then
 fi
 
 # Create output structure
+if [ -L "$OUTPUT_DIR" ]; then
+    echo -e "${RED}[ERROR]${NC} Output directory must not be a symlink: $OUTPUT_DIR"
+    exit 2
+fi
 mkdir -p "$OUTPUT_DIR"/{subdomains,dns,ports,http,content,tech,secrets,cloud,scope,nuclei}
+if [ -n "$(find "$OUTPUT_DIR" -type l -print -quit 2>/dev/null)" ]; then
+    echo -e "${RED}[ERROR]${NC} Output directory contains symlinks; refusing to write scan results into an unsafe directory: $OUTPUT_DIR"
+    exit 2
+fi
 
 # Banner
 echo -e "${BLUE}"
@@ -212,30 +357,49 @@ NUCLEI_COUNT=0
 INSCOPE_COUNT=0
 EXCLUDED_COUNT=0
 
-filter_scope() {
-    local input_file="$1"
-    local output_file="$2"
+# Function: Filter hosts by scope. Filtering is fail-closed: a malformed
+# scope boundary or unreadable input aborts instead of scanning everything.
+filter_scope_with() {
+    local filter_function="$1"
+    local input_file="$2"
+    local output_file="$3"
+    local input_count=0
 
-    if [ ! -s "$input_file" ]; then
-        touch "$output_file"
-        return
+    if [ -s "$input_file" ]; then
+        input_count=$(wc -l < "$input_file")
     fi
-
-    if [ -z "$SCOPE_FILE" ]; then
-        cp "$input_file" "$output_file"
-        return
-    fi
-
-    grep -Ff "$SCOPE_FILE" "$input_file" > "$output_file" 2>/dev/null || touch "$output_file"
-
-    if [ -n "$EXCLUDE_FILE" ] && [ -s "$EXCLUDE_FILE" ]; then
-        local temp_file
-        temp_file=$(mktemp)
-        grep -vFf "$EXCLUDE_FILE" "$output_file" > "$temp_file" 2>/dev/null || touch "$temp_file"
-        mv "$temp_file" "$output_file"
+    if ! "$filter_function" "$SCOPE_FILE" "$EXCLUDE_FILE" "$input_file" "$output_file"; then
+        echo -e "${RED}[ERROR]${NC} Scope filtering failed; aborting rather than scanning out-of-scope assets" >&2
+        exit 2
     fi
 
     INSCOPE_COUNT=$(wc -l < "$output_file" 2>/dev/null || echo 0)
+    EXCLUDED_COUNT=$((input_count - INSCOPE_COUNT))
+    if [ "$EXCLUDED_COUNT" -lt 0 ]; then
+        EXCLUDED_COUNT=0
+    fi
+}
+
+filter_scope_strict() {
+    filter_scope_with scope_filter_file "$@"
+}
+
+filter_scope_candidates() {
+    filter_scope_with scope_filter_candidates_file "$@"
+}
+
+# Filter resolved DNS records by both host and address scope rules. Host-only
+# filtering cannot enforce CIDR exclusions because a permissible-looking name
+# may resolve outside the authorized boundary.
+filter_resolved_scope() {
+    local input_json="$1"
+    local output_hosts="$2"
+    local output_resolved="$3"
+
+    if ! scope_filter_resolved_file "$SCOPE_FILE" "$EXCLUDE_FILE" "$input_json" "$output_hosts" "$output_resolved"; then
+        echo -e "${RED}[ERROR]${NC} Resolved-address scope filtering failed; aborting rather than scanning out-of-scope assets" >&2
+        exit 2
+    fi
 }
 
 # ============================================================================
@@ -285,7 +449,9 @@ if [ "$SKIP_SUBDOMAIN" = false ]; then
         echo -e "  ${BLUE}ℹ${NC} No subdomains found, using target directly"
     fi
 
-    filter_scope "$OUTPUT_DIR/subdomains/all-subdomains-raw.txt" "$OUTPUT_DIR/subdomains/all-subdomains.txt"
+    grep -Fxq -- "$TARGET" "$OUTPUT_DIR/subdomains/all-subdomains-raw.txt" 2>/dev/null || printf '%s\n' "$TARGET" >> "$OUTPUT_DIR/subdomains/all-subdomains-raw.txt"
+    sort -u "$OUTPUT_DIR/subdomains/all-subdomains-raw.txt" -o "$OUTPUT_DIR/subdomains/all-subdomains-raw.txt"
+    filter_scope_candidates "$OUTPUT_DIR/subdomains/all-subdomains-raw.txt" "$OUTPUT_DIR/subdomains/all-subdomains.txt"
 
     SUBDOMAIN_COUNT=$(wc -l < "$OUTPUT_DIR/subdomains/all-subdomains.txt" 2>/dev/null || echo 0)
     echo -e "  ${GREEN}✓${NC} Found ${SUBDOMAIN_COUNT} subdomain(s) in scope"
@@ -293,24 +459,25 @@ else
     echo -e "${YELLOW}[1.1]${NC} Subdomain Enumeration"
     echo -e "  ${BLUE}ℹ${NC} SKIPPED (--no-subdomain / --shield-mode / --ip flag)"
     if [ -n "$IP_TARGET" ]; then
-        echo "$IP_TARGET" > "$OUTPUT_DIR/subdomains/all-subdomains.txt"
+        echo "$IP_TARGET" > "$OUTPUT_DIR/subdomains/all-subdomains-raw.txt"
     else
-        echo "$TARGET" > "$OUTPUT_DIR/subdomains/all-subdomains.txt"
+        echo "$TARGET" > "$OUTPUT_DIR/subdomains/all-subdomains-raw.txt"
     fi
-    SUBDOMAIN_COUNT=1
+    filter_scope_candidates "$OUTPUT_DIR/subdomains/all-subdomains-raw.txt" "$OUTPUT_DIR/subdomains/all-subdomains.txt"
+    SUBDOMAIN_COUNT=$(wc -l < "$OUTPUT_DIR/subdomains/all-subdomains.txt" 2>/dev/null || echo 0)
 fi
 
 # 1.2 - DNS Resolution
 echo -e "${YELLOW}[1.2]${NC} DNS Resolution (dnsx)"
 if [ -s "$OUTPUT_DIR/subdomains/all-subdomains.txt" ]; then
-    dnsx -l "$OUTPUT_DIR/subdomains/all-subdomains.txt" -a -resp -silent -o "$OUTPUT_DIR/dns/resolved.txt" 2>/dev/null || true
-    RESOLVED_COUNT=$(wc -l < "$OUTPUT_DIR/dns/resolved.txt" 2>/dev/null || echo 0)
+    dnsx -l "$OUTPUT_DIR/subdomains/all-subdomains.txt" -a -aaaa -resp -silent -json -omit-raw -o "$OUTPUT_DIR/dns/resolved.jsonl" 2>/dev/null || true
+    filter_resolved_scope "$OUTPUT_DIR/dns/resolved.jsonl" "$OUTPUT_DIR/dns/live-hosts.txt" "$OUTPUT_DIR/dns/resolved.txt"
+    RESOLVED_COUNT=$(wc -l < "$OUTPUT_DIR/dns/live-hosts.txt" 2>/dev/null || echo 0)
 
     if [ "$RESOLVED_COUNT" -gt 0 ]; then
-        echo -e "  ${GREEN}✓${NC} Resolved ${RESOLVED_COUNT} domain(s)"
-        cut -d' ' -f1 "$OUTPUT_DIR/dns/resolved.txt" > "$OUTPUT_DIR/dns/live-hosts.txt" 2>/dev/null || true
+        echo -e "  ${GREEN}✓${NC} Resolved ${RESOLVED_COUNT} in-scope host(s)"
     else
-        echo -e "  ${RED}✗${NC} No domains resolved"
+        echo -e "  ${RED}✗${NC} No in-scope domains resolved"
         # If IP target provided, use it directly for downstream phases
         if [ -n "$IP_TARGET" ]; then
             echo "$IP_TARGET" > "$OUTPUT_DIR/dns/live-hosts.txt"
@@ -323,7 +490,7 @@ else
 fi
 
 # 1.3 - Cloud Asset Discovery
-if [ "$SKIP_CLOUD" = false ] && { [ "$MODE" = "balanced" ] || [ "$MODE" = "deep" ]; }; then
+if [ "$ENABLE_CLOUD" = true ] && [ "$SKIP_CLOUD" = false ] && { [ "$MODE" = "balanced" ] || [ "$MODE" = "deep" ]; }; then
     echo -e "${YELLOW}[1.3]${NC} Cloud Asset Discovery (cloud_enum)"
 
     KEYWORD=$(echo "$TARGET" | cut -d'.' -f1)
@@ -392,7 +559,7 @@ if [ -s "$OUTPUT_DIR/dns/live-hosts.txt" ]; then
             printf "\r  %s Scanning ports..." "${spin:$i:1}"
             sleep .1
         done
-        wait $NAABU_PID
+        wait "$NAABU_PID" || true
         printf "\r  ✓ Port scan complete     \n"
 
     elif [ "$MODE" = "deep" ]; then
@@ -405,9 +572,11 @@ if [ -s "$OUTPUT_DIR/dns/live-hosts.txt" ]; then
             printf "\r  [%d/%d] Scanning %s..." "$current" "$HOST_COUNT" "$host"
 
             if [ -n "$CUSTOM_PORTS" ]; then
-                rustscan -a "$host" --ulimit 5000 -p "$CUSTOM_PORTS" -- -sV -sC -oN "$OUTPUT_DIR/ports/${host}-nmap.txt" 2>/dev/null || true
+                safe_host="$(scope_safe_filename "$host")"
+                rustscan -a "$host" --ulimit 5000 -p "$CUSTOM_PORTS" -- -sV -sC -oN "$OUTPUT_DIR/ports/${safe_host}-nmap.txt" 2>/dev/null || true
             else
-                rustscan -a "$host" --ulimit 5000 -- -sV -sC -oN "$OUTPUT_DIR/ports/${host}-nmap.txt" 2>/dev/null || true
+                safe_host="$(scope_safe_filename "$host")"
+                rustscan -a "$host" --ulimit 5000 -- -sV -sC -oN "$OUTPUT_DIR/ports/${safe_host}-nmap.txt" 2>/dev/null || true
             fi
         done < "$OUTPUT_DIR/dns/live-hosts.txt"
         printf "\n"
@@ -463,26 +632,28 @@ if [ -s "$OUTPUT_DIR/http/live-urls.txt" ]; then
     if [ "$SHIELD_MODE" = true ]; then
         echo "  → Shield mode: exposures + misconfigurations + exposed-panels only..."
         nuclei -l "$OUTPUT_DIR/http/live-urls.txt" \
-            -t "$HOME/nuclei-templates/http/exposures/" \
-            -t "$HOME/nuclei-templates/http/misconfiguration/" \
-            -t "$HOME/nuclei-templates/http/exposed-panels/" \
+            -t "$NUCLEI_TEMPLATES_DIR/http/exposures/" \
+            -t "$NUCLEI_TEMPLATES_DIR/http/misconfiguration/" \
+            -t "$NUCLEI_TEMPLATES_DIR/http/exposed-panels/" \
             -severity critical,high,medium,info \
             -je "$NUCLEI_FINDINGS" \
             -silent \
             -no-interactsh \
+            -disable-redirects \
             2>/dev/null || true
     else
         echo "  → Running curated template set (exposures, technologies, misconfigurations, exposed-panels, network)..."
         nuclei -l "$OUTPUT_DIR/http/live-urls.txt" \
-            -t "$HOME/nuclei-templates/http/exposures/" \
-            -t "$HOME/nuclei-templates/http/technologies/" \
-            -t "$HOME/nuclei-templates/http/misconfiguration/" \
-            -t "$HOME/nuclei-templates/http/exposed-panels/" \
-            -t "$HOME/nuclei-templates/network/" \
+            -t "$NUCLEI_TEMPLATES_DIR/http/exposures/" \
+            -t "$NUCLEI_TEMPLATES_DIR/http/technologies/" \
+            -t "$NUCLEI_TEMPLATES_DIR/http/misconfiguration/" \
+            -t "$NUCLEI_TEMPLATES_DIR/http/exposed-panels/" \
+            -t "$NUCLEI_TEMPLATES_DIR/network/" \
             -severity critical,high,medium \
             -je "$NUCLEI_FINDINGS" \
             -silent \
             -no-interactsh \
+            -disable-redirects \
             2>/dev/null || true
     fi
 
@@ -518,10 +689,11 @@ if [ "$MODE" = "balanced" ] || [ "$MODE" = "deep" ]; then
         if [ -f "$CONTENT_WORDLIST" ]; then
             while IFS= read -r url; do
                 domain=$(echo "$url" | awk -F/ '{print $3}')
+                safe_domain="$(scope_safe_filename "$domain")"
                 ffuf -w "$CONTENT_WORDLIST" \
                     -u "${url}/FUZZ" \
                     -mc 200,301,302,401,403 \
-                    -o "$OUTPUT_DIR/content/${domain}-ffuf.json" \
+                    -o "$OUTPUT_DIR/content/${safe_domain}-ffuf.json" \
                     -of json \
                     -s \
                     2>/dev/null || true
@@ -536,18 +708,16 @@ if [ "$MODE" = "balanced" ] || [ "$MODE" = "deep" ]; then
         echo -e "  ${BLUE}ℹ${NC} SKIPPED (--no-content / --shield-mode flag)"
     fi
 
-    # 3.3 - GitHub Secret Scanning
+    # 3.3 - Local Secret Scanning
     if [ "$MODE" = "deep" ] && [ "$SKIP_SECRETS" = false ]; then
-        echo -e "${YELLOW}[3.3]${NC} GitHub Secret Scanning (gitleaks)"
+        echo -e "${YELLOW}[3.3]${NC} Local Secret Scanning (gitleaks)"
 
-        ORG=$(echo "$TARGET" | cut -d'.' -f1)
-        echo "  → Checking GitHub organization: ${ORG}"
-        echo -e "  ${YELLOW}ℹ${NC} Requires GitHub token (GITHUB_TOKEN env var)"
-
-        if [ -n "${GITHUB_TOKEN:-}" ]; then
+        if [ -n "$SECRETS_SOURCE" ]; then
+            echo -e "  → Scanning local source: ${SECRETS_SOURCE}"
             gitleaks detect \
-                --source "https://github.com/${ORG}" \
+                --source "$SECRETS_SOURCE" \
                 --report-path "$OUTPUT_DIR/secrets/gitleaks-report.json" \
+                --redact \
                 --verbose 2>/dev/null || true
 
             if [ -s "$OUTPUT_DIR/secrets/gitleaks-report.json" ]; then
@@ -557,10 +727,10 @@ if [ "$MODE" = "balanced" ] || [ "$MODE" = "deep" ]; then
                 echo -e "  ${BLUE}ℹ${NC} No secrets found"
             fi
         else
-            echo -e "  ${YELLOW}⚠${NC} Skipping (no GITHUB_TOKEN set)"
+            echo -e "  ${YELLOW}⚠${NC} Skipping (pass --secrets-source to scan a local repository or directory)"
         fi
     elif [ "$SKIP_SECRETS" = true ]; then
-        echo -e "${YELLOW}[3.3]${NC} GitHub Secret Scanning"
+        echo -e "${YELLOW}[3.3]${NC} Local Secret Scanning"
         echo -e "  ${BLUE}ℹ${NC} SKIPPED (--no-secrets / --shield-mode flag)"
     fi
 fi

@@ -1,6 +1,6 @@
 # RE Profile - Reverse Engineering & Exploit Development
 # Based on: offsec-toolbox
-ARG TOOLBOX_IMAGE=containers-storage:localhost/offsec-toolbox:0.1.0
+ARG TOOLBOX_IMAGE=localhost/offsec-toolbox:0.1.0
 FROM ${TOOLBOX_IMAGE}
 
 # Switch to root for package installation
@@ -8,20 +8,36 @@ USER root
 
 # Install RE-specific packages
 COPY manifests/re-packages.txt /tmp/re-packages.txt
-RUN pacman -Sy --noconfirm --needed --overwrite='*' \
+RUN pacman -Syu --noconfirm && \
+    pacman -S --noconfirm --needed \
     $(grep -vE '^\s*(#|$)' /tmp/re-packages.txt) && \
     ldconfig && \
     pacman -Scc --noconfirm
 
-# Install Python tools (pwntools, ROPgadget, etc.)
-RUN pip install --break-system-packages --no-cache-dir \
-    pwntools \
-    ROPgadget \
-    capstone \
-    unicorn
+# Install hash-locked Python tool dependency closure (pwntools, ROPgadget, etc.)
+COPY modules/container/re/requirements.txt /tmp/re-requirements.txt
+RUN pip install --break-system-packages --no-cache-dir --require-hashes \
+    -r /tmp/re-requirements.txt && \
+    rm -f /tmp/re-requirements.txt
 
-# Install one_gadget (ROP helper)
-RUN gem install one_gadget --no-document
+# Install one_gadget (ROP helper) and its dependency closure from exact
+# versions verified by upstream artifact SHA-256 before installation.
+RUN mkdir /tmp/rubygems && cd /tmp/rubygems && \
+    gem fetch logger -v 1.7.0 && \
+    gem fetch bindata -v 3.0.1 && \
+    gem fetch elftools -v 2.2.0 && \
+    gem fetch one_gadget -v 2.1.1 && \
+    printf '%s\n' \
+        '196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203  logger-1.7.0.gem' \
+        'e97a826a12f6e7c5847e983e5826f277d61035317d352ec339b079537f2fa466  bindata-3.0.1.gem' \
+        '86e17d54bf3b89a234e9265946f591ee35bc2ca5b6357ab23ee7158d8c1c32d9  elftools-2.2.0.gem' \
+        '198b16f086f3acf52b48452d3c346f1654d9a265339c51c92c3347f5ee44177b  one_gadget-2.1.1.gem' \
+        | sha256sum -c - && \
+    gem install --local logger-1.7.0.gem --no-document --no-user-install && \
+    gem install --local bindata-3.0.1.gem --no-document --no-user-install && \
+    gem install --local elftools-2.2.0.gem --no-document --no-user-install && \
+    gem install --local one_gadget-2.1.1.gem --no-document --no-user-install && \
+    rm -rf /tmp/rubygems
 
 # Clean up
 RUN rm -f /tmp/re-packages.txt

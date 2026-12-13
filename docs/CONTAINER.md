@@ -37,14 +37,14 @@ toolbox (base)
 
 ### web-profile
 - **Purpose**: Web reconnaissance, service enumeration, HTTP tooling
-- **Key Tools**: nmap, masscan, gobuster, httpx, requests
+- **Key Tools**: nmap, rustscan, amass, naabu, httpx, dnsx, ffuf, webanalyze, gitleaks
 - **Size**: ~1.1 GB
 - **Use case**: External attack surface mapping, web app discovery
 
 ## Directory Contract
 
 The current CLI mounts exactly one host directory: `WORK_DIR` (default: the
-caller's current directory) at `/work:z`. Run from `~/engage/<name>` when the
+caller's current directory) at `/work:Z`. Run from `~/engage/<name>` when the
 engagement directory should be the container workspace. The broader
 `engage/loot/notes/exploitdev/projects` contract is not mounted automatically.
 
@@ -100,10 +100,10 @@ Each profile contains only tools relevant to its purpose. Avoid tool hoarding.
 Never mount `$HOME` or `/`. Containers see only declared directories.
 
 ### Rootless by Default
-All profiles run as the image's non-root `operator` user through rootless Podman. The current CLI does not pass `--userns=keep-id`.
+All profiles run as the image's non-root `operator` user through rootless Podman with `--userns=keep-id`. Runtime containers use bridge networking, `no-new-privileges`, drop all capabilities, and add back only `NET_RAW`; `NET_ADMIN` and host networking are intentionally not granted.
 
 ### Package provenance
-Prefer official Arch repos where practical. The current `web` profile also installs Python packages, Go-built tools, an AUR helper during build, and GitHub sources; initial builds are therefore network-dependent.
+Prefer official Arch repos where practical. The Arch base image is pinned by digest, Python dependencies are exact-pinned and hash-locked in per-profile `requirements.txt` files, Go-built tools are exact-pinned in `modules/container/web/go-tools.txt` with explicit dependency-vulnerability overrides, cloud_enum is pinned by commit, Ruby gems are exact-pinned and SHA-256 verified before installation, and every build starts with a full `pacman -Syu` system upgrade. Pacman itself is a rolling signed package source, so rebuilding images is the supported way to pick up Arch security updates. Initial builds are network-dependent.
 
 ## Package Manifest Format
 
@@ -124,20 +124,23 @@ openldap
 
 ## Known Issues & Workarounds
 
-### libgcc Conflicts
-Arch base images have `gcc-libs` → `libgcc` transition issues. Fixed by:
-1. Full system upgrade in toolbox: `pacman -Syu --overwrite='*'`
-2. Use `--overwrite='*'` in derived containers
+### Pacman file ownership
+Do not use broad `pacman --overwrite` flags in these images. Package file
+conflicts should fail the build so they can be resolved deliberately; silent
+overwrite masks ownership/integrity errors. Full-system upgrades currently
+build without that workaround.
 
 ### Python 3.14 Compatibility
 Some packages (e.g., `ropper`) have deprecated `ast.Str` usage. Use maintained alternatives:
 - ✅ ROPgadget (instead of ropper)
 - ✅ Modern Impacket builds
 
-### AUR Tools
-Tools like `ffuf` and `naabu` are AUR-only. Use official alternatives:
-- `ffuf` → `gobuster` (or manual install)
-- `naabu` → `masscan` + `nmap`
+### Go-built reconnaissance tools
+`amass`, `naabu`, `httpx`, `dnsx`, `ffuf`, `webanalyze`, and `gitleaks` are
+not installed from the AUR or with `@latest`. `install-go-tools.sh` resolves
+exact module versions from `modules/container/web/go-tools.txt`, downloads the
+complete module graph, builds with `-trimpath -buildvcs=false`, and removes
+the Go compiler/base-devel tooling from the final web image.
 
 ## See Also
 - [CONTAINER-QUICKREF.md](CONTAINER-QUICKREF.md) - Command reference
