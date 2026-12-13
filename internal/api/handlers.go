@@ -216,6 +216,15 @@ func historyHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ---- discovery ----
+
+func discoveryHandler(w http.ResponseWriter, r *http.Request) {
+	services := collector.GetAllDiscoveredServices()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"services": services,
+	})
+}
+
 // ---- notifications ----
 
 func notificationsHandler(w http.ResponseWriter, r *http.Request) {

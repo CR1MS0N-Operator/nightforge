@@ -52,7 +52,7 @@ func GetLayers() []model.Layer {
 
 		if def.ID == 7 {
 			layer.Status = "not_implemented"
-			if snapshots := GetSnapshots(); len(snapshots) > 0 {
+			if snapshots := getSnapshotMetadata(); len(snapshots) > 0 {
 				layer.Status = "implemented"
 				layer.LastRun = latestSnapshotTimestamp(snapshots)
 			}
@@ -291,6 +291,17 @@ func latestSnapshotTimestamp(snapshots []model.Snapshot) string {
 // GetSnapshots reads data/snapshots/snapshot-log.json, falling back to a
 // directory scan for snapshot dirs when the log has not been written yet.
 func GetSnapshots() []model.Snapshot {
+	snapshots := getSnapshotMetadata()
+	for i := range snapshots {
+		snapshots[i].Size = dirSize(snapshots[i].Path)
+	}
+	return snapshots
+}
+
+// getSnapshotMetadata returns snapshot identities and timestamps without
+// walking every snapshot directory. Layer status only needs this metadata;
+// the L7 snapshots endpoint fills in sizes through GetSnapshots.
+func getSnapshotMetadata() []model.Snapshot {
 	paths := pipelinePaths()
 	var log snapshotLogOutput
 	if readJSONFile(paths.SnapshotLog, &log) && len(log.Snapshots) > 0 {
@@ -304,7 +315,6 @@ func GetSnapshots() []model.Snapshot {
 				ID:        entry.Name,
 				Timestamp: entry.Timestamp,
 				Path:      path,
-				Size:      dirSize(path),
 			})
 		}
 		return snapshots
@@ -328,7 +338,6 @@ func GetSnapshots() []model.Snapshot {
 			ID:        entry.Name(),
 			Timestamp: info.ModTime().UTC().Format("2006-01-02T15:04:05Z"),
 			Path:      path,
-			Size:      dirSize(path),
 		})
 	}
 	return snapshots

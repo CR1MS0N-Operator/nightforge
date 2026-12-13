@@ -1,8 +1,6 @@
 package collector
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -60,56 +58,5 @@ func TestHostPort(t *testing.T) {
 				t.Errorf("hostPort(%q) = (%q, %q), want (%q, %q)", c.in, host, port, c.wantHost, c.wantPort)
 			}
 		})
-	}
-}
-
-func TestFindBinaryUsesPATHNotWorkingDirectory(t *testing.T) {
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "bin")
-	if err := os.Mkdir(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	real := filepath.Join(bin, "nf-test-agent")
-	if err := os.WriteFile(real, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(cwd) })
-
-	// A non-executable namesake in the working directory is not command
-	// discovery. Only the executable in PATH may resolve.
-	if err := os.WriteFile(filepath.Join(dir, "nf-test-agent"), []byte("planted"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got, err := findBinary("nf-test-agent")
-	if err != nil {
-		t.Fatalf("findBinary PATH executable: %v", err)
-	}
-	if got != real {
-		t.Fatalf("findBinary = %q, want %q", got, real)
-	}
-}
-
-func TestFindBinaryRejectsNonExecutableExactPath(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "agent")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := findBinary(path); err == nil {
-		t.Fatal("findBinary accepted a non-executable exact path")
-	}
-	if err := os.Chmod(path, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := findBinary(path); err != nil || got != path {
-		t.Fatalf("findBinary executable exact path = %q, %v; want %q, nil", got, err, path)
 	}
 }

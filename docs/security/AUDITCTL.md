@@ -114,6 +114,24 @@ the report's read-only **Needs root** commands. The LUKS header backup is a
 separate optional write, not part of the read-only audit. The skill at
 `.agents/skills/security-audit/SKILL.md` carries the same workflow for agents.
 
+## Small-model review (`audit-review`)
+
+`audit-review` turns one auditctl run into a review a 2B-class local model can
+do at the same quality as a large one. Everything except the per-finding
+judgement is deterministic Go:
+
+| Step | What it does |
+|---|---|
+| `kit` | Reads `latest.json` (and `diff-<run-id>.json` when present) and writes `review-<run-id>/`: `manifest.json`, the embedded `prompt.md`, and `chunk-NNN.txt` files of at most `--chunk` (default 12) findings from one check and target. Each finding gets a stable id (`F0001`…) and, when its path is a test/fixture (or, inside a repository, documentation) path, a deterministic `hint:` line: a credential match there is labeled UNVERIFIED, because the evidence never shows the value and a path alone cannot prove it is a dummy. Remediation text is kept for the report but never sent to the model. Same input gives byte-identical kits; an existing kit is never overwritten. |
+| `label` | Sends each chunk, with the kit's own `prompt.md` (verified against the manifest hash), to an OpenAI-compatible `/chat/completions` endpoint with temperature 0, `top_p` 1 and a pinned `--seed`, parses one `F0001 \| LABEL \| reason` line per finding, re-asks for each skipped id one finding at a time, and writes `labels-<model>-s<seed>.json`. Raw replies are cached in `raw-<model>-s<seed>-<settings-hash>/` (model, seed, endpoint, token limit, prompt) and reused, so an interrupted run resumes and a rerun replaces the label set. Chunk hashes are checked against the manifest. Redirects are refused; non-loopback endpoints need `--allow-remote` and https. |
+| `assemble` | Writes `reviewer-report-<model>-s<seed>.md`, first line `<!-- audit-run-id: … -->` (which `--archive-reviewer` checks against `latest.json`): provenance, label × severity summary, coverage matrix over every check `auditctl` knows, class exhaustion with skip reasons, new and resolved items from the diff, critical/high and medium tables with labels and reasons, aggregated low/info, unlabeled findings, proposed fixes grouped by fix, and the Needs root commands. It refuses a label set made from a different report or prompt. |
+| `score` | Compares two label sets by finding key and occurrence (repeated findings pair one to one), leaving findings either side did not label out of agreement: agreement, Cohen's kappa, per-severity agreement, confusion matrix, and every critical/high disagreement. |
+
+Environment: `SECURITY_AUDIT_OUT`, `SECURITY_AUDIT_LLM_URL`,
+`SECURITY_AUDIT_LLM_KEY_FILE`, `SECURITY_AUDIT_MODEL`,
+`SECURITY_AUDIT_MODEL_SEED`. `label` and `assemble` exit 1 when any finding is
+left unlabeled; the report still lists it as UNVERIFIED.
+
 ## What it checks
 
 System (once per host): secret-bearing files and permissions (S1, S2, S8, S9),

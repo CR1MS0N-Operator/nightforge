@@ -8,7 +8,6 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	nightforge "github.com/CR1MS0N-Operator/nightforge"
-	"github.com/CR1MS0N-Operator/nightforge/internal/collector"
 	"github.com/CR1MS0N-Operator/nightforge/internal/config"
 )
 
@@ -18,8 +17,8 @@ func NewRouter() http.Handler {
 }
 
 // NewRouterWithConfig creates the chi router with all API routes, SSE, and
-// static files. The served discovery/config responses must reflect the same
-// validated configuration harnessd uses, not a second set of hardcoded values.
+// static files. The served config response reflects the validated listener and
+// data directory harnessd uses rather than a second set of hardcoded values.
 func NewRouterWithConfig(cfg *config.Config) http.Handler {
 	if cfg == nil {
 		cfg = config.DefaultConfig()
@@ -55,15 +54,7 @@ func NewRouterWithConfig(cfg *config.Config) http.Handler {
 		r.Get("/layers/l7/snapshots", snapshotsHandler)
 		r.Get("/alerts", alertsHandler)
 		r.Get("/history", historyHandler)
-		r.Get("/discovery", func(w http.ResponseWriter, req *http.Request) {
-			agentDefs := make([]collector.AgentDef, 0, len(cfg.Agents))
-			for _, agent := range cfg.Agents {
-				agentDefs = append(agentDefs, collector.AgentDef{Name: agent.Name, Command: agent.Command, Type: agent.Type})
-			}
-			writeJSON(w, http.StatusOK, map[string]any{
-				"services": collector.GetAllDiscoveredServices(cfg.Herdr.SocketPath, cfg.Langfuse.OTLPEndpoint, agentDefs),
-			})
-		})
+		r.Get("/discovery", discoveryHandler)
 		r.Get("/config", func(w http.ResponseWriter, req *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]any{
 				"listen_addr": cfg.ListenAddr,

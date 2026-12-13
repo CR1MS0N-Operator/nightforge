@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,11 +55,11 @@ func writePipelineFixture(t *testing.T, dir string) {
 	}
 }
 
-func useDataDir(t *testing.T, dir string) {
-	t.Helper()
-	t.Setenv(dataDirEnv, dir)
+func useDataDir(tb testing.TB, dir string) {
+	tb.Helper()
+	tb.Setenv(dataDirEnv, dir)
 	SetDataDir("")
-	t.Cleanup(func() { SetDataDir("") })
+	tb.Cleanup(func() { SetDataDir("") })
 }
 
 func TestPipelinePathsUseDataDirEnv(t *testing.T) {
@@ -332,5 +333,81 @@ func TestReadJSONFileRejectsOversizedPipelineArtifact(t *testing.T) {
 	var dst map[string]any
 	if readJSONFile(path, &dst) {
 		t.Fatal("oversized pipeline artifact was accepted")
+	}
+}
+
+func TestGetSnapshotsComputesSizes(t *testing.T) {
+	dir := t.TempDir()
+	snapshotDir := filepath.Join(dir, "snapshots", "snap-1")
+	if err := os.MkdirAll(snapshotDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	contents := strings.Repeat("x", 1234)
+	if err := os.WriteFile(filepath.Join(snapshotDir, "config.lua"), []byte(contents), 0644); err != nil {
+		t.Fatal(err)
+	}
+	log := `{"snapshots":[{"name":"snap-1","timestamp":"2026-12-01T08:15:00Z","label":"baseline","type":"snapshot"}],"rollbacks":[]}`
+	if err := os.WriteFile(filepath.Join(dir, "snapshots", "snapshot-log.json"), []byte(log), 0644); err != nil {
+		t.Fatal(err)
+	}
+	useDataDir(t, dir)
+
+	snapshots := GetSnapshots()
+	if len(snapshots) != 1 {
+		t.Fatalf("GetSnapshots() len = %d, want 1", len(snapshots))
+	}
+	if snapshots[0].Size != int64(len(contents)) {
+		t.Errorf("snapshot size = %d, want %d", snapshots[0].Size, len(contents))
+	}
+}
+
+func BenchmarkGetLayersWithSnapshots(b *testing.B) {
+	dir := b.TempDir()
+	entries := make([]string, 0, 50)
+	for i := 0; i < 50; i++ {
+		name := fmt.Sprintf("snap-%03d", i)
+		snapshotDir := filepath.Join(dir, "snapshots", name)
+		if err := os.MkdirAll(snapshotDir, 0755); err != nil {
+			b.Fatal(err)
+		}
+		for j := 0; j < 10; j++ {
+			if err := os.WriteFile(filepath.Join(snapshotDir, fmt.Sprintf("file-%d.lua", j)), []byte(strings.Repeat("x", 500)), 0644); err != nil {
+				b.Fatal(err)
+			}
+		}
+		entries = append(entries, fmt.Sprintf(`{"name":%q,"timestamp":"2026-12-01T08:15:00Z","label":"baseline","type":"snapshot"}`, name))
+	}
+	log := `{"snapshots":[` + strings.Join(entries, ",") + `],"rollbacks":[]}`
+	if err := os.WriteFile(filepath.Join(dir, "snapshots", "snapshot-log.json"), []byte(log), 0644); err != nil {
+		b.Fatal(err)
+	}
+	useDataDir(b, dir)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if layers := GetLayers(); len(layers) == 0 {
+			b.Fatal("GetLayers returned no layers")
+		}
+	}
+}
+
+func TestLastRunFromFileInvalidatesOnRewrite(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "failures.json")
+	first := `{"failures":[],"last_updated":"2026-12-01T08:00:00Z"}`
+	if err := os.WriteFile(path, []byte(first), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastRunFromFile(path); got != "2026-12-01T08:00:00Z" {
+		t.Fatalf("lastRunFromFile() = %q, want first timestamp", got)
+	}
+
+	second := `{"failures":[{"category":"timeout"}],"last_updated":"2026-12-02T08:00:00Z"}`
+	if err := os.WriteFile(path, []byte(second), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastRunFromFile(path); got != "2026-12-02T08:00:00Z" {
+		t.Fatalf("lastRunFromFile() after rewrite = %q, want second timestamp", got)
 	}
 }

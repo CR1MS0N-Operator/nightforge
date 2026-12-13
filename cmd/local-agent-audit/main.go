@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -91,16 +92,16 @@ func archiveReviewerReport(getenv func(string) string, stdout, stderr io.Writer,
 		fmt.Fprintln(stderr, "local-agent-audit: reviewer report:", err)
 		return 2
 	}
+	if err := checkReviewRun(b, runID); err != nil {
+		fmt.Fprintln(stderr, "local-agent-audit:", err)
+		return 1
+	}
 	if err := writePrivate(dst, b); err != nil {
 		fmt.Fprintln(stderr, "local-agent-audit:", err)
 		return 1
 	}
 	fmt.Fprintf(stdout, "local-agent-audit: filed %s\n", dst)
 	return 0
-}
-
-func run(getenv func(string) string, stdout, stderr io.Writer, getuid func() int) int {
-	return runEnv(getenv, stdout, stderr, getuid, "", "", "", "", "", "", "")
 }
 
 func runEnv(getenv func(string) string, stdout, stderr io.Writer, getuid func() int,
@@ -330,9 +331,26 @@ func latestStamp(outDir string) string {
 	return best
 }
 
+// reviewRunMarker is the run id audit-review stamps on the first line of
+// every report it assembles.
+var reviewRunMarker = regexp.MustCompile(`(?m)^<!-- audit-run-id: (\S+) -->`)
+
+// checkReviewRun refuses a report that names a different audit run, so an
+// older kit's review is never filed under a newer run.
+func checkReviewRun(report []byte, runID string) error {
+	m := reviewRunMarker.FindSubmatch(report)
+	if m != nil && string(m[1]) != runID {
+		return fmt.Errorf("reviewer report is for run %s but the evidence is run %s; refusing to file it under the wrong audit", m[1], runID)
+	}
+	return nil
+}
+
 func fileReviewerReport(src, outDir, runID string) error {
 	b, err := os.ReadFile(src)
 	if err != nil {
+		return err
+	}
+	if err := checkReviewRun(b, runID); err != nil {
 		return err
 	}
 	dst := filepath.Join(outDir, "reviewer-"+runID+".md")

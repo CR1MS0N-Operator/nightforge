@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sync"
 	"time"
 )
 
@@ -137,19 +138,47 @@ func fileExists(path string) bool {
 	return err == nil && !info.IsDir()
 }
 
+type lastRunCacheEntry struct {
+	size    int64
+	modTime time.Time
+	lastRun string
+}
+
+var lastRunCache struct {
+	sync.Mutex
+	entries map[string]lastRunCacheEntry
+}
+
 // lastRunFromFile prefers the pipeline's own last_updated timestamp and falls
-// back to the file modification time.
+// back to the file modification time. Pipeline output files can be large, so
+// the parsed value is reused while the file size and modification time are
+// unchanged; any normal pipeline rewrite invalidates it immediately.
 func lastRunFromFile(path string) string {
 	info, err := os.Stat(path)
 	if err != nil {
 		return ""
 	}
 
+	lastRunCache.Lock()
+	defer lastRunCache.Unlock()
+	if lastRunCache.entries == nil {
+		lastRunCache.entries = make(map[string]lastRunCacheEntry)
+	}
+	if cached, ok := lastRunCache.entries[path]; ok && cached.size == info.Size() && cached.modTime.Equal(info.ModTime()) {
+		return cached.lastRun
+	}
+
+	lastRun := info.ModTime().UTC().Format(time.RFC3339)
 	var meta struct {
 		LastUpdated string `json:"last_updated"`
 	}
 	if data, err := readFileBounded(path, maxPipelineJSONBytes); err == nil && json.Unmarshal(data, &meta) == nil && meta.LastUpdated != "" {
-		return meta.LastUpdated
+		lastRun = meta.LastUpdated
 	}
-	return info.ModTime().UTC().Format(time.RFC3339)
+	lastRunCache.entries[path] = lastRunCacheEntry{
+		size:    info.Size(),
+		modTime: info.ModTime(),
+		lastRun: lastRun,
+	}
+	return lastRun
 }
