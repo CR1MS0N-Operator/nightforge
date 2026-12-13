@@ -2,6 +2,7 @@ package collector
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 
@@ -9,7 +10,12 @@ import (
 )
 
 // healthLogPath is the path to the system health log file.
-var healthLogPath = os.ExpandEnv("$HOME/local-dashboard/logs/system-health.log")
+var healthLogPath = func() string {
+	if dir := os.Getenv("NIGHTFORGE_LOG_DIR"); dir != "" {
+		return filepath.Join(dir, "system-health.log")
+	}
+	return os.ExpandEnv("$HOME/local-dashboard/logs/system-health.log")
+}()
 
 // GetHealth parses system-health.log and returns structured health data.
 // Returns zero-value Health if the file is missing or unparseable.

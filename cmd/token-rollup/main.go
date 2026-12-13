@@ -113,12 +113,33 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	data = append(data, '\n')
-	if err := os.WriteFile(*outPath, data, 0o644); err != nil {
+	if err := writePrivateAtomic(*outPath, data); err != nil {
 		fmt.Fprintln(stderr, "token-rollup:", err)
 		return 1
 	}
 	fmt.Fprintf(stdout, "Written %d models, %d days to %s\n", len(merged.PerModel), len(merged.Daily), *outPath)
 	return 0
+}
+
+func writePrivateAtomic(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".token-rollup-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 func merge(tmpDir, lastUpdated string, periodDays int) (output, error) {

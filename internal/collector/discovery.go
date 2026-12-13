@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -138,22 +139,22 @@ type AgentDef struct {
 	Type    string
 }
 
-// findBinary checks if a binary exists in PATH.
+// findBinary checks whether a configured command is executable. Bare names
+// resolve through PATH; paths containing a separator are checked exactly. A
+// regular file in harnessd's working directory must never satisfy a bare
+// command name merely because it shares that name.
 func findBinary(name string) (string, error) {
-	// Check common paths
-	for _, dir := range []string{"/usr/bin", "/usr/local/bin", filepath.Join(os.Getenv("HOME"), ".local", "bin")} {
-		path := filepath.Join(dir, name)
-		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+	if name == "" {
+		return "", os.ErrNotExist
+	}
+	if filepath.IsAbs(name) || strings.ContainsRune(name, os.PathSeparator) {
+		path := filepath.Clean(name)
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
 			return path, nil
 		}
+		return "", os.ErrNotExist
 	}
-
-	// Try exec.LookPath
-	if path, err := os.Stat(name); err == nil && path.Mode().IsRegular() {
-		return name, nil
-	}
-
-	return "", os.ErrNotExist
+	return exec.LookPath(name)
 }
 
 // GetAllDiscoveredServices runs all discovery checks and returns combined results.

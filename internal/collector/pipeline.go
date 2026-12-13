@@ -2,6 +2,8 @@ package collector
 
 import (
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"time"
 )
@@ -88,10 +90,42 @@ type snapshotLogEntry struct {
 	Reason    string `json:"reason"`
 }
 
+const maxPipelineJSONBytes int64 = 16 * 1024 * 1024
+
+// readFileBounded reads a pipeline artifact while bounding the memory and CPU
+// one dashboard request can consume. Pipeline files are operator-owned data,
+// not request input, but corrupt or hostile local state still must not turn a
+// read-only GET into unbounded harnessd work.
+func readFileBounded(path string, maxBytes int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("not a regular file: %s", path)
+	}
+	if info.Size() > maxBytes {
+		return nil, fmt.Errorf("file exceeds %d byte pipeline limit: %s", maxBytes, path)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("file exceeds %d byte pipeline limit: %s", maxBytes, path)
+	}
+	return data, nil
+}
+
 // readJSONFile reads path into dst. It returns false for missing or invalid
 // files so callers can fall back or report an empty pipeline state.
 func readJSONFile(path string, dst any) bool {
-	data, err := os.ReadFile(path)
+	data, err := readFileBounded(path, maxPipelineJSONBytes)
 	if err != nil {
 		return false
 	}
@@ -114,7 +148,7 @@ func lastRunFromFile(path string) string {
 	var meta struct {
 		LastUpdated string `json:"last_updated"`
 	}
-	if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &meta) == nil && meta.LastUpdated != "" {
+	if data, err := readFileBounded(path, maxPipelineJSONBytes); err == nil && json.Unmarshal(data, &meta) == nil && meta.LastUpdated != "" {
 		return meta.LastUpdated
 	}
 	return info.ModTime().UTC().Format(time.RFC3339)

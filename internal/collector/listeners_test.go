@@ -1,6 +1,8 @@
 package collector
 
 import (
+	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -134,5 +136,24 @@ func TestListenerScanResultsAreIsolatedFromCallers(t *testing.T) {
 	fresh := GetPorts()
 	if len(fresh) != 1 || fresh[0].Port != "22" {
 		t.Fatalf("cached port mutated: %+v", fresh)
+	}
+}
+
+func TestScanListenersLsofBoundsHangingScanner(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "lsof")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nsleep 10\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	start := time.Now()
+	scan := scanListenersLsof()
+	elapsed := time.Since(start)
+	if len(scan.ports) != 0 || len(scan.listening) != 0 {
+		t.Fatalf("hanging scanner produced scan %+v, want empty", scan)
+	}
+	if elapsed > 4*time.Second {
+		t.Fatalf("hanging lsof scan took %s, want bounded near 3s", elapsed)
 	}
 }

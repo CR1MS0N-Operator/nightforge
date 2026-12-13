@@ -12,6 +12,9 @@ import (
 
 // logsDir is the directory containing automation log files.
 var logsDir = func() string {
+	if dir := os.Getenv("NIGHTFORGE_LOG_DIR"); dir != "" {
+		return dir
+	}
 	return filepath.Join(os.Getenv("HOME"), "local-dashboard", "logs")
 }()
 
@@ -25,6 +28,10 @@ func GetLogFiles() ([]model.LogFile, error) {
 	var files []model.LogFile
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".log") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
 		files = append(files, model.LogFile{
@@ -54,7 +61,7 @@ func GetLogLines(filePath string, maxLines int) ([]string, error) {
 	}
 
 	var lines []string
-	if err := scanLinesBackward(f, info.Size(), func(line string) bool {
+	if err := scanLogFileTail(f, info.Size(), func(line string) bool {
 		lines = append(lines, line)
 		return len(lines) < maxLines
 	}); err != nil {
@@ -68,6 +75,19 @@ func GetLogLines(filePath string, maxLines int) ([]string, error) {
 }
 
 const backwardScanChunkSize = 64 * 1024
+
+// maxLogScanBytes bounds the memory and CPU one log request can consume. A
+// newline-free or otherwise hostile multi-gigabyte log must not let a local
+// browser turn a dashboard GET into unbounded harnessd work.
+const maxLogScanBytes int64 = 4 * 1024 * 1024
+
+func scanLogFileTail(f *os.File, size int64, yield func(string) bool) error {
+	if size > maxLogScanBytes {
+		start := size - maxLogScanBytes
+		return scanLinesBackward(io.NewSectionReader(f, start, maxLogScanBytes), maxLogScanBytes, yield)
+	}
+	return scanLinesBackward(f, size, yield)
+}
 
 // scanLinesBackward yields logical lines from r in reverse order. The yield
 // callback stops the scan by returning false. Lines follow bufio.ScanLines
