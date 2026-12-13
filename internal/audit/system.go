@@ -601,7 +601,18 @@ func checkLoopbackServices(e *Env, r *Result) {
 				fmt.Sprintf("Access-Control-Allow-Origin: %s for Origin https://evil.example", acao),
 				"allowlist only the local origins the UI uses")
 		}
-		if resp.StatusCode == http.StatusOK {
+		authReq, err := http.NewRequest(http.MethodGet, ep.URL, nil)
+		if err != nil {
+			continue
+		}
+		authResp, err := client.Do(authReq)
+		if err != nil {
+			r.evidence("%s no-origin auth probe unreachable after CORS probe (%s)", ep.Name, ep.URL)
+			continue
+		}
+		r.evidence("%s no-origin %s -> %d", ep.Name, ep.URL, authResp.StatusCode)
+		authResp.Body.Close()
+		if authResp.StatusCode == http.StatusOK {
 			r.add(SevLow, "Loopback service answers unauthenticated requests", ep.Name,
 				fmt.Sprintf("GET %s returned 200 without credentials", ep.URL),
 				"require authentication, or prevent other host users from reaching the service")

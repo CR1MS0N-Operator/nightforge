@@ -2,6 +2,8 @@ package audit
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -128,6 +130,42 @@ func TestRepoChecks(t *testing.T) {
 	rep.Markdown(&md, SevLow)
 	if strings.Contains(md.String(), ghToken) || !strings.Contains(md.String(), "Needs root") {
 		t.Error("Markdown leaks a secret or lacks the root-only section")
+	}
+}
+
+func TestLoopbackServicesProbesAuthenticationWithoutOrigin(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		noOriginStatus int
+		wantFinding    bool
+	}{
+		{"authenticated", http.StatusUnauthorized, false},
+		{"unauthenticated", http.StatusOK, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Origin") == "https://evil.example" {
+					http.Error(w, "origin rejected", http.StatusForbidden)
+					return
+				}
+				w.WriteHeader(tc.noOriginStatus)
+			}))
+			defer server.Close()
+
+			env := &Env{Opts: Options{Probe: []Endpoint{{Name: "test-service", URL: server.URL}}}}
+			var result Result
+			checkLoopbackServices(env, &result)
+
+			found := false
+			for _, finding := range result.Findings {
+				if finding.Title == "Loopback service answers unauthenticated requests" {
+					found = true
+				}
+			}
+			if found != tc.wantFinding {
+				t.Fatalf("unauthenticated finding = %v, want %v (findings: %#v)", found, tc.wantFinding, result.Findings)
+			}
+		})
 	}
 }
 
