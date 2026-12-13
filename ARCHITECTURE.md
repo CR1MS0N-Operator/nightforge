@@ -225,7 +225,7 @@ The authoritative route list is `internal/api/routes.go`:
 | `GET /api/v1/layers/l7/snapshots` | `data/snapshots/` and `snapshot-log.json` |
 | `GET /api/v1/alerts` | threshold alerts derived from health/services |
 | `GET /api/v1/history` | existing health JSONL history, up to 30 days by query |
-| `GET /api/v1/discovery` | herdr, Langfuse, and configured agent discovery |
+| `GET /api/v1/discovery` | herdr and Langfuse endpoint discovery |
 | `GET /api/v1/config` | static service metadata |
 | `GET /api/v1/notifications` | pending notifications |
 | `POST /api/v1/notifications/read` | mark notifications read |
