@@ -29,7 +29,7 @@ Verify with user `operator`; omitting the password makes curl prompt for the
 token rather than exposing it in the command line:
 
 ```bash
-curl -u operator http://127.0.0.1:9191/api/v1/health
+curl --digest -u operator http://127.0.0.1:9191/api/v1/health
 ```
 
 The daemon runs as a systemd user service on the workstation

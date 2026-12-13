@@ -55,7 +55,7 @@ Wallpapers are read from `$NIGHTFORGE_WALLPAPER_DIR` (default
 ```bash
 go build ./cmd/harnessd/
 ./harnessd               # http://127.0.0.1:9191
-curl -u operator http://127.0.0.1:9191/api/v1/health
+curl --digest -u operator http://127.0.0.1:9191/api/v1/health
 ```
 
 The first run creates `~/.config/tether/dashboard-token` (mode `0600`); enter

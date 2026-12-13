@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	basicAuthUsername = "operator"
-	csrfHeader        = "X-Tether-Request"
+	authUsername = "operator"
+	csrfHeader   = "X-Tether-Request"
 )
 
 // securityHeadersMiddleware keeps the embedded dashboard self-contained and
@@ -115,24 +115,6 @@ func isSameLoopbackOrigin(origin, host string) bool {
 	return isLoopbackHostHeader(u.Host)
 }
 
-// basicAuthMiddleware requires the dashboard token for every route. Basic
-// auth is appropriate here because harnessd is loopback-only: browsers cache
-// the credential for the origin, while CLI clients can read the same token
-// from its owner-only file.
-func basicAuthMiddleware(token string) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			username, password, ok := r.BasicAuth()
-			if !ok || !constantTimeEqual(username, basicAuthUsername) || !constantTimeEqual(password, token) {
-				w.Header().Set("WWW-Authenticate", `Basic realm="nightforge-harness", charset="UTF-8"`)
-				http.Error(w, "authentication required", http.StatusUnauthorized)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
 func constantTimeEqual(a, b string) bool {
 	if len(a) != len(b) {
 		return false
@@ -142,7 +124,7 @@ func constantTimeEqual(a, b string) bool {
 
 // csrfMiddleware requires a custom header for state-changing API requests.
 // Browsers cannot add that header cross-origin without a CORS preflight, and
-// harnessd does not enable CORS. This protects the cookieless basic-auth
+// harnessd does not enable CORS. This protects the cookieless digest-auth
 // session from forms or pages served by another local process.
 func csrfMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

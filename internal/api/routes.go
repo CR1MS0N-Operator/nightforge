@@ -11,8 +11,9 @@ import (
 )
 
 // NewRouter creates the chi router with all API routes, SSE, and static files.
-// Every route requires the dashboard token. harnessd is loopback-only, so the
-// token never has to cross a network as a cleartext bearer credential.
+// Every route requires proof of the dashboard token. Digest authentication
+// avoids sending the reusable token itself to a process occupying the loopback
+// port.
 func NewRouter(authToken string) http.Handler {
 	if len(authToken) < 32 {
 		panic("api.NewRouter: dashboard auth token is missing or too short")
@@ -25,7 +26,11 @@ func NewRouter(authToken string) http.Handler {
 	r.Use(securityHeadersMiddleware)
 	r.Use(loggingMiddleware)
 	r.Use(hostOriginMiddleware)
-	r.Use(basicAuthMiddleware(authToken))
+	authenticator, err := newDigestAuthenticator(authToken)
+	if err != nil {
+		panic("api.NewRouter: " + err.Error())
+	}
+	r.Use(authenticator.middleware)
 
 	// Compress JSON responses. Event streams stay uncompressed so every flush
 	// reaches the browser immediately instead of filling a compression buffer.

@@ -19,7 +19,7 @@ default address and JSON configuration file.
 - **Daemon:** `cmd/harnessd/main.go` — loads config, enforces a loopback
   listen address, loads/creates the dashboard token, and starts the router
 - **Router:** `internal/api/routes.go` — `chi` router, API + SSE + static web
-  UI, security-header / host-origin / basic-auth / CSRF / request-logging /
+  UI, security-header / host-origin / digest-auth / CSRF / request-logging /
   recovery middleware. CORS is deliberately not enabled
 - **Handlers:** `internal/api/handlers.go` — one function per endpoint
 - **Collector:** `internal/collector/` — health snapshots, ports, services,
@@ -32,8 +32,8 @@ default address and JSON configuration file.
 The routes below are the ones the served router (`internal/api`) actually
 registers. The API has no `/api/v1/routes` endpoint.
 
-Every route, including static assets and SSE, requires HTTP Basic auth as
-user `operator` with the generated token in
+Every route, including static assets and SSE, requires RFC 7616 SHA-256
+HTTP Digest auth as user `operator` with the generated token in
 `~/.config/tether/dashboard-token`. Requests must use a loopback `Host`; when
 `Origin` is present it must match that exact loopback authority. `POST` and
 `DELETE` also require `X-Tether-Request: 1`. The router returns security

@@ -96,7 +96,7 @@ go build ./cmd/harnessd/
 
 Open `http://127.0.0.1:9191` in a browser and sign in as user `operator`
 with the generated token in `~/.config/tether/dashboard-token` (created on
-first start, mode `0600`). For a terminal check, use `curl -u operator` so
+first start, mode `0600`). For a terminal check, use `curl --digest -u operator` so
 curl prompts instead of placing the token on its command line. See
 [configuration](internal/config/config.go) for defaults and the JSON
 configuration file, and the [API and data reference](docs/REFERENCE.md#api)

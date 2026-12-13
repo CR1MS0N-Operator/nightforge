@@ -156,7 +156,7 @@ explicitly.
 
 The repository still ships the legacy/supporting `harnessd` dashboard. It
 listens on a validated loopback address (`127.0.0.1:9191` by default),
-requires Basic auth with the generated owner-only token in
+requires SHA-256 Digest auth with the generated owner-only token in
 `~/.config/tether/dashboard-token`, validates loopback `Host`/`Origin`, and
 serves embedded assets from `web/` with no runtime CDN dependency. Its API
 surface is defined by `internal/api/routes.go`; see

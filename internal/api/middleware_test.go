@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,13 +20,45 @@ func middlewareRequest(method, path string) *http.Request {
 	return httptest.NewRequest(method, "http://"+middlewareTestHost+path, nil)
 }
 
-func authenticatedMiddlewareRequest(method, path string) *http.Request {
+func digestNonceForRouter(t *testing.T, router http.Handler, method, path string) string {
+	t.Helper()
 	req := middlewareRequest(method, path)
-	req.SetBasicAuth(basicAuthUsername, middlewareTestToken)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated %s %s = %d, want 401", method, path, rec.Code)
+	}
+	challenge := rec.Header().Get("WWW-Authenticate")
+	if !strings.HasPrefix(challenge, "Digest ") {
+		t.Fatalf("WWW-Authenticate %q is not a Digest challenge", challenge)
+	}
+	params, err := parseDigestParams(strings.TrimSpace(strings.TrimPrefix(challenge, "Digest ")))
+	if err != nil {
+		t.Fatalf("parse digest challenge: %v", err)
+	}
+	if params["nonce"] == "" {
+		t.Fatal("digest challenge lacks nonce")
+	}
+	return params["nonce"]
+}
+
+func authenticatedMiddlewareRequest(t *testing.T, router http.Handler, method, path string) *http.Request {
+	t.Helper()
+	nonce := digestNonceForRouter(t, router, method, path)
+	req := middlewareRequest(method, path)
+	req.Header.Set("Authorization", digestAuthorizationHeader(method, path, authUsername, middlewareTestToken, nonce))
 	return req
 }
 
-func TestDashboardRequiresBasicAuth(t *testing.T) {
+func digestAuthorizationHeader(method, uri, username, secret, nonce string) string {
+	const nc = "00000001"
+	const cnonce = "0123456789abcdef"
+	response := digestResponse(method, uri, username, secret, nonce, nc, cnonce)
+	return fmt.Sprintf(`Digest username="%s", realm="%s", nonce="%s", uri="%s", qop=auth, nc=%s, cnonce="%s", response="%s", algorithm=SHA-256`,
+		username, digestRealm, nonce, uri, nc, cnonce, response)
+}
+
+func TestDashboardRequiresDigestAuth(t *testing.T) {
 	router := middlewareTestRouter()
 	for _, path := range []string{"/", "/api/v1/config"} {
 		req := middlewareRequest(http.MethodGet, path)
@@ -34,25 +67,30 @@ func TestDashboardRequiresBasicAuth(t *testing.T) {
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("GET %s without auth = %d, want 401", path, rec.Code)
 		}
-		if rec.Header().Get("WWW-Authenticate") == "" {
-			t.Fatalf("GET %s without auth lacks WWW-Authenticate", path)
+		challenge := rec.Header().Get("WWW-Authenticate")
+		for _, part := range []string{"Digest ", `realm="nightforge-harness"`, "algorithm=SHA-256", `qop="auth"`} {
+			if !strings.Contains(challenge, part) {
+				t.Fatalf("GET %s challenge %q lacks %q", path, challenge, part)
+			}
 		}
 	}
 }
 
 func TestDashboardAcceptsOperatorToken(t *testing.T) {
-	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
+	router := middlewareTestRouter()
+	req := authenticatedMiddlewareRequest(t, router, http.MethodGet, "/api/v1/config")
 	rec := httptest.NewRecorder()
-	middlewareTestRouter().ServeHTTP(rec, req)
+	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("authenticated GET /api/v1/config = %d, want 200", rec.Code)
 	}
 }
 
 func TestDashboardSetsSecurityHeaders(t *testing.T) {
-	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
+	router := middlewareTestRouter()
+	req := authenticatedMiddlewareRequest(t, router, http.MethodGet, "/api/v1/config")
 	rec := httptest.NewRecorder()
-	middlewareTestRouter().ServeHTTP(rec, req)
+	router.ServeHTTP(rec, req)
 	for _, header := range []string{"Content-Security-Policy", "Referrer-Policy", "X-Content-Type-Options", "X-Frame-Options"} {
 		if rec.Header().Get(header) == "" {
 			t.Errorf("missing %s", header)
@@ -64,30 +102,34 @@ func TestDashboardSetsSecurityHeaders(t *testing.T) {
 }
 
 func TestDashboardRejectsWrongCredential(t *testing.T) {
+	router := middlewareTestRouter()
+	nonce := digestNonceForRouter(t, router, http.MethodGet, "/api/v1/config")
 	req := middlewareRequest(http.MethodGet, "/api/v1/config")
-	req.SetBasicAuth(basicAuthUsername, strings.Repeat("x", 32))
+	req.Header.Set("Authorization", digestAuthorizationHeader(http.MethodGet, "/api/v1/config", authUsername, strings.Repeat("x", 32), nonce))
 	rec := httptest.NewRecorder()
-	middlewareTestRouter().ServeHTTP(rec, req)
+	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("wrong credential = %d, want 401", rec.Code)
 	}
 }
 
 func TestDashboardRejectsNonLoopbackHost(t *testing.T) {
-	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
+	router := middlewareTestRouter()
+	req := authenticatedMiddlewareRequest(t, router, http.MethodGet, "/api/v1/config")
 	req.Host = "attacker.example:9191"
 	rec := httptest.NewRecorder()
-	middlewareTestRouter().ServeHTTP(rec, req)
+	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("non-loopback Host = %d, want 403", rec.Code)
 	}
 }
 
 func TestDashboardRejectsCrossOrigin(t *testing.T) {
-	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
+	router := middlewareTestRouter()
+	req := authenticatedMiddlewareRequest(t, router, http.MethodGet, "/api/v1/config")
 	req.Header.Set("Origin", "http://127.0.0.1:9999")
 	rec := httptest.NewRecorder()
-	middlewareTestRouter().ServeHTTP(rec, req)
+	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("cross-origin request = %d, want 403", rec.Code)
 	}
@@ -97,10 +139,11 @@ func TestDashboardRejectsCrossOrigin(t *testing.T) {
 }
 
 func TestDashboardAcceptsSameLoopbackOrigin(t *testing.T) {
-	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
+	router := middlewareTestRouter()
+	req := authenticatedMiddlewareRequest(t, router, http.MethodGet, "/api/v1/config")
 	req.Header.Set("Origin", "http://"+middlewareTestHost)
 	rec := httptest.NewRecorder()
-	middlewareTestRouter().ServeHTTP(rec, req)
+	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("same loopback Origin = %d, want 200", rec.Code)
 	}
@@ -109,7 +152,7 @@ func TestDashboardAcceptsSameLoopbackOrigin(t *testing.T) {
 func TestMutationRequiresCSRFHeader(t *testing.T) {
 	router := middlewareTestRouter()
 	newReq := func(withHeader bool) *http.Request {
-		req := authenticatedMiddlewareRequest(http.MethodPost, "/api/v1/notifications/read")
+		req := authenticatedMiddlewareRequest(t, router, http.MethodPost, "/api/v1/notifications/read")
 		if withHeader {
 			req.Header.Set(csrfHeader, "1")
 		}

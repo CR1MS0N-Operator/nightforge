@@ -51,8 +51,13 @@ vulnerabilities.
 
 - `harnessd` binds `127.0.0.1:9191` by default and refuses a configured
   non-loopback listen address.
-- Every dashboard and API route requires HTTP Basic authentication as user
-  `operator`. On first start, `harnessd` generates a 256-bit token in
+- Every dashboard and API route requires RFC 7616 SHA-256 HTTP Digest
+  authentication as user `operator`. Digest sends a proof rather than the
+  reusable token itself, so a process that temporarily occupies the loopback
+  port cannot harvest the token from a browser's cached credentials. Digest
+  nonces are signed with an ephemeral per-process key, so a proof captured by
+  a replacement listener is useless after `harnessd` restarts. On first start,
+  `harnessd` generates a 256-bit token in
   `~/.config/tether/dashboard-token`; the file is mode `0600`, its parent is
   mode `0700`, and the token is never written to logs. If the file is found
   group- or world-readable, `harnessd` rotates it before use because another

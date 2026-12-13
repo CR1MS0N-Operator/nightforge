@@ -54,7 +54,7 @@ implement must fail closed.
 
 | Entry point | Reachability | Authentication / boundary control |
 |-------------|--------------|-----------------------------------|
-| `harnessd` HTTP API, SSE stream, and embedded UI | Loopback only; startup rejects non-loopback `listen_addr` | HTTP Basic auth on every route; owner-only generated token; loopback-only `Host`; exact same-loopback `Origin` when present; custom-header CSRF check for mutations; no CORS |
+| `harnessd` HTTP API, SSE stream, and embedded UI | Loopback only; startup rejects non-loopback `listen_addr` | SHA-256 HTTP Digest auth on every route; owner-only generated token; loopback-only `Host`; exact same-loopback `Origin` when present; custom-header CSRF check for mutations; no CORS |
 | Static dashboard runtime | Same loopback origin as `harnessd` | Uses only embedded local assets and a restrictive CSP; no runtime CDN dependency |
 | Harness and workstation shell scripts | Local operator shell | Run with the invoking user's authority; inputs are operator-controlled, while log and target-derived content must be treated as untrusted text |
 | `containerctl` and container shell wrappers | Local operator shell | Rootless Podman; explicit argument arrays; non-root container user; explicit mounts only |
@@ -92,13 +92,16 @@ implement must fail closed.
 - `internal/config.LoadOrCreateAuthToken` generates 32 random bytes with
   `crypto/rand`, stores them as a URL-safe token, creates the containing
   directory mode `0700`, writes the token mode `0600` with `O_EXCL`, rejects
-  non-regular files, corrects loose file permissions, and never logs the
-  token.
+  non-regular files, rotates a token whose file is group- or world-readable,
+  corrects more restrictive permissions, and never logs the token.
 - `internal/api.hostOriginMiddleware` accepts only `127.0.0.1`, `localhost`,
   or `::1` in `Host`, rejects DNS-rebinding-style hostnames, and requires a
   supplied `Origin` to be the exact same loopback authority.
-- `internal/api.basicAuthMiddleware` requires user `operator` and the token
-  on every route, including static assets and SSE.
+- `internal/api.digestAuthenticator` requires RFC 7616 SHA-256 Digest proof
+  of the token as user `operator` on every route, including static assets and
+  SSE. Nonces are signed with an ephemeral per-process key, so a replacement
+  listener cannot mint one or reuse a nonce issued by a previous harnessd
+  process.
 - `internal/api.csrfMiddleware` requires `X-Tether-Request: 1` for methods
   other than GET, HEAD, and OPTIONS. CORS is deliberately absent.
 - `internal/api.securityHeadersMiddleware` sets a self-only CSP,
@@ -143,8 +146,10 @@ implement must fail closed.
   authenticated and encrypted proxy boundary rather than by relaxing this
   invariant.
 - **Local daemon authentication (CWE-306):** every `harnessd` route must
-  require the operator token. No health, static, debug, metrics, or event
-  endpoint may be unauthenticated merely because it is loopback-only.
+  require proof of the operator token. No health, static, debug, metrics, or
+  event endpoint may be unauthenticated merely because it is loopback-only.
+  The reusable token itself must not be transmitted as a bearer credential to
+  whichever process occupies the loopback port.
 - **CSRF and DNS rebinding (CWE-352, CWE-346):** mutations must require the
   custom header, cross-origin CORS must remain disabled, `Host` must remain
   loopback-only, and browser `Origin` must match the serving loopback
@@ -194,7 +199,8 @@ These are not accepted risks:
   firewall rules without a new threat-model update and transport/auth design.
 - Do not share or commit `~/.config/tether/dashboard-token`. Rotate it by
   stopping `harnessd`, deleting the file, and restarting the service so a new
-  token is generated.
+  token is generated. `harnessd` also rotates the token automatically when it
+  finds the file group- or world-readable.
 - Do not weaken file permissions, add broad CORS, or mount `$HOME` or `/`
   into containers for convenience.
 - Treat scan suppressions as exceptions requiring precise reasons. A finding
