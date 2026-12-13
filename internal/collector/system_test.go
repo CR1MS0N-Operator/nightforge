@@ -24,11 +24,11 @@ func TestParseHealthUsesFirstMatches(t *testing.T) {
 	input := healthFixtureBlock + secondBlock
 	h := parseHealth(strings.NewReader(input))
 
-	if h.DiskRootUsed != "45G" || h.DiskRootPct != 91 {
-		t.Errorf("root disk = %q/%d%%, want first match 45G/91%%", h.DiskRootUsed, h.DiskRootPct)
+	if h.DiskRootUsed != "39G" || h.DiskRootFree != "4.1G" || h.DiskRootPct != 91 {
+		t.Errorf("root disk = %q used/%q free/%d%%, want 39G/4.1G/91%%", h.DiskRootUsed, h.DiskRootFree, h.DiskRootPct)
 	}
-	if h.DiskHomeUsed != "50G" || h.DiskHomePct != 80 {
-		t.Errorf("home disk = %q/%d%%, want first match 50G/80%%", h.DiskHomeUsed, h.DiskHomePct)
+	if h.DiskHomeUsed != "40G" || h.DiskHomeFree != "9.1G" || h.DiskHomePct != 80 {
+		t.Errorf("home disk = %q used/%q free/%d%%, want 40G/9.1G/80%%", h.DiskHomeUsed, h.DiskHomeFree, h.DiskHomePct)
 	}
 	if h.MemTotal != "39G" || h.MemUsed != "16G" || h.MemPct != 41 {
 		t.Errorf("memory = %q/%q/%d%%, want 39G/16G/41%%", h.MemTotal, h.MemUsed, h.MemPct)

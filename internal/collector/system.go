@@ -21,7 +21,7 @@ var healthLogPath = func() string {
 }()
 
 var (
-	healthDiskRE = regexp.MustCompile(`(\d+G) total, (\d+G) used, [\d.]+G avail \((\d+)%\)`)
+	healthDiskRE = regexp.MustCompile(`([\d.]+G) total, ([\d.]+G) used, ([\d.]+G) avail \((\d+)%\)`)
 	healthGPURE  = regexp.MustCompile(`(\d+) MiB, (\d+) MiB`)
 )
 
@@ -273,12 +273,12 @@ func parseHealth(r io.Reader) model.Health {
 	}
 
 	if len(diskMatches) >= 2 {
-		h.DiskRootUsed = diskMatches[0][1]
-		h.DiskRootFree = diskMatches[0][1]
-		h.DiskRootPct, _ = strconv.Atoi(diskMatches[0][3])
-		h.DiskHomeUsed = diskMatches[1][1]
-		h.DiskHomeFree = diskMatches[1][1]
-		h.DiskHomePct, _ = strconv.Atoi(diskMatches[1][3])
+		h.DiskRootUsed = diskMatches[0][2]
+		h.DiskRootFree = diskMatches[0][3]
+		h.DiskRootPct, _ = strconv.Atoi(diskMatches[0][4])
+		h.DiskHomeUsed = diskMatches[1][2]
+		h.DiskHomeFree = diskMatches[1][3]
+		h.DiskHomePct, _ = strconv.Atoi(diskMatches[1][4])
 	}
 
 	return h
