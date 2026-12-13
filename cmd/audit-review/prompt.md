@@ -7,8 +7,8 @@ F0001 | LABEL | reason
 LABEL is exactly one of:
 
 - CONFIRMED: the evidence shows a real exposure. Examples: a private key with no passphrase; credential material in shell history or in a home-directory config file; a keyring or env file readable by group/world; a CI workflow that interpolates untrusted event data; a hardening setting that is off; a service that is failing; a scan that could not run (the gap is real).
-- CLEAN: the evidence shows a false positive. Examples: a generic pattern in a test, fixture or example file; a scraped or vendored copy of public API documentation; a rule that matched something that is not a secret. A path alone is not proof: a provider token or private key in a test file is UNVERIFIED.
-- UNVERIFIED: the evidence is not enough to decide. Use it when a credential pattern sits in a normal source or config file and nothing shows whether the value is real.
+- CLEAN: the detail itself shows a false positive, for example it says the match is a placeholder, a checksum or not a secret. A file path alone is never proof: a credential match in a test or documentation file is UNVERIFIED.
+- UNVERIFIED: the evidence is not enough to decide. Use it whenever a credential pattern sits in a repository file (source, config, test or documentation) and nothing shows whether the value is real.
 
 Rules:
 
@@ -27,7 +27,7 @@ F0007 [critical] Plaintext credential material in the home directory
 F0008 [medium] Credential pattern in a tracked file
   where: internal/prices/testdata/commands.json
   detail: rules assigned-secret at line(s) 4
-  hint: test or fixture path with a generic pattern (label CLEAN)
+  hint: test or fixture path; the evidence cannot show whether the value is a dummy (label UNVERIFIED)
 F0009 [medium] Credential pattern in a tracked file
   where: internal/client/config.go
   detail: rules assigned-secret at line(s) 88
@@ -35,5 +35,5 @@ F0009 [medium] Credential pattern in a tracked file
 Example output:
 
 F0007 | CONFIRMED | private key material in a home config file, outside any test path
-F0008 | CLEAN | generic pattern in a testdata fixture, per hint
+F0008 | UNVERIFIED | testdata fixture, but the value may be real; per hint
 F0009 | UNVERIFIED | assigned secret in normal source; the detail cannot show whether the value is real

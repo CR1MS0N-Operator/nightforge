@@ -112,9 +112,11 @@ local-agent-audit --archive-reviewer ~/security-audit/runs/review-<run-id>/revie
   lane, `http://127.0.0.1:12434/v1`), the key from `SECURITY_AUDIT_LLM_KEY_FILE`,
   refuses a non-loopback endpoint unless `--allow-remote` is given (and then
   only over https), and never follows a redirect.
-- `hint:` lines are computed in Go and name the label: a generic pattern in a
-  test, fixture or repo documentation path is CLEAN; a provider token or
-  private key there is UNVERIFIED. A path alone never makes a match CLEAN.
+- `hint:` lines are computed in Go and name the label: a credential match in a
+  test, fixture or repo documentation path is UNVERIFIED, because the evidence
+  never shows the value. A path alone never makes a match CLEAN.
+- `label` always sends the kit's own `prompt.md` after checking its hash, so a
+  newer binary resuming an older kit cannot mix prompts.
 - It re-asks for each finding the model skipped, one finding per request;
   anything still unlabeled is listed as UNVERIFIED under **Unlabeled** and
   `label`/`assemble` exit 1. Do not hand-edit labels into the JSON: re-run

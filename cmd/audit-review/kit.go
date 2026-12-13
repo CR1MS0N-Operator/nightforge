@@ -249,36 +249,23 @@ var (
 	ruleNames = regexp.MustCompile(`^rules? ([a-z0-9,_-]+)`)
 )
 
-// genericRules match a shape (key = "..."), not a provider's token format,
-// so in test or documentation paths they are almost always sample values.
-var genericRules = map[string]bool{"assigned-secret": true, "url-credentials": true}
-
-// pathHint is a deterministic judgement a small model would otherwise have
-// to infer. A path alone never proves a match is fake: only generic patterns
-// in test or documentation paths are hinted CLEAN; provider tokens and
-// private keys there are hinted UNVERIFIED, because real keys get pasted into
-// tests. Documentation hints apply only inside repositories: a Markdown file
-// in the home directory is usually a transcript or note with real values.
+// pathHint gives a small model the path context it would otherwise have to
+// infer. The scanner reports only rule names and line numbers, never the
+// value, so a path cannot show a match is a dummy: every credential match in
+// a test, fixture or documentation path is hinted UNVERIFIED for the operator
+// to check. Documentation hints apply only inside repositories: a Markdown
+// file in the home directory is usually a transcript or note with real values.
 func pathHint(loc, detail string, inRepo bool) string {
-	m := ruleNames.FindStringSubmatch(detail)
-	if m == nil {
+	if !ruleNames.MatchString(detail) {
 		return ""
 	}
-	kind := ""
 	switch {
 	case testPath.MatchString(loc):
-		kind = "test or fixture path"
+		return "test or fixture path; the evidence cannot show whether the value is a dummy (label UNVERIFIED)"
 	case inRepo && docPath.MatchString(loc):
-		kind = "documentation path"
-	default:
-		return ""
+		return "documentation path; the evidence cannot show whether the value is a dummy (label UNVERIFIED)"
 	}
-	for _, r := range strings.Split(m[1], ",") {
-		if !genericRules[r] {
-			return kind + ", but the rule is a provider token or private key format (label UNVERIFIED)"
-		}
-	}
-	return kind + " with a generic pattern (label CLEAN)"
+	return ""
 }
 
 func clip(s string) string {

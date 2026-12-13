@@ -89,8 +89,8 @@ func TestBuildKitDeterministicAndChunked(t *testing.T) {
 	if len(m1.Chunks) != 3 || m1.Chunks[0].Check != "sys.ssh-identity" || len(m1.Chunks[1].IDs) != 2 || len(m1.Chunks[2].IDs) != 1 {
 		t.Fatalf("chunks = %+v", m1.Chunks)
 	}
-	if m1.Findings[1].Hint != "test or fixture path with a generic pattern (label CLEAN)" || m1.Findings[2].Hint != "" ||
-		m1.Findings[3].Hint != "documentation path with a generic pattern (label CLEAN)" || m1.Findings[0].Hint != "" {
+	if m1.Findings[1].Hint != "test or fixture path; the evidence cannot show whether the value is a dummy (label UNVERIFIED)" || m1.Findings[2].Hint != "" ||
+		m1.Findings[3].Hint != "documentation path; the evidence cannot show whether the value is a dummy (label UNVERIFIED)" || m1.Findings[0].Hint != "" {
 		t.Fatalf("hints = %q %q %q", m1.Findings[1].Hint, m1.Findings[2].Hint, m1.Findings[3].Hint)
 	}
 	if m1.Findings[2].Change != "new" || m1.Findings[1].Change != "" {
@@ -108,10 +108,10 @@ func TestPathHint(t *testing.T) {
 		want        string
 	}{
 		{".local/share/devin/cli/summaries/history_1.md", "rules openai-key at line(s) 3", false, ""},
-		{"README.md", "rules assigned-secret at line(s) 4", true, "documentation path with a generic pattern (label CLEAN)"},
-		{"pkg/foo_test.go", "rule url-credentials in an added line", true, "test or fixture path with a generic pattern (label CLEAN)"},
-		{"worktrees/a/tests/app.test.ts", "rules private-key at line(s) 737", false, "test or fixture path, but the rule is a provider token or private key format (label UNVERIFIED)"},
-		{"tests/x.ts", "rules assigned-secret,openai-key at line(s) 1", true, "test or fixture path, but the rule is a provider token or private key format (label UNVERIFIED)"},
+		{"README.md", "rules assigned-secret at line(s) 4", true, "documentation path; the evidence cannot show whether the value is a dummy (label UNVERIFIED)"},
+		{"pkg/foo_test.go", "rule url-credentials in an added line", true, "test or fixture path; the evidence cannot show whether the value is a dummy (label UNVERIFIED)"},
+		{"worktrees/a/tests/app.test.ts", "rules private-key at line(s) 737", false, "test or fixture path; the evidence cannot show whether the value is a dummy (label UNVERIFIED)"},
+		{"tests/x.ts", "rules assigned-secret,openai-key at line(s) 1", true, "test or fixture path; the evidence cannot show whether the value is a dummy (label UNVERIFIED)"},
 		{"tests/compose.yml", "host networking bypasses published-port scoping", true, ""},
 	} {
 		if got := pathHint(c.loc, c.detail, c.inRepo); got != c.want {
@@ -153,13 +153,18 @@ func TestParseLabels(t *testing.T) {
 }
 
 type fakeModel struct {
-	calls   int
-	replies func(user string) string
-	err     error
+	calls    int
+	replies  func(user string) string
+	err      error
+	onSystem func(string)
 }
 
 func (f *fakeModel) complete(system, user string) (string, error) {
 	f.calls++
+	if f.onSystem != nil {
+		f.onSystem(system)
+		return f.replies(user), nil
+	}
 	if system != systemPrompt {
 		return "", errors.New("wrong system prompt")
 	}
@@ -214,6 +219,29 @@ func TestLabelKitRejectsTamperedChunk(t *testing.T) {
 	}
 	if _, err := labelKit(kit, t.TempDir(), m, &fakeModel{replies: func(string) string { return "" }}, io.Discard); err == nil {
 		t.Fatal("tampered chunk accepted")
+	}
+}
+
+func TestLabelKitUsesKitPrompt(t *testing.T) {
+	kit, m := makeKit(t, 12)
+	pp := filepath.Join(kit, "prompt.md")
+	os.Chmod(pp, 0o600)
+	if err := os.WriteFile(pp, []byte("a different prompt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fm := &fakeModel{replies: func(string) string { return "" }}
+	if _, err := labelKit(kit, t.TempDir(), m, fm, io.Discard); err == nil || fm.calls != 0 {
+		t.Fatalf("kit with mismatched prompt labeled (err %v, calls %d)", err, fm.calls)
+	}
+	// A kit built by an older binary keeps its own prompt: it is what gets sent.
+	old := "older prompt\n"
+	os.WriteFile(pp, []byte(old), 0o600)
+	m.PromptSHA = sha([]byte(old))
+	var sent string
+	fm = &fakeModel{replies: func(string) string { return "" }, onSystem: func(s string) { sent = s }}
+	labelKit(kit, t.TempDir(), m, fm, io.Discard)
+	if sent != old {
+		t.Fatalf("sent system prompt %q, want the kit's", sent)
 	}
 }
 

@@ -129,6 +129,16 @@ func labelKit(kit, rawDir string, m *Manifest, c completer, stderr io.Writer) (*
 	for _, r := range m.Results {
 		titles[r.Check] = r.Title
 	}
+	// Requests use the kit's own prompt, verified against the manifest, so a
+	// reply is always produced by the prompt the label set records.
+	pb, err := os.ReadFile(filepath.Join(kit, "prompt.md"))
+	if err != nil {
+		return nil, err
+	}
+	if sha(pb) != m.PromptSHA {
+		return nil, fmt.Errorf("prompt.md does not match the manifest prompt hash; rebuild the kit")
+	}
+	prompt := string(pb)
 	l := &Labels{Tool: "audit-review", Version: version, RunID: m.RunID, ReportSHA: m.ReportSHA, PromptSHA: m.PromptSHA}
 	if cc, ok := c.(*client); ok {
 		l.Model, l.Seed = cc.model, cc.seed
@@ -141,7 +151,7 @@ func labelKit(kit, rawDir string, m *Manifest, c completer, stderr io.Writer) (*
 		if sha(body) != ch.SHA {
 			return nil, fmt.Errorf("%s does not match its manifest hash; rebuild the kit", ch.File)
 		}
-		reply, err := cachedComplete(c, filepath.Join(rawDir, ch.File), string(body))
+		reply, err := cachedComplete(c, prompt, filepath.Join(rawDir, ch.File), string(body))
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", ch.File, err)
 		}
@@ -157,7 +167,7 @@ func labelKit(kit, rawDir string, m *Manifest, c completer, stderr io.Writer) (*
 		retry := map[string][2]string{}
 		for _, f := range miss {
 			one := renderChunk(ch.Check, titles[ch.Check], ch.Target, []FindingRef{f})
-			reply, err := cachedComplete(c, filepath.Join(rawDir, strings.TrimSuffix(ch.File, ".txt")+"."+f.ID+".txt"), string(one))
+			reply, err := cachedComplete(c, prompt, filepath.Join(rawDir, strings.TrimSuffix(ch.File, ".txt")+"."+f.ID+".txt"), string(one))
 			if err != nil {
 				fmt.Fprintf(stderr, "audit-review label: %s retry: %v\n", f.ID, err)
 				continue
@@ -182,13 +192,13 @@ func labelKit(kit, rawDir string, m *Manifest, c completer, stderr io.Writer) (*
 	return l, nil
 }
 
-func cachedComplete(c completer, path, user string) (string, error) {
+func cachedComplete(c completer, system, path, user string) (string, error) {
 	if b, err := os.ReadFile(path); err == nil {
 		return string(b), nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	reply, err := c.complete(systemPrompt, user)
+	reply, err := c.complete(system, user)
 	if err != nil {
 		return "", err
 	}
