@@ -192,8 +192,7 @@ Use the real checkout path when the documented symlink does not exist.
 Visual commands:
 
 ```bash
-go build -o /tmp/auditctl ./cmd/auditctl
-/tmp/auditctl --list | head
+go run ./cmd/auditctl --list | head
 ```
 
 For report footage, use a sanitized sample generated in the demo environment.

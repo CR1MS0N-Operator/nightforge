@@ -160,15 +160,13 @@ For offline transfer:
 Run the broad reproducible audit without root:
 
 ```bash
-go build -o /tmp/auditctl ./cmd/auditctl
-/tmp/auditctl --out ~/security-audit/runs --fail-on none
+go run ./cmd/auditctl --out ~/security-audit/runs --fail-on none
 ```
 
-For the standard local-agent path, build and use the wrapper:
+For the standard local-agent path, use the wrapper directly through Go:
 
 ```bash
-go build -o /tmp/local-agent-audit ./cmd/local-agent-audit
-/tmp/local-agent-audit
+go run ./cmd/local-agent-audit
 ```
 
 Review `~/security-audit/runs/latest.md` and `latest.json` locally. The JSON is
