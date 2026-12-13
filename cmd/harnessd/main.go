@@ -13,8 +13,13 @@ func main() {
 	cfg := config.Load()
 	collector.SetDataDir(cfg.DataDir)
 
+	token, err := cfg.ResolveToken()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+
 	log.Printf("TETHER harness control plane starting on %s", cfg.ListenAddr)
-	router := api.NewRouter()
+	router := api.NewRouter(cfg.ListenAddr, token)
 
 	if err := http.ListenAndServe(cfg.ListenAddr, router); err != nil {
 		log.Fatalf("server error: %v", err)

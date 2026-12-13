@@ -42,7 +42,14 @@ vulnerabilities.
 
 ## Network Posture
 
-- `harnessd` binds **127.0.0.1:9191** only — no remote access
+- `harnessd` binds **127.0.0.1:9191** by default and returns 403 for any
+  request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` on the
+  listen port (DNS rebinding), and for `POST`/`DELETE` requests carrying a
+  non-loopback `Origin` (cross-site requests)
+- `harnessd` refuses to start on a non-loopback `listen_addr` unless a
+  per-install bearer token (mode `0600`, at least 32 characters) exists at
+  `token_file` (default `~/.config/tether/token`); requests from other hosts
+  must send `Authorization: Bearer <token>`
 - Go daemon makes zero external network calls (only `go-chi/chi/v5` + stdlib)
 - CORS middleware allows local development origins only (`GET`, `OPTIONS`)
 - Observability stack services bind loopback only (31745, 31746, 31750, see

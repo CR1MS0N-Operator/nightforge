@@ -164,6 +164,13 @@ Notable runtime facts:
 - health is parsed from `$HOME/local-dashboard/logs/system-health.log` on request
 - pipeline outputs are produced by scripts under `scripts/harness/`
 - the served router has no `/metrics` endpoint and no `/api/v1/routes` endpoint
+- every route returns 403 unless the `Host` header is `127.0.0.1`,
+  `localhost` or `[::1]` on the listen port, and `POST`/`DELETE` requests
+  with a non-loopback `Origin` return 403
+- a non-loopback `listen_addr` requires a bearer token file (`token_file`,
+  default `~/.config/tether/token`, mode `0600`); create one with
+  `umask 077; head -c 32 /dev/urandom | base64 > ~/.config/tether/token`.
+  Remote clients send `Authorization: Bearer <token>`
 
 ## Security audit and host hardening
 
