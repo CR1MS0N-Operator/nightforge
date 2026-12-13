@@ -14,7 +14,7 @@ the recommended action. Update this file when a candidate is resolved.
 | 4 | `data/state_store.db/` | Tracked dir containing binary `mem%3Ahealth.bin` (5.6KB, 2026-05-03) | Nightforged-era state store; no current reader (harnessd uses JSONL) | Removal = tracked-file deletion commit; operator sign-off required |
 | 5 | `80-Operations/infra/langfuse/` | Empty directory, untracked, mtime 2026-07-20 | Abandoned scaffold | Remove or implement (Langfuse observability was planned) |
 | 6 | `80-Operations/scripts/memory/` | Empty directory, untracked, mtime 2026-07-20 | Abandoned scaffold | Remove or implement |
-| 7 | `modules/nightowl/` | `scripts/nightowl-layout.sh` (tmux layout), empty `docs/NIGHTOWL_INTEGRATION.md`, empty `manifests/`; `scripts/setup/directory-migration.sh` deletes `~/engage/nightowl`; `docs/DECISIONS.md` marks integration "locked" but stale | Legacy optional integration, appears inactive | Operator decision: keep as legacy or remove module |
+| 7 | `modules/nightowl/` | `scripts/nightowl-layout.sh` (tmux layout), empty `docs/NIGHTOWL_INTEGRATION.md`, empty `manifests/`; `docs/DECISIONS.md` marks integration "locked" but stale | Legacy optional integration, appears inactive | Operator decision: keep as legacy or remove module |
 
 ## P2 — Batch 1 Remaining Candidates
 

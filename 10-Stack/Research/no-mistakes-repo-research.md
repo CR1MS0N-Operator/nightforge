@@ -79,7 +79,7 @@ git commit → push → [no-mistakes gate]
 The current agent is wired as:
 ```yaml
 agent: acp:omp
-acpx_path: /home/CR1MS0N-Operator/.npm-global/bin/acpx
+acpx_path: $HOME/.npm-global/bin/acpx
 acp_registry_overrides:
   omp: omp --model local-llama/Ornith-1.0-35B acp
 ```

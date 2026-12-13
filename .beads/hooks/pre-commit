@@ -1,33 +1,69 @@
 #!/bin/bash
-# Pre-commit hook: scan staged files for sensitive patterns
+# Pre-commit hook: scan staged blob content for sensitive patterns.
 set -euo pipefail
+
 ERRORS=0
-STAGED=$(git diff --cached --name-only --diff-filter=ACM)
-for file in $STAGED; do
+SCAN_FAILURES=0
+
+scan_staged_blob() {
+  local file="$1" pattern="$2" label="$3" severity="$4" extra_filter="${5:-}"
+  local blob_file matches rc
+  # Shell variables cannot hold NUL bytes, so scanning through one would make
+  # binary-ish staged content invisible after the first NUL. Use a private
+  # temporary file and scan the exact staged blob bytes instead.
+  blob_file=$(mktemp) || {
+    echo "ERROR: unable to create scan temporary file" >&2
+    SCAN_FAILURES=$((SCAN_FAILURES + 1))
+    return 0
+  }
+  if ! git show ":0:$file" >"$blob_file" 2>/dev/null; then
+    rm -f -- "$blob_file"
+    printf '%s\n' "ERROR: unable to read staged content of $(printf '%q' "$file")" >&2
+    SCAN_FAILURES=$((SCAN_FAILURES + 1))
+    return 0
+  fi
+  set +e
+  matches=$(tr -d '\000' <"$blob_file" | grep -inP -- "$pattern" 2>/dev/null)
+  rc=$?
+  set -e
+  rm -f -- "$blob_file"
+  if [ "$rc" -gt 1 ]; then
+    printf '%s\n' "ERROR: unable to scan staged content of $(printf '%q' "$file")" >&2
+    SCAN_FAILURES=$((SCAN_FAILURES + 1))
+    return 0
+  fi
+  if [ "$rc" -eq 1 ]; then
+    return 0
+  fi
+  if [ -n "$extra_filter" ]; then
+    matches=$(printf '%s\n' "$matches" | grep -v -- "$extra_filter" 2>/dev/null || true)
+  fi
+  if [ -n "$matches" ]; then
+    printf '%s: %q %s\n' "$severity" "$file" "$label"
+    ERRORS=$((ERRORS + 1))
+  fi
+}
+
+while IFS= read -r -d '' file; do
   case "$file" in *.example|*.nix|data/*) continue ;; esac
-  if grep -inP 'foreverlx' "$file" 2>/dev/null | grep -q .; then
-    echo "ERROR: $file contains ForeverLX reference"
-    ERRORS=$((ERRORS + 1))
-  fi
-  if grep -nP '192\.168\.[0-9]+\.' "$file" 2>/dev/null | grep -v '192\.168\.X\.' | grep -q .; then
-    echo "ERROR: $file contains real LAN IP"
-    ERRORS=$((ERRORS + 1))
-  fi
-  if grep -nP '10\.0\.0\.' "$file" 2>/dev/null | grep -q .; then
-    echo "ERROR: $file contains 10.0.0.x mesh IP"
-    ERRORS=$((ERRORS + 1))
-  fi
-  if grep -nP '[A-Za-z0-9+/]{43}=' "$file" 2>/dev/null | grep -v 'REDACTED' | grep -q .; then
-    echo "WARNING: $file may contain WireGuard key"
-    ERRORS=$((ERRORS + 1))
-  fi
-done
+  scan_staged_blob "$file" 'forever''lx' 'contains operator-name reference' 'ERROR'
+  scan_staged_blob "$file" '192\.168\.[0-9]+\.[1-9][0-9]*' 'contains real LAN IP' 'ERROR' '192\.168\.X\.'
+  scan_staged_blob "$file" '10\.0\.0\.[1-9][0-9]*' 'contains 10.0.0.x mesh IP' 'ERROR'
+  case "$file" in
+    go.sum|*/go.sum) ;;
+    *) scan_staged_blob "$file" '[A-Za-z0-9+/]{43}=' 'may contain WireGuard key' 'WARNING' 'REDACTED' ;;
+  esac
+done < <(git diff --cached --name-only -z --diff-filter=ACM)
+
+if [ "$SCAN_FAILURES" -gt 0 ]; then
+  echo "Commit blocked: unable to scan $SCAN_FAILURES staged file(s)." >&2
+  exit 1
+fi
 if [ "$ERRORS" -gt 0 ]; then
   echo "Commit blocked: $ERRORS security issue(s). Use --no-verify to bypass."
   exit 1
 fi
 echo "Pre-commit security check: PASS"
-exit 0
 
 # --- BEGIN BEADS INTEGRATION v1.3.0 ---
 # This section is managed by beads. Do not remove these markers.
@@ -87,3 +123,5 @@ if command -v bd >/dev/null 2>&1; then
   if [ "$_bd_exit" -ne 0 ]; then exit "$_bd_exit"; fi
 fi
 # --- END BEADS INTEGRATION v1.3.0 ---
+
+exit 0

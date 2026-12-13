@@ -11,6 +11,12 @@ git_env/
 *.env
 .env.*
 !.env.example
+*.pem
+*.key
+id_rsa
+id_ed25519
+*.p12
+credentials.json
 
 # Never commit credentials embedded in git remote URLs (e.g. http://user:TOKEN@host/...)
 # Remote URLs live in .git/config (never committed), but if one was exposed, rotate the token.
@@ -58,7 +64,6 @@ docs/benchmarks/
 .claude/.credentials.json
 .claude/history.jsonl
 .claude/mcp-needs-auth-cache.json
-dotfiles/nvim/.config/nvim/lazy-lock.json
 dotfiles/nvim/.config/nvim/colors/
 dotfiles/nvim/.config/nvim/plugin/
 dotfiles/nvim/.config/nvim/lua/matugen-theme.lua
@@ -73,6 +78,7 @@ scripts/qs-watcher/qs-watcher
 scripts/niri-outputs/niri-outputs
 niri-modifications/outputs/niri-outputs
 harness/target/
+harness/graphify-out/
 session-tracker/target/
 
 # Go binaries
@@ -106,7 +112,6 @@ package-lock.json
 .aider*
 
 # Deleted/removed components (prevent accidental reintroduction)
-/harness/
 /session-tracker/
 /dashboard-ctl/
 /.claude/

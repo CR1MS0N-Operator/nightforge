@@ -172,23 +172,28 @@ Commands:
 ./modules/container/scripts/container.sh import offsec-ad-0.1.0-<date>.tar
 ```
 
-Builds use host networking for package installation. Each build tags both the
-semantic version (`0.1.0`) and the build date (`YYYYMMDD`). Export writes a
-Docker-archive tar into `EXPORT_DIR` (default: caller's current directory).
+Builds use Podman's isolated bridge networking for package installation, not
+host networking. Each build tags both the semantic version (`0.1.0`) and the
+build date (`YYYYMMDD`). Export writes a Docker-archive tar into `EXPORT_DIR`
+(default: caller's current directory).
 
-Runtime is rootless Podman, but the current CLI does **not** pass
-`--userns=keep-id` and does **not** mount the full five-directory contract. It
-runs the image's non-root `operator` user, uses bridge networking, adds only
-`NET_RAW` and `NET_ADMIN`, and mounts one caller-selected directory:
+Runtime is rootless Podman with `--userns=keep-id` and `no-new-privileges`.
+The CLI drops all capabilities and adds back only `NET_RAW` (never
+`NET_ADMIN`), runs the image's non-root `operator` user, uses bridge
+networking, and mounts one caller-selected directory:
 
 ```text
-WORK_DIR (default: caller's cwd) → /work:z
+WORK_DIR (default: caller's cwd) → /work:Z
 ```
 
 Initial image builds are network-dependent: the Containerfiles pull the Arch
 base image, pacman packages, Python packages, Go-built tools, and GitHub
-sources. Export/import is the supported path for moving the resulting images
-to an offline target.
+sources. The Arch base is digest-pinned, Python requirements are installed
+with `--require-hashes`, Go tool modules and Ruby gems are exactly pinned
+(gems are SHA-256 verified before install), and cloud_enum is pinned to an
+immutable commit. Pacman packages remain rolling signed Arch packages, so
+image rebuilds are the update mechanism. Export/import is the supported path
+for moving the resulting images to an offline target.
 
 ---
 
@@ -226,7 +231,7 @@ The authoritative route list is `internal/api/routes.go`:
 | `GET /api/v1/alerts` | threshold alerts derived from health/services |
 | `GET /api/v1/history` | existing health JSONL history, up to 30 days by query |
 | `GET /api/v1/discovery` | herdr, Langfuse, and configured agent discovery |
-| `GET /api/v1/config` | static service metadata |
+| `GET /api/v1/config` | effective service metadata from the loaded config |
 | `GET /api/v1/notifications` | pending notifications |
 | `POST /api/v1/notifications/read` | mark notifications read |
 | `DELETE /api/v1/notifications` | clear notifications |
@@ -236,6 +241,13 @@ The authoritative route list is `internal/api/routes.go`:
 The served API does **not** include `/api/v1/routes`, `/api/v1/cost`,
 `/api/v1/sessions`, `/api/v1/snapshots`, or `/metrics`. Add any of those only
 on the served `internal/api` router when a real consumer needs them.
+
+TETHER is unauthenticated because it is loopback-only. Its boundary is
+defense in depth rather than a remote-access credential: exact loopback bind
+validation, loopback `Host` validation, cross-site fetch-metadata rejection,
+loopback-only CORS, a custom header on state-changing requests, CSP and other
+browser hardening headers, bounded request headers/timeouts, and bounded file
+and subprocess reads in collectors.
 
 ### Data resolution and pipeline inputs
 
@@ -315,11 +327,11 @@ input; nothing is applied automatically by the repository.
 `10-layer-stack/observability-stack/` is an operator-started Docker Compose
 stack for host metrics only:
 
-| Service | Loopback port | Role |
-|---------|---------------|------|
-| Prometheus | 31745 | scrapes node-exporter |
-| Grafana | 31746 | dashboard |
-| node-exporter | 31750 | host CPU/memory/disk/load metrics |
+| Service | Exposure | Role |
+|---------|----------|------|
+| Prometheus | 127.0.0.2:31745 | scrapes node-exporter |
+| Grafana | 127.0.0.1:31746 | dashboard |
+| node-exporter | private compose network only, container port 31750 | host CPU/memory/disk/load metrics |
 
 The Grafana admin password is required through `.env`; compose fails at parse
 time if it is absent. Trace/LLM observability is external to this repository:
@@ -360,9 +372,9 @@ approval gates — are implementation priorities, not present behavior.
    a smoke test on a live Omarchy session.
 2. The served harnessd router has no `/metrics` endpoint. Adding one is a code
    change, not a documentation fix.
-3. Container runtime docs previously promised full directory-contract mounts
-   and `--userns=keep-id`; the current CLI implements neither. Treat those as
-   hardening/feature gaps until code changes land.
+3. Container runtime docs previously promised full directory-contract mounts;
+   the current CLI still mounts only `WORK_DIR`. Treat that broader contract as
+   a feature gap until code changes land.
 
 ## Design decisions
 

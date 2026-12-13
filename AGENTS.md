@@ -68,8 +68,10 @@ in `docs/plans/` and `docs/solutions/`.
 `10-layer-stack/observability-stack/` (Docker Compose: Prometheus, Grafana,
 node-exporter) — host-metrics substrate. **Not started automatically.**
 Operator creates `.env` (the Grafana admin password is *required* — compose
-errors at parse time without it) and starts it; ports 31745/31746/31750, all
-loopback-bound. See `10-layer-stack/README.md`.
+errors at parse time without it) and starts it. Only Prometheus `31745` and
+Grafana `31746` are host-published, both loopback-bound; node-exporter stays
+on the private compose network with no host port. See
+`10-layer-stack/README.md`.
 
 Trace/LLM observability is **not** in this repo: the canonical Langfuse runs
 on `127.0.0.1:50598` outside the repository. The duplicate Langfuse and its
