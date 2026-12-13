@@ -1,6 +1,9 @@
 package collector
 
 import (
+	"reflect"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -52,6 +55,59 @@ func TestParseHealthMissingInputReturnsDefault(t *testing.T) {
 	h := parseHealth(strings.NewReader("no health data\n"))
 	if h.GPUTotal != 8192 || h.GPUMem != 0 || h.DiskRootPct != 0 || len(h.Load) != 0 {
 		t.Errorf("parseHealth() = %+v, want default health", h)
+	}
+}
+
+func referenceMemLoad(input string) (memTotal, memUsed string, memPct int, load []float64) {
+	memRE := regexp.MustCompile(`Mem:\s+(\d+)Gi?\s+([\d.]+)Gi?\s+([\d.]+)Gi?`)
+	if m := memRE.FindStringSubmatch(input); m != nil {
+		total, _ := strconv.ParseFloat(m[1], 64)
+		used, _ := strconv.ParseFloat(m[2], 64)
+		if total > 0 {
+			memPct = int(used/total*100 + 0.5)
+		}
+		memTotal = m[1] + "G"
+		memUsed = m[2] + "G"
+	}
+
+	loadRE := regexp.MustCompile(`(?m)^([\d.]+)\s+([\d.]+)\s+([\d.]+)`)
+	if m := loadRE.FindStringSubmatch(input); m != nil {
+		a, _ := strconv.ParseFloat(m[1], 64)
+		b, _ := strconv.ParseFloat(m[2], 64)
+		c, _ := strconv.ParseFloat(m[3], 64)
+		load = []float64{a, b, c}
+	}
+	return memTotal, memUsed, memPct, load
+}
+
+func TestParseHealthMatchesWholeFileMemoryAndLoadSemantics(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+	}{
+		{"unwrapped fixture", healthFixtureBlock},
+		{"wrapped first memory before later complete reading", "Mem: 39Gi 16Gi\n 8.3Gi\nMem: 39Gi 20Gi 8.3Gi\n"},
+		{"memory separators span every line", "Mem:\n39Gi\n16Gi\n8.3Gi\n"},
+		{"invalid first memory reading recovers", "Mem: nope\nMem: 39Gi 20Gi 8.3Gi\n"},
+		{"overlapping memory marker recovers", "Mem: Mem: 39Gi 20Gi 8.3Gi\n"},
+		{"wrapped first load before later complete reading", "1.91\n1.98\n1.75 trailing\n9.99 8.88 7.77\n"},
+		{"malformed load candidates recover", "1.0 \n2.0 \nx\n3.0 4.0 5.0\n"},
+		{"load ends at EOF", "1.0 2.0 3.0"},
+		{"load third capture can be a token prefix", "1.0 2.0 3.0trailing\n"},
+		{"timestamp-like line does not block later load", "2026-12-13T08:00:00Z system-health sample\n1.91 1.98 1.75 trailing\n"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			wantMemTotal, wantMemUsed, wantMemPct, wantLoad := referenceMemLoad(tt.input)
+			h := parseHealth(strings.NewReader(tt.input))
+			if h.MemTotal != wantMemTotal || h.MemUsed != wantMemUsed || h.MemPct != wantMemPct {
+				t.Errorf("memory = %q/%q/%d%%, want %q/%q/%d%%", h.MemTotal, h.MemUsed, h.MemPct, wantMemTotal, wantMemUsed, wantMemPct)
+			}
+			if !reflect.DeepEqual(h.Load, wantLoad) {
+				t.Errorf("load = %v, want %v", h.Load, wantLoad)
+			}
+		})
 	}
 }
 
