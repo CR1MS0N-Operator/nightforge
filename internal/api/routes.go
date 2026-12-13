@@ -22,7 +22,9 @@ func NewRouter(authToken string) http.Handler {
 
 	// Global middleware.
 	r.Use(recoveryMiddleware)
+	r.Use(securityHeadersMiddleware)
 	r.Use(loggingMiddleware)
+	r.Use(hostOriginMiddleware)
 	r.Use(basicAuthMiddleware(authToken))
 
 	// Compress responses (built-in chi middleware).

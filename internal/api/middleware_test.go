@@ -9,14 +9,26 @@ import (
 
 var middlewareTestToken = strings.Repeat("t", 32)
 
+const middlewareTestHost = "127.0.0.1:9191"
+
 func middlewareTestRouter() http.Handler {
 	return NewRouter(middlewareTestToken)
+}
+
+func middlewareRequest(method, path string) *http.Request {
+	return httptest.NewRequest(method, "http://"+middlewareTestHost+path, nil)
+}
+
+func authenticatedMiddlewareRequest(method, path string) *http.Request {
+	req := middlewareRequest(method, path)
+	req.SetBasicAuth(basicAuthUsername, middlewareTestToken)
+	return req
 }
 
 func TestDashboardRequiresBasicAuth(t *testing.T) {
 	router := middlewareTestRouter()
 	for _, path := range []string{"/", "/api/v1/config"} {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := middlewareRequest(http.MethodGet, path)
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 		if rec.Code != http.StatusUnauthorized {
@@ -29,8 +41,7 @@ func TestDashboardRequiresBasicAuth(t *testing.T) {
 }
 
 func TestDashboardAcceptsOperatorToken(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/config", nil)
-	req.SetBasicAuth(basicAuthUsername, middlewareTestToken)
+	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
 	rec := httptest.NewRecorder()
 	middlewareTestRouter().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -38,8 +49,22 @@ func TestDashboardAcceptsOperatorToken(t *testing.T) {
 	}
 }
 
+func TestDashboardSetsSecurityHeaders(t *testing.T) {
+	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
+	rec := httptest.NewRecorder()
+	middlewareTestRouter().ServeHTTP(rec, req)
+	for _, header := range []string{"Content-Security-Policy", "Referrer-Policy", "X-Content-Type-Options", "X-Frame-Options"} {
+		if rec.Header().Get(header) == "" {
+			t.Errorf("missing %s", header)
+		}
+	}
+	if got := rec.Header().Get("Content-Security-Policy"); !strings.Contains(got, "default-src 'self'") || strings.Contains(got, "cdn.jsdelivr.net") {
+		t.Errorf("unexpected Content-Security-Policy %q", got)
+	}
+}
+
 func TestDashboardRejectsWrongCredential(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/config", nil)
+	req := middlewareRequest(http.MethodGet, "/api/v1/config")
 	req.SetBasicAuth(basicAuthUsername, strings.Repeat("x", 32))
 	rec := httptest.NewRecorder()
 	middlewareTestRouter().ServeHTTP(rec, req)
@@ -48,22 +73,43 @@ func TestDashboardRejectsWrongCredential(t *testing.T) {
 	}
 }
 
-func TestDashboardDoesNotEnableCORS(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/config", nil)
-	req.SetBasicAuth(basicAuthUsername, middlewareTestToken)
+func TestDashboardRejectsNonLoopbackHost(t *testing.T) {
+	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
+	req.Host = "attacker.example:9191"
+	rec := httptest.NewRecorder()
+	middlewareTestRouter().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("non-loopback Host = %d, want 403", rec.Code)
+	}
+}
+
+func TestDashboardRejectsCrossOrigin(t *testing.T) {
+	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
 	req.Header.Set("Origin", "http://127.0.0.1:9999")
 	rec := httptest.NewRecorder()
 	middlewareTestRouter().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin request = %d, want 403", rec.Code)
+	}
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
 		t.Fatalf("Access-Control-Allow-Origin = %q, want empty", got)
+	}
+}
+
+func TestDashboardAcceptsSameLoopbackOrigin(t *testing.T) {
+	req := authenticatedMiddlewareRequest(http.MethodGet, "/api/v1/config")
+	req.Header.Set("Origin", "http://"+middlewareTestHost)
+	rec := httptest.NewRecorder()
+	middlewareTestRouter().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("same loopback Origin = %d, want 200", rec.Code)
 	}
 }
 
 func TestMutationRequiresCSRFHeader(t *testing.T) {
 	router := middlewareTestRouter()
 	newReq := func(withHeader bool) *http.Request {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/notifications/read", nil)
-		req.SetBasicAuth(basicAuthUsername, middlewareTestToken)
+		req := authenticatedMiddlewareRequest(http.MethodPost, "/api/v1/notifications/read")
 		if withHeader {
 			req.Header.Set(csrfHeader, "1")
 		}
@@ -80,5 +126,18 @@ func TestMutationRequiresCSRFHeader(t *testing.T) {
 	router.ServeHTTP(rec, newReq(true))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST with CSRF header = %d, want 200", rec.Code)
+	}
+}
+
+func TestLoopbackHostHeader(t *testing.T) {
+	for _, host := range []string{"127.0.0.1:9191", "localhost:9191", "[::1]:9191", "127.0.0.1", "localhost", "::1"} {
+		if !isLoopbackHostHeader(host) {
+			t.Errorf("%s should be a loopback Host", host)
+		}
+	}
+	for _, host := range []string{"", "example.com:9191", "localhost.evil:9191", "127.0.0.1.evil:9191", "0.0.0.0:9191", "127.0.0.1:notaport", "[::1", "[::1]:abc"} {
+		if isLoopbackHostHeader(host) {
+			t.Errorf("%s should not be a loopback Host", host)
+		}
 	}
 }
