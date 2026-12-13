@@ -79,6 +79,9 @@ func readAuthToken(path string) (string, error) {
 	if !info.Mode().IsRegular() {
 		return "", fmt.Errorf("auth token path %s is not a regular file", path)
 	}
+	if info.Mode().Perm()&0o077 != 0 {
+		return rotateAuthToken(path)
+	}
 	if info.Mode().Perm() != 0o600 {
 		if err := os.Chmod(path, 0o600); err != nil {
 			return "", fmt.Errorf("secure auth token file: %w", err)
@@ -116,6 +119,51 @@ func generateAuthToken() (string, error) {
 		return "", fmt.Errorf("generate auth token: %w", err)
 	}
 	return base64.RawURLEncoding.EncodeToString(secret[:]), nil
+}
+
+func rotateAuthToken(path string) (string, error) {
+	token, err := generateAuthToken()
+	if err != nil {
+		return "", err
+	}
+	if err := replaceAuthToken(path, token); err != nil {
+		return "", fmt.Errorf("rotate exposed auth token: %w", err)
+	}
+	return token, nil
+}
+
+func replaceAuthToken(path, token string) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".dashboard-token-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	removeTemp := true
+	defer func() {
+		if removeTemp {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.WriteString(token + "\n"); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return err
+	}
+	removeTemp = false
+	return nil
 }
 
 func writeNewAuthToken(path, token string) error {

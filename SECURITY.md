@@ -54,7 +54,9 @@ vulnerabilities.
 - Every dashboard and API route requires HTTP Basic authentication as user
   `operator`. On first start, `harnessd` generates a 256-bit token in
   `~/.config/tether/dashboard-token`; the file is mode `0600`, its parent is
-  mode `0700`, and the token is never written to logs.
+  mode `0700`, and the token is never written to logs. If the file is found
+  group- or world-readable, `harnessd` rotates it before use because another
+  local user may already have copied it.
 - Requests must use a loopback `Host` (`127.0.0.1`, `localhost`, or `::1`).
   When a browser sends `Origin`, it must exactly match that loopback origin.
   Cross-origin CORS access is not enabled.

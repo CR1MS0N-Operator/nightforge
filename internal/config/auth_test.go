@@ -40,10 +40,40 @@ func TestLoadOrCreateAuthTokenCreatesOwnerOnlyToken(t *testing.T) {
 	}
 }
 
-func TestReadAuthTokenTightensLoosePermissions(t *testing.T) {
+func TestReadAuthTokenRotatesLoosePermissions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "dashboard-token")
+	exposed := strings.Repeat("a", minAuthTokenLength)
+	if err := os.WriteFile(path, []byte(exposed+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := loadOrCreateAuthToken(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == exposed {
+		t.Fatal("group/world-readable token was not rotated")
+	}
+	again, err := loadOrCreateAuthToken(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again != got {
+		t.Fatal("rotated token was not persisted")
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o600 {
+		t.Fatalf("token mode = %04o, want 0600", mode)
+	}
+}
+
+func TestReadAuthTokenTightensRestrictivePermissionsWithoutRotation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "dashboard-token")
 	token := strings.Repeat("a", minAuthTokenLength)
-	if err := os.WriteFile(path, []byte(token+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(token+"\n"), 0o400); err != nil {
 		t.Fatal(err)
 	}
 
