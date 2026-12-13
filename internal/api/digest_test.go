@@ -70,6 +70,19 @@ func TestDigestAuthRejectsNonceFromAnotherProcess(t *testing.T) {
 	}
 }
 
+func TestDigestAuthDoesNotMarkWrongCredentialStale(t *testing.T) {
+	authenticator := newTestDigestAuthenticator(t)
+	otherProcess := newTestDigestAuthenticator(t)
+	foreignNonce, err := otherProcess.newNonce(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, stale := verifyTestDigestRequest(authenticator, http.MethodGet, "/api/v1/config", strings.Repeat("x", 32), foreignNonce)
+	if ok || stale {
+		t.Fatalf("wrong credential with foreign nonce result ok=%v stale=%v, want ok=false stale=false", ok, stale)
+	}
+}
+
 func TestDigestAuthMarksExpiredNonceStale(t *testing.T) {
 	authenticator := newTestDigestAuthenticator(t)
 	expiredAt := time.Now().Add(-digestNonceMaxAge - time.Minute)

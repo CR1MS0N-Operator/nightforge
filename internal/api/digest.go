@@ -76,10 +76,6 @@ func (a *digestAuthenticator) verify(r *http.Request, now time.Time) (ok, stale 
 	if !strings.EqualFold(params["qop"], "auth") {
 		return false, false
 	}
-	validNonce, expiredNonce := a.validateNonce(params["nonce"], now)
-	if !validNonce {
-		return false, expiredNonce
-	}
 	if params["uri"] == "" || params["uri"] != r.URL.RequestURI() {
 		return false, false
 	}
@@ -90,7 +86,14 @@ func (a *digestAuthenticator) verify(r *http.Request, now time.Time) (ok, stale 
 		return false, false
 	}
 	expected := digestResponse(r.Method, params["uri"], authUsername, a.secret, params["nonce"], nc, cnonce)
-	return constantTimeEqual(response, expected), false
+	if !constantTimeEqual(response, expected) {
+		return false, false
+	}
+	validNonce, expiredNonce := a.validateNonce(params["nonce"], now)
+	if !validNonce {
+		return false, expiredNonce
+	}
+	return true, false
 }
 
 func digestResponse(method, uri, username, secret, nonce, nc, cnonce string) string {
