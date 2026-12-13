@@ -129,6 +129,41 @@ func TestMutationRequiresCSRFHeader(t *testing.T) {
 	}
 }
 
+type flushTrackingResponseWriter struct {
+	header  http.Header
+	flushes int
+}
+
+func (w *flushTrackingResponseWriter) Header() http.Header {
+	if w.header == nil {
+		w.header = make(http.Header)
+	}
+	return w.header
+}
+
+func (w *flushTrackingResponseWriter) Write(p []byte) (int, error) {
+	return len(p), nil
+}
+
+func (w *flushTrackingResponseWriter) WriteHeader(int) {}
+
+func (w *flushTrackingResponseWriter) Flush() {
+	w.flushes++
+}
+
+func TestLoggingResponseWriterForwardsFlush(t *testing.T) {
+	inner := &flushTrackingResponseWriter{}
+	wrapped := &responseWriter{ResponseWriter: inner, status: http.StatusOK}
+	flusher, ok := http.ResponseWriter(wrapped).(http.Flusher)
+	if !ok {
+		t.Fatal("logging response writer does not implement http.Flusher")
+	}
+	flusher.Flush()
+	if inner.flushes != 1 {
+		t.Fatalf("underlying flushes = %d, want 1", inner.flushes)
+	}
+}
+
 func TestLoopbackHostHeader(t *testing.T) {
 	for _, host := range []string{"127.0.0.1:9191", "localhost:9191", "[::1]:9191", "127.0.0.1", "localhost", "::1"} {
 		if !isLoopbackHostHeader(host) {

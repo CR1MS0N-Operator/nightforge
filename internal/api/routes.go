@@ -27,8 +27,9 @@ func NewRouter(authToken string) http.Handler {
 	r.Use(hostOriginMiddleware)
 	r.Use(basicAuthMiddleware(authToken))
 
-	// Compress responses (built-in chi middleware).
-	r.Use(middleware.Compress(5, "application/json", "text/event-stream"))
+	// Compress JSON responses. Event streams stay uncompressed so every flush
+	// reaches the browser immediately instead of filling a compression buffer.
+	r.Use(middleware.Compress(5, "application/json"))
 
 	// API v1 routes.
 	r.Route("/api/v1", func(r chi.Router) {
