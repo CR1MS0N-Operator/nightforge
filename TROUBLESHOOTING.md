@@ -55,8 +55,15 @@ Wallpapers are read from `$NIGHTFORGE_WALLPAPER_DIR` (default
 ```bash
 go build ./cmd/harnessd/
 ./harnessd               # http://127.0.0.1:9191
-curl -s http://127.0.0.1:9191/api/v1/health
+curl -u operator http://127.0.0.1:9191/api/v1/health
 ```
+
+The first run creates `~/.config/tether/dashboard-token` (mode `0600`); enter
+its contents at curl's password prompt. A `401` means the credential is
+missing or wrong, a `403` with a loopback message means the `Host`/`Origin` or
+mutation CSRF check rejected the request, and startup failure with
+`refusing non-loopback listen_addr` means the configured address is not
+loopback-only.
 
 The health endpoint parses `$HOME/local-dashboard/logs/system-health.log` on
 each request. The served router has no `/metrics`, `/api/v1/routes`, or

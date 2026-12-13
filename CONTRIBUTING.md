@@ -2,11 +2,11 @@
 
 ## Scope
 
-NightForge is a single-operator workstation repository: desktop environment
-(Hyprland/Omarchy dotfiles), Podman container profiles, the
-`harnessd` monitoring dashboard, and the observability stack
-(`10-layer-stack/observability-stack/`). Keep changes conservative, evidence-based,
-and scoped to what the task asks for.
+NightForge is an operator-workstation repository intended for adopters to run
+in their own environments: desktop environment (Hyprland/Omarchy dotfiles),
+Podman container profiles, the `harnessd` monitoring dashboard, and the
+observability stack (`10-layer-stack/observability-stack/`). Keep changes
+conservative, evidence-based, and scoped to what the task asks for.
 
 ## Prerequisites
 
@@ -24,10 +24,12 @@ go vet ./...
 ./harnessd                # serves http://127.0.0.1:9191
 ```
 
-Verify:
+The first run generates `~/.config/tether/dashboard-token` (mode `0600`).
+Verify with user `operator`; omitting the password makes curl prompt for the
+token rather than exposing it in the command line:
 
 ```bash
-curl -s http://127.0.0.1:9191/api/v1/health
+curl -u operator http://127.0.0.1:9191/api/v1/health
 ```
 
 The daemon runs as a systemd user service on the workstation

@@ -16,18 +16,29 @@ Build the Go binary; no database or separate frontend build is required. Depends
 `nightforged` daemon. See [configuration](../internal/config/config.go) for the
 default address and JSON configuration file.
 
-- **Daemon:** `cmd/harnessd/main.go` — loads config and starts the served router
+- **Daemon:** `cmd/harnessd/main.go` — loads config, enforces a loopback
+  listen address, loads/creates the dashboard token, and starts the router
 - **Router:** `internal/api/routes.go` — `chi` router, API + SSE + static web
-  UI, CORS / request-logging / recovery middleware
+  UI, security-header / host-origin / basic-auth / CSRF / request-logging /
+  recovery middleware. CORS is deliberately not enabled
 - **Handlers:** `internal/api/handlers.go` — one function per endpoint
 - **Collector:** `internal/collector/` — health snapshots, ports, services,
   failures, proposals, gates, cost
-- **Frontend:** `web/index.html` — inline CSS/JS, embedded via `embed.go`
+- **Frontend:** `web/index.html` — embedded HTML plus local vendored assets,
+  embedded via `embed.go`; no runtime CDN dependency
 
 ### API
 
 The routes below are the ones the served router (`internal/api`) actually
 registers. The API has no `/api/v1/routes` endpoint.
+
+Every route, including static assets and SSE, requires HTTP Basic auth as
+user `operator` with the generated token in
+`~/.config/tether/dashboard-token`. Requests must use a loopback `Host`; when
+`Origin` is present it must match that exact loopback authority. `POST` and
+`DELETE` also require `X-Tether-Request: 1`. The router returns security
+headers including a self-only Content-Security-Policy and sends no CORS
+allow headers.
 
 | Endpoint | Returns |
 |----------|---------|
@@ -53,7 +64,7 @@ registers. The API has no `/api/v1/routes` endpoint.
 | `GET /api/v1/events` | SSE event stream |
 
 > **No `/metrics` endpoint is served.** `cmd/harnessd` builds
-> `internal/api.NewRouter()`, which registers no `/metrics` route, so a
+> `internal/api.NewRouter(token)`, which registers no `/metrics` route, so a
 > Prometheus scrape of `:9191/metrics` returns 404. That target was removed
 > from `prometheus.yml` on 2026-10-19 (bead `nightforge-aaj`). Registering
 > `/metrics` on the served router is a code change, still open.

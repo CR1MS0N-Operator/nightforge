@@ -100,7 +100,7 @@ Each profile contains only tools relevant to its purpose. Avoid tool hoarding.
 Never mount `$HOME` or `/`. Containers see only declared directories.
 
 ### Rootless by Default
-All profiles run as the image's non-root `operator` user through rootless Podman. The current CLI does not pass `--userns=keep-id`.
+All profiles run as the image's non-root `operator` user through rootless Podman. The image uses stable uid/gid 1000 and runtime commands pass `--userns=keep-id:uid=1000,gid=1000`, so files created in mounted workspaces belong to the calling host user rather than requiring world-writable directories.
 
 ### Package provenance
 Prefer official Arch repos where practical. The current `web` profile also installs Python packages, Go-built tools, an AUR helper during build, and GitHub sources; initial builds are therefore network-dependent.

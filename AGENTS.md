@@ -55,8 +55,8 @@ Execute in order, adapted to this repo:
 
 ```bash
 go build ./cmd/harnessd/
-./harnessd                       # 127.0.0.1:9191
-curl -s http://127.0.0.1:9191/api/v1/health
+./harnessd                       # 127.0.0.1:9191, generates ~/.config/tether/dashboard-token
+curl -u operator http://127.0.0.1:9191/api/v1/health  # prompts for the token
 systemctl --user status harnessd # deployed service
 ```
 
