@@ -63,6 +63,7 @@ var secretPaths = []struct {
 	{".docker/config.json", 0o600}, {".config/gh/hosts.yml", 0o600},
 	{".git-credentials", 0o600}, {".npmrc", 0o600}, {".pypirc", 0o600},
 	{".cargo/credentials.toml", 0o600}, {".config/rclone/rclone.conf", 0o600},
+	{".config/tether/dashboard-token", 0o600},
 	{".kube/config", 0o600}, {".config/bws/config", 0o600},
 	{".config/op/config", 0o600}, {".gnupg", 0o700}, {".ssh", 0o700},
 	{".password-store", 0o700}, {".local/share/keyrings", 0o700},
@@ -600,7 +601,7 @@ func checkLoopbackServices(e *Env, r *Result) {
 				fmt.Sprintf("Access-Control-Allow-Origin: %s for Origin https://evil.example", acao),
 				"allowlist only the local origins the UI uses")
 		}
-		if resp.StatusCode == http.StatusOK && ep.Name != "tether-harness" && ep.Name != "node-exporter" {
+		if resp.StatusCode == http.StatusOK && ep.Name != "node-exporter" {
 			r.add(SevLow, "Loopback service answers unauthenticated requests", ep.Name,
 				fmt.Sprintf("GET %s returned 200 without credentials", ep.URL),
 				"require auth on the service, or accept it as loopback-only exposure and document it")

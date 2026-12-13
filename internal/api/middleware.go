@@ -1,10 +1,15 @@
 package api
 
 import (
+	"crypto/subtle"
 	"log"
 	"net/http"
-	"net/url"
 	"time"
+)
+
+const (
+	basicAuthUsername = "operator"
+	csrfHeader        = "X-Tether-Request"
 )
 
 // loggingMiddleware logs method, path, status, and duration for each request.
@@ -17,39 +22,48 @@ func loggingMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// corsMiddleware echoes the request Origin only when it is a loopback origin
-// (127.0.0.1, localhost, ::1, any port): the embedded UI is same-origin and local
-// dev servers are loopback, while a remote website can never legitimately present
-// one. Without an allow header, cross-origin reads are blocked by the browser.
-func corsMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if origin := r.Header.Get("Origin"); isLoopbackOrigin(origin) {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-		}
-
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-
-		next.ServeHTTP(w, r)
-	})
+// basicAuthMiddleware requires the dashboard token for every route. Basic
+// auth is appropriate here because harnessd is loopback-only: browsers cache
+// the credential for the origin, while CLI clients can read the same token
+// from its owner-only file.
+func basicAuthMiddleware(token string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			username, password, ok := r.BasicAuth()
+			if !ok || !constantTimeEqual(username, basicAuthUsername) || !constantTimeEqual(password, token) {
+				w.Header().Set("WWW-Authenticate", `Basic realm="nightforge-harness", charset="UTF-8"`)
+				http.Error(w, "authentication required", http.StatusUnauthorized)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
-// isLoopbackOrigin reports whether origin's host is loopback.
-func isLoopbackOrigin(origin string) bool {
-	u, err := url.Parse(origin)
-	if err != nil {
+func constantTimeEqual(a, b string) bool {
+	if len(a) != len(b) {
 		return false
 	}
-	switch u.Hostname() {
-	case "localhost", "127.0.0.1", "::1":
-		return true
-	}
-	return false
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
+// csrfMiddleware requires a custom header for state-changing API requests.
+// Browsers cannot add that header cross-origin without a CORS preflight, and
+// harnessd does not enable CORS. This protects the cookieless basic-auth
+// session from forms or pages served by another local process.
+func csrfMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			next.ServeHTTP(w, r)
+			return
+		}
+		if r.Header.Get(csrfHeader) != "1" {
+			http.Error(w, "missing "+csrfHeader+" header", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // recoveryMiddleware catches panics in handlers and returns 500.

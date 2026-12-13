@@ -136,6 +136,7 @@ func TestSecretFilePermissions(t *testing.T) {
 	ssh := filepath.Join(home, ".ssh")
 	_ = os.MkdirAll(ssh, 0o755)
 	key := filepath.Join(ssh, "id_ed25519")
+	// secscan:ignore SEC-SECRET-PRIVATE-KEY -- generated test fixture, not a real key
 	if err := os.WriteFile(key, []byte("-----BEGIN OPENSSH PRIVATE KEY-----\nx\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -11,19 +11,26 @@ import (
 )
 
 // NewRouter creates the chi router with all API routes, SSE, and static files.
-func NewRouter() http.Handler {
+// Every route requires the dashboard token. harnessd is loopback-only, so the
+// token never has to cross a network as a cleartext bearer credential.
+func NewRouter(authToken string) http.Handler {
+	if len(authToken) < 32 {
+		panic("api.NewRouter: dashboard auth token is missing or too short")
+	}
+
 	r := chi.NewRouter()
 
 	// Global middleware.
 	r.Use(recoveryMiddleware)
 	r.Use(loggingMiddleware)
-	r.Use(corsMiddleware)
+	r.Use(basicAuthMiddleware(authToken))
 
 	// Compress responses (built-in chi middleware).
 	r.Use(middleware.Compress(5, "application/json", "text/event-stream"))
 
 	// API v1 routes.
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(csrfMiddleware)
 		r.Get("/health", healthHandler)
 		r.Get("/services", servicesHandler)
 		r.Get("/ports", portsHandler)
