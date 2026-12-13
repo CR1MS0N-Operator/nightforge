@@ -7,7 +7,7 @@ NOW=$(date -u +%Y%m%dT%H%M%SZ)
 TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 SNAPSHOT_NAME="${NOW}-${LABEL}"
 SNAPSHOT_PATH="${SNAPSHOT_DIR}/${SNAPSHOT_NAME}"
-LOG_FILE="${SNAPSHOT_DIR}/snapshot-log.json"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 mkdir -p "${SNAPSHOT_PATH}"
 
@@ -34,25 +34,6 @@ snapshot_file "${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/tokens/current.json
 snapshot_file "${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/cost/pi-costs.json" "data/pi-costs.json"
 snapshot_file "${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/failures/failures.json" "data/failures.json"
 
-python3 /dev/stdin "${TS}" "${LABEL}" "${SNAPSHOT_NAME}" "${SNAPSHOT_DIR}" << 'PYEOF'
-import json, sys, os
-
-ts, label, name, sdir = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-logfile = os.path.join(sdir, 'snapshot-log.json')
-
-log = {'snapshots': [], 'rollbacks': []}
-try:
-    with open(logfile) as f:
-        log = json.load(f)
-except (FileNotFoundError, json.JSONDecodeError):
-    pass
-
-log['snapshots'].append({'name': name, 'timestamp': ts, 'label': label, 'type': 'snapshot'})
-
-with open(logfile, 'w') as f:
-    json.dump(log, f, indent=2)
-
-print(f'Snapshot {name} recorded')
-PYEOF
+go -C "$REPO_ROOT" run ./cmd/harness-pipeline snapshot-log "$TS" "$LABEL" "$SNAPSHOT_NAME" "$SNAPSHOT_DIR"
 
 echo "Snapshot saved to ${SNAPSHOT_PATH}"
