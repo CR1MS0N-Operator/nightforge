@@ -620,6 +620,11 @@ func checkLoopbackServices(e *Env, r *Result) {
 				fmt.Sprintf("GET %s returned 200 without credentials", ep.URL),
 				"require authentication, or prevent other host users from reaching the service")
 		}
+		if authResp.StatusCode >= http.StatusInternalServerError {
+			r.add(SevLow, "Loopback service authentication probe is inconclusive", ep.Name,
+				fmt.Sprintf("GET %s returned %d without credentials", ep.URL, authResp.StatusCode),
+				"restore the service and re-run the audit; do not treat a server error as proof of authentication")
+		}
 	}
 	if reached == 0 {
 		r.skip("none of the probed loopback services are running")

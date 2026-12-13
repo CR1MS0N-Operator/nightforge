@@ -169,6 +169,31 @@ func TestLoopbackServicesProbesAuthenticationWithoutOrigin(t *testing.T) {
 	}
 }
 
+func TestLoopbackServicesFlagsServerErrorAsInconclusive(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") == "https://evil.example" {
+			http.Error(w, "origin rejected", http.StatusForbidden)
+			return
+		}
+		http.Error(w, "unhealthy", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	env := &Env{Opts: Options{Probe: []Endpoint{{Name: "test-service", URL: server.URL}}}}
+	var result Result
+	checkLoopbackServices(env, &result)
+
+	found := false
+	for _, finding := range result.Findings {
+		if finding.Title == "Loopback service authentication probe is inconclusive" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("503 probe did not produce an inconclusive finding: %#v", result.Findings)
+	}
+}
+
 func TestSecretFilePermissions(t *testing.T) {
 	home := t.TempDir()
 	ssh := filepath.Join(home, ".ssh")
