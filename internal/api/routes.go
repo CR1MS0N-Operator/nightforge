@@ -11,12 +11,16 @@ import (
 )
 
 // NewRouter creates the chi router with all API routes, SSE, and static files.
-func NewRouter() http.Handler {
+// listenAddr is the address the server binds; only loopback Host headers on its
+// port are accepted. token, when non-empty, lets clients that send
+// "Authorization: Bearer <token>" through from any host.
+func NewRouter(listenAddr, token string) http.Handler {
 	r := chi.NewRouter()
 
 	// Global middleware.
 	r.Use(recoveryMiddleware)
 	r.Use(loggingMiddleware)
+	r.Use(newAccessGuard(listenAddr, token).middleware)
 	r.Use(corsMiddleware)
 
 	// Compress responses (built-in chi middleware).
