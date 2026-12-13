@@ -1,5 +1,9 @@
 # Security Baseline — Host Firewall (iptables)
 
+> **Historical/reference material.** Do not apply these firewall commands as a
+> current baseline without comparing them with the active hardening runbook and
+> the host's actual firewall frontend. See the [documentation index](README.md).
+
 Last updated: 2026-02-12  
 Profile intent: **local-first / OPSEC-by-default** host baseline for NightForge.
 

@@ -1,5 +1,7 @@
 # NightForge Architecture
 
+[Documentation index](docs/README.md) · [Architecture guide](docs/guides/architecture-guide.md) · [Decision records](docs/adr/README.md) · [Roadmap](ROADMAP.md)
+
 NightForge is an Arch Linux workstation repository that operators can adopt
 in their own environments. It is not a multi-tenant service or standalone
 distribution. Its current operator-facing subsystems are workstation
@@ -373,6 +375,9 @@ approval gates — are implementation priorities, not present behavior.
 
 ## Design decisions
 
-See [docs/DECISIONS.md](docs/DECISIONS.md) for the historical rationale. When
-that file conflicts with the code or this architecture document, the code is
-the runtime truth and the decision record should be amended deliberately.
+See [docs/adr/README.md](docs/adr/README.md) for structured current decision
+records and [docs/DECISIONS.md](docs/DECISIONS.md) for the older narrative
+rationale. The [architecture guide](docs/guides/architecture-guide.md) adds
+system-context, repository-map, and engagement-dataflow diagrams. When prose
+conflicts with the code, the code is the runtime truth and the decision record
+should be amended deliberately.

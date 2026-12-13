@@ -1,21 +1,33 @@
-# Screenshot System
+# Screenshot and recording system
 
-NightForge uses Omarchy's capture commands on Hyprland. Screenshots and
-recordings go through `omarchy-capture-*`; annotation remains available with
-`swappy` when a manual edit pass is needed.
+NightForge uses Omarchy's capture tooling on Hyprland for screenshots and
+screen recordings. Exact keyboard bindings are intentionally not duplicated in
+this public documentation: use Omarchy's live keybinding list on the
+workstation when needed.
 
-## Quick Reference
+```bash
+omarchy menu keybindings --print
+```
 
-| Key | Mode | Use |
-|-----|------|-----|
-| `Print` | Screenshot | Default Omarchy screenshot flow |
-| `Super+Ctrl+Alt+C` | Screenshot | Explicit capture binding |
-| `Alt+Print` | Screen recording | Start/stop recording |
-| `Super+CTRL+C` | Capture menu | Choose capture mode |
-| `Super+Print` | Color picker | Pick a color from the screen |
+## Capture workflow
 
-## OPSEC
+1. Prepare a clean workspace before capturing anything.
+2. Use Omarchy's capture menu or capture commands for the screenshot/recording.
+3. Store raw captures outside the repository.
+4. Review every frame for operational detail.
+5. Redact or crop with the operator's annotation tool of choice before sharing.
 
-Before sharing screenshots, blur or crop sensitive terminal output, hostnames,
-IPs, and client identifiers. `swappy` remains the annotation tool for manual
-redaction passes.
+## OPSEC review checklist
+
+Treat all of the following as sensitive until reviewed:
+
+- hostnames, usernames, shell prompts, and machine-specific paths;
+- network addresses, VPN state, interface names, and routing details;
+- tokens, cookies, API keys, command-line secrets, and environment output;
+- client, employer, target, or engagement identifiers;
+- browser tabs, bookmarks, history, downloads, notifications, and open notes;
+- terminal scrollback and command history;
+- exact operator-specific key bindings or muscle-memory workflows.
+
+Small text is not redaction. If a frame is uncertain, blur it, crop it, or cut
+it. For the planned public demo, follow [DEMO-PLAN.md](DEMO-PLAN.md).

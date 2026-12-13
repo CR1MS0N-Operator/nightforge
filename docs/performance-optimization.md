@@ -1,5 +1,9 @@
 # Performance & Network Optimization
 
+> **Historical/reference material.** Measurements and service names reflect the
+> host when written, not a guaranteed current workstation. Re-measure before
+> applying any tuning. See the [documentation index](README.md).
+
 This document captures safe, incremental tuning steps for NightForge. Each change is optional and should be applied only after testing.
 
 ## Baseline (2026-02-10)

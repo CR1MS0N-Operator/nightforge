@@ -32,9 +32,9 @@ second deploy script.
 
 NightForge ships a user theme at
 `~/.config/omarchy/themes/nightforge/colors.toml` (source:
-`dotfiles/omarchy-user/`). Select it with `omarchy-theme-set nightforge` (or
-the Omarchy theme menu, `Super+Ctrl+Space`). Omarchy regenerates app themes
-from the palette; restart apps if they cached colors.
+`dotfiles/omarchy-user/`). Select it with `omarchy-theme-set nightforge` or
+through Omarchy's theme menu. Omarchy regenerates app themes from the palette;
+restart apps if they cached colors.
 
 ## Wallpaper rotation
 

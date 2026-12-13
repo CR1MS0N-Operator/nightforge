@@ -7,7 +7,7 @@ Context-aware terminal startup system providing instant operational intelligence
 
 ## Architecture
 ```
-Terminal Launch → Zsh → P10k Instant Prompt → operator-init.sh
+Terminal Launch → Zsh/Starship startup → operator-init.sh
     ↓
 Random Banner → Fastfetch → Modules → Ready
 ```

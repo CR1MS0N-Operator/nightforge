@@ -1,43 +1,75 @@
-# Container & VM Network Security
+# Container and VM network security
 
-## Network Isolation Strategy
+This document records the security model for container and VM networks. It is
+a reference, not an automatic firewall configuration. Inspect the host before
+writing rules, and keep live network details out of the public repository.
 
-### Container Network (Podman)
-- **Subnet:** 10.88.0.0/16
-- **Gateway:** 10.88.0.1
-- **Purpose:** Isolated container networking
+## Current container boundary
 
-### VM Network (KVM/libvirt)
-- **Subnet:** 192.168.122.0/24
-- **Purpose:** Virtual machine networking
+NightForge container profiles run through rootless Podman:
 
-## Firewall Rules
+- the runtime uses bridge networking;
+- the image process runs as the non-root `operator` user;
+- only the caller-selected `WORK_DIR` is mounted at `/work:z`;
+- the runtime adds `NET_RAW` and `NET_ADMIN` because several security tools
+  need raw socket or interface control behavior;
+- no container profile is started automatically by the repository.
 
-### Container Rules
+The actual bridge subnet is host/tooling state. Inspect it locally instead of
+copying a network value into public documentation:
+
 ```bash
-# Allow container outbound traffic
-sudo ufw allow out from 10.88.0.0/16 comment 'Podman containers outbound'
-
-# Allow container-to-container communication
-sudo ufw allow from 10.88.0.0/16 to 10.88.0.0/16 comment 'Container inter-communication'
+podman network inspect podman
 ```
 
-### VM Rules
+## VM networks
+
+VM networking belongs to the host virtualization stack, not to NightForge's
+container profiles. Inspect the active libvirt network locally before writing
+firewall rules:
+
 ```bash
-# Allow KVM/libvirt network
-sudo ufw allow from 192.168.122.0/24 comment 'KVM/libvirt network'
-sudo ufw allow out from 192.168.122.0/24 comment 'KVM outbound'
+virsh net-list --all
+virsh net-dumpxml <network-name>
 ```
 
-## Security Principles
-- ✅ Containers can reach internet (for updates/tools)
-- ✅ Containers can communicate with each other
-- ❌ External networks cannot initiate connections to containers
-- ❌ Host is protected from container breakout
+Do not publish the resulting host-specific subnet or interface details in this
+repository.
 
-## DNS Configuration
-Containers use public DNS servers for reliability:
-- Primary: 1.1.1.1 (Cloudflare)
-- Secondary: 8.8.8.8 (Google)
+## Firewall rule shape
 
-Configuration: `/etc/containers/containers.conf`
+If the operator chooses to document or automate rules locally, derive the
+subnets from the host rather than copying a public example. Express the intent
+first, then translate it into the host's actual firewall frontend:
+
+```text
+PODMAN_SUBNET = subnet reported by podman network inspect
+VM_SUBNET       = subnet reported by virsh net-dumpxml
+
+allow outbound traffic from PODMAN_SUBNET
+allow traffic within PODMAN_SUBNET
+allow VM_SUBNET traffic only when the VM network requires it
+allow outbound traffic from VM_SUBNET
+```
+
+Review effective rule ordering, NAT behavior, interface names, and the exact
+firewall syntax before applying anything. Do not paste these intent statements
+into a shell as commands.
+
+## Security principles
+
+- Containers may need outbound network access for package installation and
+  approved reconnaissance workflows.
+- Containers should not receive broad host filesystem access.
+- External networks should not initiate connections to container or VM services
+  unless the operator explicitly exposes a per-engagement service.
+- Per-engagement listeners should be documented in local engagement notes and
+  shut down when the engagement ends.
+- Public documentation should describe the boundary, not the live network map.
+
+## DNS
+
+Container DNS behavior is inherited from the host/container runtime unless the
+operator configures otherwise. Review `/etc/containers/containers.conf` and
+local resolver state on the workstation before changing it. Do not commit
+host-specific resolver configuration to this repository.
