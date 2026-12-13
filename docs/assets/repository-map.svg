@@ -92,6 +92,9 @@
   <line x1="1035" y1="640" x2="1035" y2="682" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="6,5" marker-end="url(#arrow)"/>
   <line x1="1035" y1="682" x2="165" y2="682" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="6,5" marker-end="url(#arrow)"/>
   <line x1="165" y1="682" x2="165" y2="640" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="6,5" marker-end="url(#arrow)"/>
+  <rect x="284" y="338" width="76" height="16" rx="3" fill="#020617" opacity="0.94"/>
+  <rect x="574" y="338" width="84" height="16" rx="3" fill="#020617" opacity="0.94"/>
+  <rect x="864" y="338" width="104" height="16" rx="3" fill="#020617" opacity="0.94"/>
   <text x="286" y="350" fill="#22d3ee" font-size="8">deploys config</text>
   <text x="576" y="350" fill="#34d399" font-size="8">writes artifacts</text>
   <text x="866" y="350" fill="#fbbf24" font-size="8">reads local evidence</text>
