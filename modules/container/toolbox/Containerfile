@@ -19,8 +19,10 @@ RUN pacman -Sy --noconfirm --needed archlinux-keyring && \
     pacman -Scc --noconfirm && \
     rm -f /tmp/packages.txt
 
-# Non-root runtime user (rootless-friendly)
-RUN useradd -m -s /bin/bash operator && \
+# Non-root runtime user (rootless-friendly). The uid/gid are stable because
+# containerctl maps the host caller onto them with keep-id.
+RUN groupadd -g 1000 operator && \
+    useradd -m -u 1000 -g 1000 -s /bin/bash operator && \
     touch /home/operator/.bashrc && \
     chown -R operator:operator /home/operator
 

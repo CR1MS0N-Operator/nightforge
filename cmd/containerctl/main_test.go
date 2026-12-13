@@ -44,6 +44,21 @@ func TestImageNameUsesVersion(t *testing.T) {
 	}
 }
 
+func TestRunPodmanArgsMapsCallerToOperator(t *testing.T) {
+	args := runPodmanArgs("web", "localhost/offsec-web:0.1.0", "/home/operator/engage/example")
+	assertContains := func(want string) {
+		t.Helper()
+		for _, got := range args {
+			if got == want {
+				return
+			}
+		}
+		t.Fatalf("run args %v lack %q", args, want)
+	}
+	assertContains("--userns=keep-id:uid=1000,gid=1000")
+	assertContains("/home/operator/engage/example:/work:z")
+}
+
 func TestRepoRootFindsModulesContainer(t *testing.T) {
 	// From a nested temp dir with no repo markers, repoRoot must fail
 	// cleanly rather than panic; NIGHTFORGE_ROOT bypasses the search.
