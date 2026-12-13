@@ -131,11 +131,16 @@ func (a *digestAuthenticator) validateNonce(nonce string, now time.Time) (valid,
 		return false, false
 	}
 	payload := parts[0] + "." + parts[1]
+	unixSeconds, timestampErr := strconv.ParseInt(parts[0], 10, 64)
 	if !constantTimeEqual(parts[2], a.nonceSignature(payload)) {
-		return false, false
+		// A well-formed nonce with a bad signature is most often one issued by
+		// the previous harnessd process. Telling the browser it is stale lets it
+		// transparently recompute against a fresh nonce. This exposes nothing:
+		// digest responses are proofs, not the reusable token, and a proof minted
+		// for the old process remains useless here.
+		return false, timestampErr == nil
 	}
-	unixSeconds, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
+	if timestampErr != nil {
 		return false, false
 	}
 	age := now.Sub(time.Unix(unixSeconds, 0))

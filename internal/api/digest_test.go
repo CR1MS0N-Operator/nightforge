@@ -65,8 +65,8 @@ func TestDigestAuthRejectsNonceFromAnotherProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	ok, stale := verifyTestDigestRequest(authenticator, http.MethodGet, "/api/v1/config", middlewareTestToken, foreignNonce)
-	if ok || stale {
-		t.Fatalf("foreign nonce accepted (ok=%v stale=%v)", ok, stale)
+	if ok || !stale {
+		t.Fatalf("foreign nonce result ok=%v stale=%v, want ok=false stale=true", ok, stale)
 	}
 }
 

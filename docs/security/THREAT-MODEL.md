@@ -101,7 +101,8 @@ implement must fail closed.
   of the token as user `operator` on every route, including static assets and
   SSE. Nonces are signed with an ephemeral per-process key, so a replacement
   listener cannot mint one or reuse a nonce issued by a previous harnessd
-  process.
+  process. Restart-invalidated proofs are answered as stale so browsers
+  recompute against a fresh nonce instead of prompting again.
 - `internal/api.csrfMiddleware` requires `X-Tether-Request: 1` for methods
   other than GET, HEAD, and OPTIONS. CORS is deliberately absent.
 - `internal/api.securityHeadersMiddleware` sets a self-only CSP,

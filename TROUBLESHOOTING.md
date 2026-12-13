@@ -59,9 +59,12 @@ curl --digest -u operator http://127.0.0.1:9191/api/v1/health
 ```
 
 The first run creates `~/.config/tether/dashboard-token` (mode `0600`); enter
-its contents at curl's password prompt. A `401` means the credential is
-missing or wrong, a `403` with a loopback message means the `Host`/`Origin` or
-mutation CSRF check rejected the request, and startup failure with
+its contents at curl's password prompt. A browser may briefly retry digest
+authentication after a daemon restart, but a restart alone should not require
+another login. A persistent `401` means the credential is missing or wrong or
+the browser lacks SHA-256 Digest support; a `403` with a loopback message
+means the `Host`/`Origin` or mutation CSRF check rejected the request, and
+startup failure with
 `refusing non-loopback listen_addr` means the configured address is not
 loopback-only.
 

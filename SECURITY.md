@@ -56,10 +56,12 @@ vulnerabilities.
   reusable token itself, so a process that temporarily occupies the loopback
   port cannot harvest the token from a browser's cached credentials. Digest
   nonces are signed with an ephemeral per-process key, so a proof captured by
-  a replacement listener is useless after `harnessd` restarts. On first start,
-  `harnessd` generates a 256-bit token in
-  `~/.config/tether/dashboard-token`; the file is mode `0600`, its parent is
-  mode `0700`, and the token is never written to logs. If the file is found
+  a replacement listener is useless after `harnessd` restarts. A restart does
+  not by itself require another login: the browser is told the proof is stale
+  and transparently recomputes one against a fresh nonce. On first start,
+  `harnessd` generates a 256-bit token in `~/.config/tether/dashboard-token`;
+  the file is mode `0600`, its parent mode `0700`, and the token is never
+  written to logs. If the file is found
   group- or world-readable, `harnessd` rotates it before use because another
   local user may already have copied it.
 - Requests must use a loopback `Host` (`127.0.0.1`, `localhost`, or `::1`).
