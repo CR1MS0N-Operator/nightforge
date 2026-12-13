@@ -608,6 +608,9 @@ func checkLoopbackServices(e *Env, r *Result) {
 		authResp, err := client.Do(authReq)
 		if err != nil {
 			r.evidence("%s no-origin auth probe unreachable after CORS probe (%s)", ep.Name, ep.URL)
+			r.add(SevLow, "Loopback service authentication probe failed", ep.Name,
+				fmt.Sprintf("GET %s without Origin failed after the CORS probe succeeded: %v", ep.URL, err),
+				"re-run the audit when the local service is stable; do not treat partial evidence as authenticated")
 			continue
 		}
 		r.evidence("%s no-origin %s -> %d", ep.Name, ep.URL, authResp.StatusCode)
