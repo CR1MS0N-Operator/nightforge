@@ -41,11 +41,20 @@ The daemon runs as a systemd user service on the workstation
 
 ## Documentation Conventions
 
+- Start with the [documentation index](docs/README.md); it defines canonical,
+  current, legacy, and historical material.
+- Significant architectural decisions belong in `docs/adr/`; keep
+  `docs/DECISIONS.md` as the older narrative log.
+- Forward-looking work belongs in the root `ROADMAP.md`, scoped to what this
+  repository can own.
 - **Plans** live in `docs/plans/<slug>.md` (approved implementation plans)
 - **Solutions** live in `docs/solutions/<category>/<slug>.md` and
   cross-reference their plan
 - Update `README.md` / `ARCHITECTURE.md` whenever structure changes; docs
   must match actual code and config
+- Follow the public-repository OPSEC policy: no secrets, live hostnames,
+  internal addresses, engagement details, or exact operator-specific key
+  bindings in docs
 - The universal template at
   `$HOME/Documents/ai-lab-vault/50-Exports/templates/repo-docs-template.md`
   is guidance only — keep docs project-specific and concise, no boilerplate

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" font-family="JetBrains Mono, monospace" role="img" aria-label="NIGHTFORGE ENGAGEMENT DATAFLOW">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrowCrimson" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#f43f5e"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="700" fill="#020617"/>
+  <rect width="1200" height="700" fill="url(#grid)"/>
+  <text x="56" y="58" fill="#f43f5e" font-size="18" font-weight="700" letter-spacing="1.2">NIGHTFORGE ENGAGEMENT DATAFLOW</text>
+  <text x="56" y="80" fill="#64748b" font-size="11">Workspace creation, container execution, evidence boundaries, and audit loop</text>
+  <rect x="55" y="135" width="210" height="126" rx="9" fill="rgba(15,23,42,0.72)" stroke="#22d3ee" stroke-width="1.5"/>
+  <text x="71" y="161" fill="#22d3ee" font-size="12" font-weight="700">1 · INITIALIZE</text>
+  <text x="71" y="184" fill="#e2e8f0" font-size="9">init-engagement.sh</text>
+  <text x="71" y="201" fill="#e2e8f0" font-size="9">&lt;name&gt; &lt;target&gt;</text>
+  <text x="71" y="218" fill="#e2e8f0" font-size="9">metadata + notes template</text>
+  <text x="71" y="235" fill="#e2e8f0" font-size="9">current symlink updated</text>
+  <rect x="315" y="135" width="230" height="166" rx="9" fill="rgba(15,23,42,0.72)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="331" y="161" fill="#34d399" font-size="12" font-weight="700">2 · STANDARD ROOTS</text>
+  <text x="331" y="184" fill="#e2e8f0" font-size="9">~/engage/&lt;name&gt;</text>
+  <text x="331" y="201" fill="#e2e8f0" font-size="9">~/loot/&lt;name&gt; (0700)</text>
+  <text x="331" y="218" fill="#e2e8f0" font-size="9">~/notes/&lt;name&gt;</text>
+  <text x="331" y="235" fill="#e2e8f0" font-size="9">~/exploitdev/&lt;name&gt;</text>
+  <text x="331" y="252" fill="#e2e8f0" font-size="9"></text>
+  <text x="331" y="269" fill="#e2e8f0" font-size="9">compatibility links inside</text>
+  <text x="331" y="286" fill="#e2e8f0" font-size="9">the engagement directory</text>
+  <rect x="595" y="135" width="225" height="126" rx="9" fill="rgba(15,23,42,0.72)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="611" y="161" fill="#a78bfa" font-size="12" font-weight="700">3 · ENTER WORKSPACE</text>
+  <text x="611" y="184" fill="#e2e8f0" font-size="9">tmux-engage.sh &lt;name&gt;</text>
+  <text x="611" y="201" fill="#e2e8f0" font-size="9">eng-&lt;name&gt; session</text>
+  <text x="611" y="218" fill="#e2e8f0" font-size="9">recon · loot · notes</text>
+  <text x="611" y="235" fill="#e2e8f0" font-size="9">exploitdev · server</text>
+  <rect x="870" y="135" width="270" height="126" rx="9" fill="rgba(15,23,42,0.72)" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="886" y="161" fill="#fbbf24" font-size="12" font-weight="700">4 · SELECT TOOLCHAIN</text>
+  <text x="886" y="184" fill="#e2e8f0" font-size="9">container.sh run web|re|ad</text>
+  <text x="886" y="201" fill="#e2e8f0" font-size="9">rootless Podman</text>
+  <text x="886" y="218" fill="#e2e8f0" font-size="9">non-root operator user</text>
+  <text x="886" y="235" fill="#e2e8f0" font-size="9">bridge network</text>
+  <line x1="265" y1="198" x2="315" y2="198" stroke="#22d3ee" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="545" y1="198" x2="595" y2="198" stroke="#34d399" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="820" y1="198" x2="870" y2="198" stroke="#a78bfa" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <rect x="315" y="405" width="230" height="120" rx="9" fill="rgba(15,23,42,0.72)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="331" y="431" fill="#34d399" font-size="12" font-weight="700">HOST WORKSPACE</text>
+  <text x="331" y="454" fill="#e2e8f0" font-size="9">operator edits + notes</text>
+  <text x="331" y="471" fill="#e2e8f0" font-size="9">scan output + reports</text>
+  <text x="331" y="488" fill="#e2e8f0" font-size="9">selected directory shared</text>
+  <text x="331" y="505" fill="#e2e8f0" font-size="9">only when explicitly run</text>
+  <rect x="595" y="405" width="225" height="120" rx="9" fill="rgba(15,23,42,0.72)" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="611" y="431" fill="#fbbf24" font-size="12" font-weight="700">CONTAINER BOUNDARY</text>
+  <text x="611" y="454" fill="#e2e8f0" font-size="9">&lt;caller dir&gt; → /work:z</text>
+  <text x="611" y="471" fill="#e2e8f0" font-size="9">no automatic five-root mount</text>
+  <text x="611" y="488" fill="#e2e8f0" font-size="9">NET_RAW + NET_ADMIN only</text>
+  <text x="611" y="505" fill="#e2e8f0" font-size="9">export/import for offline use</text>
+  <rect x="870" y="405" width="270" height="120" rx="9" fill="rgba(15,23,42,0.72)" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="7,4"/>
+  <text x="886" y="431" fill="#fb7185" font-size="12" font-weight="700">OWNER-ONLY EVIDENCE</text>
+  <text x="886" y="454" fill="#e2e8f0" font-size="9">loot + audit output + telemetry</text>
+  <text x="886" y="471" fill="#e2e8f0" font-size="9">never committed to git</text>
+  <text x="886" y="488" fill="#e2e8f0" font-size="9">sanitize screenshots/video</text>
+  <text x="886" y="505" fill="#e2e8f0" font-size="9">review before sharing</text>
+  <line x1="1005" y1="261" x2="1005" y2="405" stroke="#fbbf24" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="707" y1="261" x2="707" y2="405" stroke="#a78bfa" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="430" y1="301" x2="430" y2="405" stroke="#34d399" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="545" y1="465" x2="595" y2="465" stroke="#34d399" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <line x1="820" y1="465" x2="870" y2="465" stroke="#fb7185" stroke-width="1.4" marker-end="url(#arrowCrimson)"/>
+  <text x="570" y="390" fill="#34d399" font-size="8" text-anchor="middle">selected as WORK_DIR</text>
+  <text x="845" y="390" fill="#fb7185" font-size="8" text-anchor="middle">artifacts stay outside repo</text>
+  <rect x="55" y="405" width="210" height="120" rx="9" fill="rgba(15,23,42,0.72)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="71" y="431" fill="#a78bfa" font-size="12" font-weight="700">5 · REVIEW + HARDEN</text>
+  <text x="71" y="454" fill="#e2e8f0" font-size="9">auditctl / local-agent-audit</text>
+  <text x="71" y="471" fill="#e2e8f0" font-size="9">baseline diff + provenance</text>
+  <text x="71" y="488" fill="#e2e8f0" font-size="9">manual root-only review</text>
+  <text x="71" y="505" fill="#e2e8f0" font-size="9">no automatic hardening</text>
+  <line x1="315" y1="465" x2="265" y2="465" stroke="#a78bfa" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="1005" y="553" fill="#fb7185" font-size="9" font-weight="700" text-anchor="middle">OPSEC boundary</text>
+  <text x="600" y="620" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle">Generated evidence is useful because it is local, owner-only, and reviewable.</text>
+  <text x="600" y="638" fill="#64748b" font-size="9" text-anchor="middle">Use example targets in docs and recordings; real engagement details never enter the public repository.</text>
+  <text x="56" y="676" fill="#475569" font-size="9">NightForge documentation suite · engagement dataflow · 2026-12-13</text>
+</svg>

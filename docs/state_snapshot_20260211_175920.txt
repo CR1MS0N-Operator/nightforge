@@ -1,3 +1,6 @@
+HISTORICAL POINT-IN-TIME HOST STATE — not current installation, service, or
+runtime truth. See docs/README.md for canonical current documentation.
+
 === DATE ===
 2026-02-11T17:59:20-08:00
 

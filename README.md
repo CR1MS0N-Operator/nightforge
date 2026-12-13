@@ -16,7 +16,7 @@ workflows.
 
 `Arch Linux` `Omarchy` `Podman` `Go` `Rust`
 
-[Installation](docs/INSTALL.md) · [Architecture](ARCHITECTURE.md) · [Technical reference](docs/REFERENCE.md) · [CI](https://github.com/CR1MS0N-Operator/nightforge/actions)
+[Documentation](docs/README.md) · [Installation](docs/INSTALL.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [CI](https://github.com/CR1MS0N-Operator/nightforge/actions)
 
 ## The workstation
 
@@ -115,6 +115,7 @@ OTel services are not part of the current stack.
 
 ## Below the surface
 
+- **[Documentation index](docs/README.md)** — the in-repo wiki: canonical docs, guides, ADRs, roadmap, diagrams, and historical-material labels.
 - **[Technical reference](docs/REFERENCE.md)** — harnessd API, data layout, pipelines, container behavior, and historical benchmarks.
 - **[Architecture](ARCHITECTURE.md)** — Current system design, including legacy and experimental components clearly marked.
 - **[Troubleshooting](TROUBLESHOOTING.md)** — Desktop, containers, terminal, theming, and network issues.

@@ -12,34 +12,35 @@ Rootless Podman container profiles for offensive security workflows. Each profil
 
 ```
 toolbox (base)
-├── ad-profile    → Active Directory engagement tooling
-├── re-profile    → Reverse engineering & vuln research
-└── web-profile   → Web recon & enumeration
+├── ad    → Active Directory engagement tooling
+├── re    → Reverse engineering & vuln research
+└── web   → Web recon & enumeration
 ```
 
-### toolbox (Base Layer)
+### toolbox (base layer)
 - Minimal Arch Linux with core CLI utilities
-- Python 3.14 runtime for all profiles
-- Network utilities, git, tmux, neovim
-- Size: ~1.1 GB
+- Python runtime shared by the derived profiles
+- Network utilities, git, tmux, neovim, ripgrep/fd/fzf/bat/zoxide/yazi/jq
+- Inspect local image sizes with `./modules/container/scripts/container.sh list`;
+  sizes change with Arch package updates
 
-### ad-profile
+### ad
 - **Purpose**: Enterprise AD engagements, Kerberos abuse, LDAP interrogation
-- **Key Tools**: Impacket, Kerberos (krb5), Samba, LDAP utils
-- **Size**: ~1.3 GB
-- **Use case**: Domain enumeration, credential attacks, lateral movement
+- **Key tools**: Impacket, Kerberos (krb5), Samba, LDAP utilities, DNS utilities
+- **Use case**: Domain enumeration, credential attacks, lateral-movement preparation
 
-### re-profile  
+### re
 - **Purpose**: Binary analysis, vulnerability research, exploit development
-- **Key Tools**: radare2, GDB, pwntools, ROPgadget, capstone, unicorn
-- **Size**: ~1.8 GB
-- **Use case**: Reverse engineering, ROP chain building, binary exploitation
+- **Key tools**: radare2, GDB, binutils, strace/ltrace, pwntools, ROPgadget,
+  capstone, unicorn, one_gadget
+- **Use case**: Reverse engineering, ROP-chain building, binary exploitation
 
-### web-profile
+### web
 - **Purpose**: Web reconnaissance, service enumeration, HTTP tooling
-- **Key Tools**: nmap, masscan, gobuster, httpx, requests
-- **Size**: ~1.1 GB
-- **Use case**: External attack surface mapping, web app discovery
+- **Key tools**: nmap, rustscan, amass, naabu, httpx, dnsx, ffuf, webanalyze,
+  gitleaks, cloud_enum, requests
+- **Use case**: External attack-surface mapping, web application discovery,
+  and scoped recon pipelines
 
 ## Directory Contract
 
@@ -131,15 +132,18 @@ Arch base images have `gcc-libs` → `libgcc` transition issues. Fixed by:
 
 ### Python 3.14 Compatibility
 Some packages (e.g., `ropper`) have deprecated `ast.Str` usage. Use maintained alternatives:
-- ✅ ROPgadget (instead of ropper)
-- ✅ Modern Impacket builds
+- ROPgadget (instead of ropper)
+- Modern Impacket builds
 
-### AUR Tools
-Tools like `ffuf` and `naabu` are AUR-only. Use official alternatives:
-- `ffuf` → `gobuster` (or manual install)
-- `naabu` → `masscan` + `nmap`
+### Non-repository tool provenance
+The `web` profile does not rely only on Arch packages: it installs Python
+packages, Go-built tools, an AUR helper during the build, and GitHub sources.
+Treat initial builds as network-dependent supply-chain operations. Review the
+Containerfile before building, prefer pinned versions when a supply-chain
+requirement justifies the maintenance cost, and use export/import for offline
+transfer after a trusted build exists.
 
 ## See Also
 - [CONTAINER-QUICKREF.md](CONTAINER-QUICKREF.md) - Command reference
-- [ROADMAP.md](ROADMAP.md) - Development phases
+- [ROADMAP.md](../ROADMAP.md) - Forward-looking repository roadmap
 - [DECISIONS.md](DECISIONS.md) - Architectural choices
