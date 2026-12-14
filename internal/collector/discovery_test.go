@@ -1,6 +1,8 @@
 package collector
 
-import "testing"
+import (
+	"testing"
+)
 
 // TestDefaultLangfuseEndpointIsCanonical guards the 2026-10-19 fix
 // (bead nightforge-aaj): discovery must probe the canonical Langfuse on

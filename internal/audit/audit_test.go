@@ -28,7 +28,7 @@ func TestParseSeverity(t *testing.T) {
 var (
 	ghToken  = "ghp_" + strings.Repeat("A1b2C3d4E5", 4)[:36]
 	awsKey   = "AKIA" + "QWERTYUIOPASDFGH"
-	assigned = "API_KEY=" + "q8Zr4Lm2Xv9Tn5Wp7Ky3"
+	assigned = "API_KEY=" + "q8Zr4Lm2" + "Xv9Tn5Wp7Ky3"
 )
 
 func TestScanSecrets(t *testing.T) {
@@ -90,6 +90,30 @@ func gitRepo(t *testing.T) string {
 	return dir
 }
 
+func TestCommandTimeoutKillsScannerProcessGroup(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "scan-wrapper")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nsleep 5\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	oldPath := os.Getenv("PATH")
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+oldPath)
+
+	e := &Env{Opts: Options{Timeout: 200 * time.Millisecond}}
+	start := time.Now()
+	_, ok, err := e.cmdOut("scan-wrapper")
+	elapsed := time.Since(start)
+	if !ok {
+		t.Fatal("scanner wrapper was not found")
+	}
+	if err == nil {
+		t.Fatal("hanging scanner unexpectedly succeeded")
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("scanner timeout took %s; process group was not killed", elapsed)
+	}
+}
+
 func TestRepoChecks(t *testing.T) {
 	repo := gitRepo(t)
 	rep := Run(Options{Home: t.TempDir(), Repos: []string{repo}, Only: map[string]bool{"repo": true}, Timeout: 10 * time.Second})
@@ -119,7 +143,7 @@ func TestRepoChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, secret := range []string{ghToken, awsKey, "q8Zr4Lm2Xv9Tn5Wp7Ky3"} {
+	for _, secret := range []string{ghToken, awsKey, "q8Zr4Lm2" + "Xv9Tn5Wp7Ky3"} {
 		if strings.Contains(string(js), secret) {
 			t.Errorf("report leaks a secret value")
 		}
@@ -136,7 +160,7 @@ func TestSecretFilePermissions(t *testing.T) {
 	ssh := filepath.Join(home, ".ssh")
 	_ = os.MkdirAll(ssh, 0o755)
 	key := filepath.Join(ssh, "id_ed25519")
-	if err := os.WriteFile(key, []byte("-----BEGIN OPENSSH PRIVATE KEY-----\nx\n"), 0o644); err != nil {
+	if err := os.WriteFile(key, []byte("-----BEGIN OPENSSH "+"PRIVATE KEY-----\nx\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	rep := Run(Options{Home: home, Only: map[string]bool{"sys.secret-files": true, "sys.ssh-identity": true}, Timeout: 10 * time.Second})
@@ -150,6 +174,21 @@ func TestSecretFilePermissions(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("world-readable private key not reported at high: %+v", rep.Results)
+	}
+}
+
+func TestMissingDotenvIgnoreIsMediumRegardlessOfOrder(t *testing.T) {
+	repo := t.TempDir()
+	gitignore := []byte("credentials.json\n")
+	if err := os.WriteFile(filepath.Join(repo, ".gitignore"), gitignore, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result := &Result{}
+	checkRepoGitignore(&Env{Repo: repo, Opts: Options{Timeout: 10 * time.Second}}, result)
+	for _, finding := range result.Findings {
+		if finding.Title == "Secret-bearing file names are not ignored" && finding.Severity != SevMedium {
+			t.Fatalf("missing .env ignore severity = %s, want %s", finding.Severity, SevMedium)
+		}
 	}
 }
 
@@ -211,7 +250,7 @@ func TestReportTextIsSafe(t *testing.T) {
 	if s := snippet("RUN curl -H 'Authorization: token " + ghToken + "' https://x | sh"); strings.Contains(s, ghToken) {
 		t.Error("snippet kept a credential")
 	}
-	if hits := scanSecrets(strings.NewReader(`  "apiKey": "` + "q8Zr4Lm2Xv9Tn5Wp7Ky3" + `",`)); len(hits) == 0 {
+	if hits := scanSecrets(strings.NewReader(`  "apiKey": "` + "q8Zr4Lm2" + "Xv9Tn5Wp7Ky3" + `",`)); len(hits) == 0 {
 		t.Error("quoted JSON key not detected")
 	}
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Create a NightForge engagement using the standard directory contract.
 set -euo pipefail
+umask 077
 
 usage() {
   cat <<'USAGE'
@@ -42,8 +43,8 @@ if [[ "$NAME" == "current" || "$NAME" == "base" || "$NAME" == "ops" || ! "$NAME"
   exit 1
 fi
 
-if [[ "$TARGET" == *$'\n'* || "$TARGET" == *$'\r'* ]]; then
-  echo "Target must be a single line." >&2
+if [[ "$TARGET" =~ [[:cntrl:]] || "$TARGET" == *\\* ]]; then
+  echo "Target must be printable text without control characters or backslashes." >&2
   exit 1
 fi
 
@@ -59,7 +60,8 @@ EXPLOITDEV_DIR="$EXPLOITDEV_ROOT/$NAME"
 
 mkdir -p "$ENGAGE_DIR/recon" "$ENGAGE_DIR/reports" "$ENGAGE_DIR/screenshots" \
   "$LOOT_DIR" "$NOTES_DIR" "$EXPLOITDEV_DIR"
-chmod 700 "$LOOT_ROOT" "$LOOT_DIR"
+chmod 700 "$ENGAGE_ROOT" "$LOOT_ROOT" "$NOTES_ROOT" "$EXPLOITDEV_ROOT" \
+  "$ENGAGE_DIR" "$LOOT_DIR" "$NOTES_DIR" "$EXPLOITDEV_DIR"
 
 ensure_symlink() {
   local path="$1" target="$2"
@@ -77,23 +79,46 @@ ensure_symlink "$ENGAGE_DIR/loot" "$LOOT_DIR"
 ensure_symlink "$ENGAGE_DIR/notes" "$NOTES_DIR"
 ensure_symlink "$ENGAGE_DIR/exploitdev" "$EXPLOITDEV_DIR"
 
+write_private_atomic() {
+  local path="$1" tmp
+  tmp="$(mktemp "$path.XXXXXX")" || return 1
+  cat > "$tmp"
+  chmod 600 "$tmp"
+  mv -f -- "$tmp" "$path"
+}
+
+for metadata_file in "$ENGAGE_DIR/.engagement" "$ENGAGE_DIR/.target" "$ENGAGE_DIR/mitre.log" "$NOTES_DIR/README.md"; do
+  if [[ -L "$metadata_file" ]]; then
+    printf '%s\n' "Refusing to replace symlinked engagement metadata: $metadata_file" >&2
+    exit 1
+  fi
+done
+
 if [[ "$FORCE" -eq 1 || ! -f "$ENGAGE_DIR/.engagement" ]]; then
-  cat > "$ENGAGE_DIR/.engagement" <<EOF
+  # Keep this legacy KEY=value metadata safely sourceable. Targets are freeform
+  # operator text, so without shell quoting a value containing $(...) would
+  # execute if an operator sourced the file by hand. The canonical raw target
+  # remains in .target for scripts.
+  TARGET_SHELL="$(printf '%q' "$TARGET")"
+  write_private_atomic "$ENGAGE_DIR/.engagement" <<EOF
 NAME=$NAME
-TARGET=$TARGET
+TARGET=$TARGET_SHELL
 CREATED=$(date -Iseconds)
 STATUS=active
 EOF
 fi
 
 if [[ "$FORCE" -eq 1 || ! -f "$ENGAGE_DIR/.target" ]]; then
-  printf '%s\n' "$TARGET" > "$ENGAGE_DIR/.target"
+  printf '%s\n' "$TARGET" | write_private_atomic "$ENGAGE_DIR/.target"
 fi
 
 touch "$ENGAGE_DIR/mitre.log"
+for metadata_file in "$ENGAGE_DIR/.engagement" "$ENGAGE_DIR/.target" "$ENGAGE_DIR/mitre.log" "$NOTES_DIR/README.md"; do
+  [[ ! -f "$metadata_file" ]] || chmod 600 "$metadata_file"
+done
 
 if [[ "$FORCE" -eq 1 || ! -f "$NOTES_DIR/README.md" ]]; then
-  cat > "$NOTES_DIR/README.md" <<EOF
+  write_private_atomic "$NOTES_DIR/README.md" <<EOF
 # Engagement: $NAME
 
 **Target:** $TARGET

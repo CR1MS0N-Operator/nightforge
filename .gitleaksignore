@@ -1,0 +1,13 @@
+# Historical scan findings verified as inert fixtures, examples, or placeholders.
+# Keep these as exact fingerprints; do not add broad rule or path suppressions.
+ecee104c39ce80b9c4d4f3b9cb7faffe2d91885a:internal/audit/audit_test.go:generic-api-key:122
+3d6c3c84fe0c12af6a93a144845eb6b97de6a20e:10-layer-stack/observability-stack/TROUBLESHOOTING.md:curl-auth-user:88
+72b77576bf9118d896d026c12531691bf1aaed44:10-layer-stack/observability-stack/TROUBLESHOOTING.md:curl-auth-user:131
+0d329a43a7c67d01a1844e682d59ccf200b0e53d:10-layer-stack/observability-stack/.env.example:generic-api-key:14
+0d329a43a7c67d01a1844e682d59ccf200b0e53d:10-layer-stack/observability-stack/TROUBLESHOOTING.md:curl-auth-user:131
+ec8e91f6a9ba8e9490960ad1640442c38ad255de:10-layer-stack/observability-stack/.env.example:generic-api-key:14
+ec8e91f6a9ba8e9490960ad1640442c38ad255de:10-layer-stack/observability-stack/TROUBLESHOOTING.md:curl-auth-user:131
+ec47cca1bcb3afe6fb141ca412a6f8124ac82252:10-layer-stack/observability-stack/.env.example:generic-api-key:14
+ec47cca1bcb3afe6fb141ca412a6f8124ac82252:10-layer-stack/observability-stack/TROUBLESHOOTING.md:curl-auth-user:131
+4daebecf8c2355f5e48ef734257aa8038cd7493d:10-layer-stack/observability-stack/.env.example:generic-api-key:14
+4daebecf8c2355f5e48ef734257aa8038cd7493d:10-layer-stack/observability-stack/TROUBLESHOOTING.md:curl-auth-user:131

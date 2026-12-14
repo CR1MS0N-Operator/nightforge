@@ -14,11 +14,10 @@ import (
 
 // historyDir returns the directory holding time-series health snapshots.
 //
-// The repository lives at ~/Projects/nightforge on this workstation;
-// ~/Github/nightforge does not exist, so the old hardcoded path resolved to
-// nothing and every snapshot was written into a directory tree that was
-// never read back. NIGHTFORGE_DATA_DIR overrides it, matching the
-// convention already used by the shell scripts in scripts/harness/.
+// Older builds hardcoded a checkout-specific path, so snapshots could be
+// written into a directory tree that was never read back.
+// NIGHTFORGE_DATA_DIR overrides the default, matching the convention already
+// used by the shell scripts in scripts/harness/.
 //
 // Resolved per call, not at package init: the environment must be honoured
 // whenever it is set, not only when the process started.
@@ -28,13 +27,18 @@ func historyDir() string {
 
 var historyMu sync.Mutex
 
+const (
+	maxHistoryLinesPerFile = 1000
+	maxHistoryPoints       = 10000
+)
+
 // GetHistory returns history points for the last N days.
 // If days is 0 or negative, returns all available history.
 func GetHistory(days int) []model.HistoryPoint {
 	historyMu.Lock()
 	defer historyMu.Unlock()
 
-	if err := os.MkdirAll(historyDir(), 0755); err != nil {
+	if err := os.MkdirAll(historyDir(), 0700); err != nil {
 		return nil
 	}
 
@@ -46,7 +50,11 @@ func GetHistory(days int) []model.HistoryPoint {
 	cutoff := time.Now().AddDate(0, 0, -days)
 	var result []model.HistoryPoint
 
-	for _, e := range entries {
+	// os.ReadDir returns lexical order, and health-YYYY-MM-DD.jsonl sorts by
+	// date. Walk newest-first so the global response cap drops older history
+	// rather than silently dropping the current data.
+	for i := len(entries) - 1; i >= 0 && len(result) < maxHistoryPoints; i-- {
+		e := entries[i]
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".jsonl") {
 			continue
 		}
@@ -60,22 +68,34 @@ func GetHistory(days int) []model.HistoryPoint {
 			}
 		}
 
-		data, err := os.ReadFile(filepath.Join(historyDir(), e.Name()))
+		path := filepath.Join(historyDir(), e.Name())
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		f, err := os.Open(path)
 		if err != nil {
 			continue
 		}
-
-		for _, line := range strings.Split(string(data), "\n") {
-			line = strings.TrimSpace(line)
-			if line == "" {
-				continue
-			}
-			var pt model.HistoryPoint
-			if err := json.Unmarshal([]byte(line), &pt); err != nil {
-				continue
-			}
-			result = append(result, pt)
+		stat, err := f.Stat()
+		if err != nil {
+			f.Close()
+			continue
 		}
+
+		linesRead := 0
+		_ = scanLogFileTail(f, stat.Size(), func(line string) bool {
+			linesRead++
+			line = strings.TrimSpace(line)
+			if line != "" && len(result) < maxHistoryPoints {
+				var pt model.HistoryPoint
+				if err := json.Unmarshal([]byte(line), &pt); err == nil {
+					result = append(result, pt)
+				}
+			}
+			return linesRead < maxHistoryLinesPerFile && len(result) < maxHistoryPoints
+		})
+		f.Close()
 	}
 
 	// Sort chronologically

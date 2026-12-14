@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export NIGHTFORGE_HARNESS_PY_LIB="$REPO_ROOT/scripts/harness"
 
 # L6 Validation Gate — evaluates proposals against gate rules.
 # Run: scripts/harness/gate-check.sh
@@ -10,10 +14,13 @@ FAILURES="${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/failures/failures.json"
 OUT_DIR="${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/gates"
 NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-mkdir -p "$OUT_DIR"
+mkdir -p -- "$OUT_DIR"
+chmod 700 "$OUT_DIR"
 
-python3 /dev/stdin "$PROPOSALS" "$FAILURES" "$OUT_DIR" "$NOW" <<'PYEOF' || true
+python3 /dev/stdin "$PROPOSALS" "$FAILURES" "$OUT_DIR" "$NOW" <<'PYEOF'
 import json, sys, os
+sys.path.insert(0, os.environ["NIGHTFORGE_HARNESS_PY_LIB"])
+from json_atomic import write_json_atomic
 
 propfile = sys.argv[1]
 failfile = sys.argv[2]
@@ -141,8 +148,7 @@ output = {
     'last_updated': now
 }
 
-with open(os.path.join(outdir, 'gates.json'), 'w') as f:
-    json.dump(output, f, indent=2)
+write_json_atomic(os.path.join(outdir, 'gates.json'), output)
 
 print(f'Evaluated {len(proposals)} proposals across {len(gates)} gate rules')
 PYEOF

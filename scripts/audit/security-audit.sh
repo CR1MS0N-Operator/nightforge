@@ -2,12 +2,16 @@
 # scripts/audit/security-audit.sh
 
 set -euo pipefail
+umask 077
 
-REPORT_DIR="docs/audits/security"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+
+REPORT_DIR="$REPO_ROOT/docs/audits/security"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 REPORT_FILE="${REPORT_DIR}/security-audit-${TIMESTAMP}.md"
 
-mkdir -p "${REPORT_DIR}"
+mkdir -p -- "${REPORT_DIR}"
 
 {
     echo "# Security Hardening Audit: ${TIMESTAMP}"

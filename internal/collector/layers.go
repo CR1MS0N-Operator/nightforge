@@ -307,6 +307,9 @@ func getSnapshotMetadata() []model.Snapshot {
 	if readJSONFile(paths.SnapshotLog, &log) && len(log.Snapshots) > 0 {
 		snapshots := make([]model.Snapshot, 0, len(log.Snapshots))
 		for _, entry := range log.Snapshots {
+			if entry.Name == "" || entry.Name != filepath.Base(entry.Name) {
+				continue
+			}
 			path := filepath.Join(paths.SnapshotsDir, entry.Name)
 			snapshots = append(snapshots, model.Snapshot{
 				ID:        entry.Name,

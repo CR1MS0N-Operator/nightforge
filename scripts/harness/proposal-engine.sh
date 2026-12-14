@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export NIGHTFORGE_HARNESS_PY_LIB="$REPO_ROOT/scripts/harness"
 
 # L5 Proposal Engine — reads failure data, generates improvement proposals.
 # Run: scripts/harness/proposal-engine.sh
@@ -9,15 +13,23 @@ FAILURES="${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/failures/failures.json"
 OUT_DIR="${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/proposals"
 NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-mkdir -p "$OUT_DIR"
+mkdir -p -- "$OUT_DIR"
+chmod 700 "$OUT_DIR"
 
 if [ ! -f "$FAILURES" ]; then
-  echo '{"proposals":[],"total_proposals":0,"last_updated":"'"$NOW"'"}' > "$OUT_DIR/proposals.json"
+  python3 /dev/stdin "$OUT_DIR/proposals.json" "$NOW" <<'PYEOF'
+import sys, os
+sys.path.insert(0, os.environ["NIGHTFORGE_HARNESS_PY_LIB"])
+from json_atomic import write_json_atomic
+write_json_atomic(sys.argv[1], {'proposals': [], 'total_proposals': 0, 'last_updated': sys.argv[2]})
+PYEOF
   exit 0
 fi
 
-python3 /dev/stdin "$FAILURES" "$OUT_DIR" "$NOW" <<'PYEOF' || true
+python3 /dev/stdin "$FAILURES" "$OUT_DIR" "$NOW" <<'PYEOF'
 import json, sys, os
+sys.path.insert(0, os.environ["NIGHTFORGE_HARNESS_PY_LIB"])
+from json_atomic import write_json_atomic
 
 failfile = sys.argv[1]
 outdir = sys.argv[2]
@@ -103,8 +115,7 @@ output = {
     'last_updated': now
 }
 
-with open(os.path.join(outdir, 'proposals.json'), 'w') as f:
-    json.dump(output, f, indent=2)
+write_json_atomic(os.path.join(outdir, 'proposals.json'), output)
 
 print(f'Generated {len(proposals)} proposals from {total_failures} failures')
 PYEOF

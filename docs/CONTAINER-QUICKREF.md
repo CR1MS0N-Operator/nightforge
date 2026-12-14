@@ -71,14 +71,16 @@ To update the version, edit the `version` constant in `cmd/containerctl/main.go`
 - Check that toolbox builds successfully first
 
 ### Container can't find base image
-- Derived profiles build `FROM ${TOOLBOX_IMAGE}`, which `container.sh` sets to
-  `containers-storage:localhost/offsec-toolbox:<VERSION>`; the Containerfile
-  default is `0.1.0` for standalone builds
+- Derived profiles build `FROM ${TOOLBOX_IMAGE}`, which `containerctl` sets to
+  `localhost/offsec-toolbox:<VERSION>`; the Containerfile default is `0.1.0`
+  for standalone builds
 - Rebuild toolbox if needed: `./modules/container/scripts/container.sh build toolbox`
 
 ### Python packages fail to install
 - Check that `python` and `python-pip` are in the profile's packages.txt
-- Use `pip install --break-system-packages` flag in Containerfile
+- Keep `pip install --break-system-packages --require-hashes` in the
+  Containerfile and regenerate the matching `requirements.in` /
+  `requirements.txt` pair rather than loosening hash verification
 
 ## Architecture
 

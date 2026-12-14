@@ -144,11 +144,12 @@ toolbox
 └── ad
 ```
 
-Builds use host networking. Runtime uses bridge networking, adds `NET_RAW`
-and `NET_ADMIN`, runs as the image's non-root `operator` user, and mounts only
-`WORK_DIR` (default: the caller's current directory) at `/work:z`. It does not
-currently pass `--userns=keep-id` or automatically mount all five workflow
-roots.
+Builds use Podman's isolated bridge networking rather than host networking.
+Runtime uses bridge networking, `--userns=keep-id`, `no-new-privileges`, drops
+all capabilities and adds back only `NET_RAW` for scanning profiles. It runs as
+the image's non-root `operator` user and mounts only `WORK_DIR` (default: the
+caller's current directory) at `/work:Z`. It does not automatically mount all
+five workflow roots.
 
 ## Existing harnessd dashboard
 
@@ -161,7 +162,7 @@ resolves through `NIGHTFORGE_DATA_DIR`, then
 
 Notable runtime facts:
 
-- health is parsed from `$HOME/local-dashboard/logs/system-health.log` on request
+- health is parsed from `$NIGHTFORGE_LOG_DIR/system-health.log` when set, otherwise `$HOME/local-dashboard/logs/system-health.log`, on request
 - pipeline outputs are produced by scripts under `scripts/harness/`
 - the served router has no `/metrics` endpoint and no `/api/v1/routes` endpoint
 

@@ -15,7 +15,7 @@
 #     404 and the target could never go green.
 #
 # What remains is the one target that genuinely works: node-exporter, which
-# exposes host CPU/memory/disk/load on 127.0.0.1:31750.
+# exposes host CPU/memory/disk/load on node-exporter:31750.
 
 global:
   scrape_interval: 15s
@@ -26,7 +26,7 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets:
-          - 127.0.0.1:31750
+          - node-exporter:31750
         labels:
           service: nightforge
           layer: l4

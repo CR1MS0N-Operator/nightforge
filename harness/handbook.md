@@ -1,6 +1,6 @@
 # GN Harness Handbook — Prompt, Context, Loop, and Harness Engineering
 
-**Scope:** This is the integration guide for `~/Github/nightforge/harness`.
+**Scope:** This is the integration guide for `$NIGHTFORGE_ROOT/harness`.
 It translates high-quality external research into concrete implementation decisions
 for the GN harness (`gn`) runtime.
 

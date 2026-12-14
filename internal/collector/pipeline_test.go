@@ -292,6 +292,50 @@ func TestLayerSevenIgnoresMalformedSnapshotLog(t *testing.T) {
 	}
 }
 
+func TestGetSnapshotsRejectsTraversalNames(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("NIGHTFORGE_DATA_DIR", root)
+	useDataDir(t, root)
+
+	snapshotsDir := filepath.Join(root, "snapshots")
+	if err := os.MkdirAll(snapshotsDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(snapshotsDir, "snapshot-log.json")
+	logJSON := `{"snapshots":[{"name":"valid","timestamp":"2026-12-01T00:00:00Z"},{"name":"../outside","timestamp":"2026-12-02T00:00:00Z"},{"name":"","timestamp":"2026-12-03T00:00:00Z"}]}`
+	if err := os.WriteFile(logPath, []byte(logJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(snapshotsDir, "valid"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	snapshots := GetSnapshots()
+	if len(snapshots) != 1 || snapshots[0].ID != "valid" {
+		t.Fatalf("snapshots = %+v, want only valid", snapshots)
+	}
+}
+
+func TestReadJSONFileRejectsOversizedPipelineArtifact(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "huge.json")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(maxPipelineJSONBytes + 1); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var dst map[string]any
+	if readJSONFile(path, &dst) {
+		t.Fatal("oversized pipeline artifact was accepted")
+	}
+}
+
 func TestGetSnapshotsComputesSizes(t *testing.T) {
 	dir := t.TempDir()
 	snapshotDir := filepath.Join(dir, "snapshots", "snap-1")

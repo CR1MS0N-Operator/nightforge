@@ -225,16 +225,6 @@ func discoveryHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ---- config ----
-
-func configHandler(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{
-		"listen_addr": "127.0.0.1:9191",
-		"version":     "1.0.0",
-		"status":      "running",
-	})
-}
-
 // ---- notifications ----
 
 func notificationsHandler(w http.ResponseWriter, r *http.Request) {

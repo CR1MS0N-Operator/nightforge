@@ -15,11 +15,11 @@ NC='\033[0m'
 echo -e "${YELLOW}Generating package manifests...${NC}"
 
 # Full explicit packages
-pacman -Qet > "$MANIFESTS_DIR/explicit-packages.txt"
+pacman -Qqe > "$MANIFESTS_DIR/explicit-packages.txt"
 echo -e "${GREEN}✓ explicit-packages.txt${NC}"
 
 # AUR packages
-pacman -Qm > "$MANIFESTS_DIR/aur-packages.txt"
+pacman -Qqm > "$MANIFESTS_DIR/aur-packages.txt"
 echo -e "${GREEN}✓ aur-packages.txt${NC}"
 
 # Base system (core packages everyone needs)

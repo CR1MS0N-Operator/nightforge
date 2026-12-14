@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -12,16 +13,25 @@ import (
 )
 
 // healthLogPath is the path to the system health log file.
-var healthLogPath = os.ExpandEnv("$HOME/local-dashboard/logs/system-health.log")
+var healthLogPath = func() string {
+	if dir := os.Getenv("NIGHTFORGE_LOG_DIR"); dir != "" {
+		return filepath.Join(dir, "system-health.log")
+	}
+	return os.ExpandEnv("$HOME/local-dashboard/logs/system-health.log")
+}()
 
 var (
-	healthDiskRE = regexp.MustCompile(`(\d+G) total, (\d+G) used, [\d.]+G avail \((\d+)%\)`)
+	healthDiskRE = regexp.MustCompile(`([\d.]+G) total, ([\d.]+G) used, ([\d.]+G) avail \((\d+)%\)`)
 	healthGPURE  = regexp.MustCompile(`(\d+) MiB, (\d+) MiB`)
 )
 
 // GetHealth parses system-health.log and returns structured health data.
 // Returns default health if the file is missing or unreadable.
 func GetHealth() model.Health {
+	info, err := os.Lstat(healthLogPath)
+	if err != nil || !info.Mode().IsRegular() {
+		return defaultHealth()
+	}
 	f, err := os.Open(healthLogPath)
 	if err != nil {
 		return defaultHealth()
@@ -263,12 +273,12 @@ func parseHealth(r io.Reader) model.Health {
 	}
 
 	if len(diskMatches) >= 2 {
-		h.DiskRootUsed = diskMatches[0][1]
-		h.DiskRootFree = diskMatches[0][1]
-		h.DiskRootPct, _ = strconv.Atoi(diskMatches[0][3])
-		h.DiskHomeUsed = diskMatches[1][1]
-		h.DiskHomeFree = diskMatches[1][1]
-		h.DiskHomePct, _ = strconv.Atoi(diskMatches[1][3])
+		h.DiskRootUsed = diskMatches[0][2]
+		h.DiskRootFree = diskMatches[0][3]
+		h.DiskRootPct, _ = strconv.Atoi(diskMatches[0][4])
+		h.DiskHomeUsed = diskMatches[1][2]
+		h.DiskHomeFree = diskMatches[1][3]
+		h.DiskHomePct, _ = strconv.Atoi(diskMatches[1][4])
 	}
 
 	return h

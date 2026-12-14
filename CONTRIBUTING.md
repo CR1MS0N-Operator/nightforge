@@ -16,6 +16,17 @@ and scoped to what the task asks for.
 - Optional: `podman` (container profiles), `stow` (dotfile deployment),
   `docker` + `docker compose` (observability stack)
 
+## Git hooks
+
+`install.sh` points this checkout at `.beads/hooks` through `core.hooksPath`.
+The pre-commit hook scans staged blobs for operator-identifying material and
+credential-shaped strings. Fresh clones made without `install.sh` can enable
+the same hooks explicitly:
+
+```bash
+git config core.hooksPath .beads/hooks
+```
+
 ## Build & Run (harnessd)
 
 ```bash
@@ -35,8 +46,11 @@ The daemon runs as a systemd user service on the workstation
 
 ## Shell / Script Work
 
-- Run `shellcheck` on any changed `.sh` (optional local check; CI runs `bash -n`)
 - Run `bash -n` for syntax verification
+- Run `shellcheck -x -S warning` on any changed `.sh` when available; CI runs
+  both syntax checks and ShellCheck
+- Run the relevant regression scripts under `scripts/tests/` for security- or
+  config-sensitive shell/frontend changes
 - Keep scripts self-contained; prefer stdlib tooling over new dependencies
 
 ## Documentation Conventions

@@ -42,25 +42,38 @@ vulnerabilities.
 
 ## Network Posture
 
-- `harnessd` binds **127.0.0.1:9191** only — no remote access
-- Go daemon makes zero external network calls (only `go-chi/chi/v5` + stdlib)
-- CORS middleware allows local development origins only (`GET`, `OPTIONS`)
-- Observability stack services bind loopback only (31745, 31746, 31750, see
-  `10-layer-stack/README.md`) — **not started automatically**; operator
-  populates `.env` before first run. The only secret is the Grafana admin
-  password, and it is declared `${GRAFANA_ADMIN_PASSWORD:?...}` so compose
-  fails at parse time rather than starting with a placeholder credential.
+- `harnessd` requires an exact loopback listen address (**127.0.0.1:9191** by
+  default) and refuses wildcard or non-loopback bindings. It is an
+  unauthenticated local control plane, so remote access is intentionally not
+  supported.
+- HTTP middleware rejects non-loopback `Host` headers and cross-site browser
+  requests, echoes only loopback CORS origins, requires a custom header on
+  state-changing requests, and sets CSP/nosniff/referrer/permissions policy
+  headers.
+- The Go daemon makes zero external network calls in normal operation (only
+  `go-chi/chi/v5` + stdlib).
+- Observability is **not started automatically**. Only Prometheus (31745 on
+  127.0.0.2) and Grafana (31746 on 127.0.0.1) are published, and both are
+  loopback-only; node-exporter stays on the private compose network with no
+  host port. The only secret is the Grafana admin password, declared
+  `${GRAFANA_ADMIN_PASSWORD:?...}` so compose fails at parse time rather than
+  starting with a placeholder credential.
 - Trace/LLM telemetry goes to the canonical Langfuse on `127.0.0.1:50598`,
   which runs outside this repository
 
 ## Container Security
 
 - Container profiles run through rootless Podman as the image's non-root
-  `operator` user; the current CLI does not pass `--userns=keep-id`
-- Builds use host networking for package downloads; runtime uses bridge
-  networking with added `NET_RAW` and `NET_ADMIN` capabilities only
-- Only `WORK_DIR` (default: the caller's current directory) is mounted at
-  `/work:z`; broader engagement-directory mounting is not currently automatic
+  `operator` user with `--userns=keep-id` and `no-new-privileges`.
+- Runtime uses bridge networking, drops all capabilities, adds back only
+  `NET_RAW` (never `NET_ADMIN`), and mounts only `WORK_DIR` (default: the
+  caller's current directory) at `/work:Z`; broader engagement-directory
+  mounting is not automatic.
+- Builds use the container runtime's isolated bridge networking. The Arch
+  base image is digest-pinned; Python dependencies are hash-locked; Go-built
+  tools and Ruby gems are exactly pinned (gems are SHA-256 verified);
+  cloud_enum is commit-pinned. Pacman is a rolling package source and images
+  are rebuilt to receive current signed Arch packages.
 
 ## Security audit
 
@@ -72,7 +85,12 @@ vulnerabilities.
 
 ## Secure Development
 
-- CI enforces `go build` + `go vet` and `bash -n` syntax checks
+- CI enforces `gofmt`, `go build`, tests (including race), `go vet`,
+  `govulncheck`, shell syntax and ShellCheck, security regression tests,
+  JavaScript syntax, and a full-history gitleaks scan
+- The repository pre-commit hook scans staged blobs for operator-identifying
+  material and credential-shaped strings; it is a guardrail, not a substitute
+  for review, and can be bypassed with `--no-verify`
 - Removed components (`session-tracker`, `dashboard-ctl`, `.claude/`, …) are
   gitignored to prevent accidental reintroduction
 - Scripts avoid `eval`/command injection patterns; secrets stay out of
@@ -92,3 +110,16 @@ vulnerabilities.
   sharing externally
 - Deployed dotfiles reflect live desktop state and are operator-owned
 - `data/` contains operator telemetry — never commit new entries
+- Arch `pacman` packages are rolling rather than reproducibly pinned; package
+  signatures are verified and full-system upgrades run during image builds,
+  but exact rebuild output is not bit-for-bit reproducible.
+- Recon scope filtering is fail-closed for the resolved answers it inspects,
+  but downstream scanners resolve hostnames again; use direct in-scope IP
+  targets when DNS rebinding/change is in scope for the engagement threat
+  model. Nuclei templates are operator-managed and are not pinned by the
+  pipelines.
+- The dashboard CSP does not allow inline scripts. It still allows inline
+  styles because the current Bootstrap/Chart.js UI depends on them; script
+  execution remains restricted to self and SRI-pinned jsDelivr assets.
+- `opencode` direct npm packages are exact-pinned and auto-update is off, but
+  npm transitive dependencies are not independently hash-locked here.

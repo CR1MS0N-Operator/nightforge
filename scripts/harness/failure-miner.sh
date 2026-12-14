@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export NIGHTFORGE_HARNESS_PY_LIB="$REPO_ROOT/scripts/harness"
 
 # L4 Failure Mining — reads Pi session data, classifies failures, outputs structured report.
 # Run: scripts/harness/failure-miner.sh
@@ -9,16 +13,24 @@ OUT_DIR="${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/failures"
 PI_DATA="${NIGHTFORGE_DATA_DIR:-$HOME/nightforge/data}/cost/pi-costs.json"
 NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-mkdir -p "$OUT_DIR"
+mkdir -p -- "$OUT_DIR"
+chmod 700 "$OUT_DIR"
 
 if [ ! -f "$PI_DATA" ]; then
-  echo '{"failures":[],"categories":[],"total_failures":0,"last_updated":"'"$NOW"'"}' > "$OUT_DIR/failures.json"
+  python3 /dev/stdin "$OUT_DIR/failures.json" "$NOW" <<'PYEOF'
+import sys, os
+sys.path.insert(0, os.environ["NIGHTFORGE_HARNESS_PY_LIB"])
+from json_atomic import write_json_atomic
+write_json_atomic(sys.argv[1], {'failures': [], 'categories': [], 'total_failures': 0, 'last_updated': sys.argv[2]})
+PYEOF
   echo "No Pi session data available"
   exit 0
 fi
 
-python3 /dev/stdin "$PI_DATA" "$OUT_DIR" "$NOW" <<'PYEOF' || true
+python3 /dev/stdin "$PI_DATA" "$OUT_DIR" "$NOW" <<'PYEOF'
 import json, sys, os
+sys.path.insert(0, os.environ["NIGHTFORGE_HARNESS_PY_LIB"])
+from json_atomic import write_json_atomic
 
 pifile = sys.argv[1]
 outdir = sys.argv[2]
@@ -89,8 +101,7 @@ output = {
     'last_updated': now
 }
 
-with open(os.path.join(outdir, 'failures.json'), 'w') as f:
-    json.dump(output, f, indent=2)
+write_json_atomic(os.path.join(outdir, 'failures.json'), output)
 
 print(f'Mined {len(failures)} failures across {len(active_categories)} categories')
 PYEOF

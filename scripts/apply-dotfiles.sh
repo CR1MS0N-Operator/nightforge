@@ -3,8 +3,9 @@
 # Usage: scripts/apply-dotfiles.sh [--dry-run] [--uninstall]
 
 set -euo pipefail
+umask 077
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 DOTFILES_DIR="$REPO_ROOT/dotfiles"
 DRY_RUN=""
 ACTION="stow"
@@ -74,6 +75,11 @@ fi
 BACKUP_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/nightforge/backups"
 BACKUP_DIR="$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)"
 
+if [[ -z "$DRY_RUN" ]]; then
+    mkdir -p -- "$BACKUP_ROOT"
+    chmod 700 "$BACKUP_ROOT"
+fi
+
 reclaim_collisions() {
     local pkg="$1"
     local backup_dir="$BACKUP_DIR"
@@ -97,8 +103,8 @@ reclaim_collisions() {
         if [[ -n "$DRY_RUN" ]]; then
             echo "[dry-run] would back up collision: $target"
         else
-            mkdir -p "$backup_dir/$(dirname "$rel")"
-            mv "$target" "$backup_dir/$rel"
+            mkdir -p -- "$backup_dir/$(dirname -- "$rel")"
+            mv -- "$target" "$backup_dir/$rel"
             echo "$target" >> "$backup_dir/MANIFEST"
             echo "[!] Backed up replaced config: $target -> $backup_dir/$rel"
         fi
@@ -118,13 +124,22 @@ restore_originals() {
         while IFS= read -r target; do
             [[ -n "$target" ]] || continue
             [[ -z "${restored[$target]:-}" ]] || continue
-            stored="$BACKUP_ROOT/$dir/${target#"$HOME"/}"
+            # Restore only canonical paths inside this user's HOME. A damaged
+            # or hostile manifest must not turn uninstall into arbitrary writes.
+            local canonical_home canonical_target
+            canonical_home="$(realpath -m -- "$HOME")"
+            canonical_target="$(realpath -m -- "$target")"
+            case "$canonical_target" in
+                "$canonical_home"/*) target="$canonical_target" ;;
+                *) continue ;;
+            esac
+            stored="$BACKUP_ROOT/$dir/${target#"$canonical_home"/}"
             if [[ ! -e "$target" && -f "$stored" ]]; then
                 if [[ -n "$DRY_RUN" ]]; then
                     echo "[dry-run] would restore original: $target"
                 else
-                    mkdir -p "$(dirname "$target")"
-                    mv "$stored" "$target"
+                    mkdir -p -- "$(dirname -- "$target")"
+                    mv -- "$stored" "$target"
                     echo "[+] Restored original: $target"
                 fi
                 restored[$target]=1
@@ -150,6 +165,8 @@ done
 
 if [[ "$ACTION" == "unstow" ]]; then
     restore_originals
+elif [[ -z "$DRY_RUN" && "${NIGHTFORGE_SKIP_TMUX_PLUGINS:-0}" != "1" ]]; then
+    "$REPO_ROOT/scripts/setup/install-tmux-plugins.sh"
 fi
 
 echo "[+] Dotfiles $ACTION complete."

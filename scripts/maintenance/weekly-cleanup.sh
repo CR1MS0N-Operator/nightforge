@@ -52,13 +52,15 @@ fi
 
 # 3. Review old Downloads (with archive option)
 echo "[3/7] Reviewing old downloads (30+ days)..."
-if [ -d ~/Downloads ]; then
-    OLD_FILES=$(find ~/Downloads -type f -mtime +30 2>/dev/null)
-    OLD_COUNT=$(echo "$OLD_FILES" | grep -c '^' 2>/dev/null || echo 0)
-    
+if [ -d "$HOME/Downloads" ]; then
+    mapfile -d '' OLD_FILE_LIST < <(find "$HOME/Downloads" -type f -mtime +30 -print0 2>/dev/null)
+    OLD_COUNT=${#OLD_FILE_LIST[@]}
+
     if [ "$OLD_COUNT" -gt 0 ]; then
         echo "  📁 Found $OLD_COUNT old files"
-        echo "$OLD_FILES" | head -10 | sed 's|.*/||' | sed 's/^/    - /'
+        for file in "${OLD_FILE_LIST[@]:0:10}"; do
+            printf '    - %q\n' "${file##*/}"
+        done
         [ "$OLD_COUNT" -gt 10 ] && echo "    ... and $((OLD_COUNT - 10)) more"
         echo ""
         echo "  Options:"
@@ -72,14 +74,14 @@ if [ -d ~/Downloads ]; then
             1)
                 ARCHIVE_DIR="$HOME/Archives/downloads-$(date +%Y%m%d)"
                 mkdir -p "$ARCHIVE_DIR"
-                echo "$OLD_FILES" | while read -r file; do
-                    mv "$file" "$ARCHIVE_DIR/" 2>/dev/null || true
+                for file in "${OLD_FILE_LIST[@]}"; do
+                    mv -n -- "$file" "$ARCHIVE_DIR/" 2>/dev/null || true
                 done
                 echo "  ✓ Archived to $ARCHIVE_DIR"
                 ;;
             2)
-                echo "$OLD_FILES" | while read -r file; do
-                    rm "$file" 2>/dev/null || true
+                for file in "${OLD_FILE_LIST[@]}"; do
+                    rm -- "$file" 2>/dev/null || true
                 done
                 echo "  ✓ Deleted $OLD_COUNT files"
                 ;;
@@ -99,17 +101,16 @@ echo "  ✓ Package cache cleaned (kept last 3 versions)"
 
 # 5. Remove orphaned packages
 echo "[5/7] Checking for orphaned packages..."
-ORPHANS=$(pacman -Qdtq 2>/dev/null)
-if [ -n "$ORPHANS" ]; then
-    ORPHAN_COUNT=$(echo "$ORPHANS" | wc -l)
+mapfile -t ORPHAN_LIST < <(pacman -Qdtq 2>/dev/null)
+if [ "${#ORPHAN_LIST[@]}" -gt 0 ]; then
+    ORPHAN_COUNT=${#ORPHAN_LIST[@]}
     echo "  📦 Found $ORPHAN_COUNT orphaned packages:"
-    # shellcheck disable=SC2001 # variable subst doesn't handle multiline well
-    echo "$ORPHANS" | sed 's/^/    - /'
+    printf '    - %q\n' "${ORPHAN_LIST[@]}"
     echo ""
     read -p "  Remove these packages? [y/N] " -n 1 -r
     echo
     if [[ $REPLY =~ ^[Yy]$ ]]; then
-        sudo pacman -Rns "$ORPHANS" --noconfirm
+        sudo pacman -Rns --noconfirm "${ORPHAN_LIST[@]}"
         echo "  ✓ Orphans removed"
     else
         echo "  ⏭  Skipped"

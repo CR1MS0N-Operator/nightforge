@@ -1,11 +1,13 @@
 package collector
 
 import (
+	"context"
 	"os/exec"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/CR1MS0N-Operator/nightforge/internal/collector/model"
@@ -61,7 +63,19 @@ func cloneListenerScan(scan listenerScan) listenerScan {
 }
 
 func scanListenersLsof() listenerScan {
-	cmd := exec.Command("lsof", "-iTCP", "-sTCP:LISTEN", "-P", "-n")
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "lsof", "-iTCP", "-sTCP:LISTEN", "-P", "-n")
+	// lsof itself does not shell out, but scanners and wrappers can leave child
+	// processes holding the output pipe. Run in a separate process group so a
+	// timeout terminates the whole scan instead of waiting for grandchildren.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
 	out, err := cmd.Output()
 	if err != nil {
 		return listenerScan{listening: map[int]bool{}}

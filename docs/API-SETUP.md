@@ -1,7 +1,7 @@
 # API Setup & Configuration Guide
 
-**Version**: v0.5.0  
-**Date**: February 2026
+**Container image version**: v0.1.0
+**Updated**: December 2026
 
 This guide covers API key setup for OSINT and reconnaissance tools used in the NightForge environment.
 
@@ -28,7 +28,8 @@ Many OSINT tools require API keys for full functionality. This guide shows how t
 mkdir -p ~/.config/offsec/api-keys
 chmod 700 ~/.config/offsec/api-keys
 
-# Store keys in .env file
+# Create the file privately from the start; do not paste real keys into shell history
+umask 077
 cat > ~/.config/offsec/api-keys/.env << 'EOF'
 # OSINT API Keys
 # DO NOT COMMIT THIS FILE
@@ -69,11 +70,19 @@ fi
 
 ---
 
+
+> **Process-list exposure:** command-line arguments are visible to other local
+> users while a command runs. Prefer interactive prompts or config files written
+> with owner-only permissions. Expanding an environment variable in a shell
+> command keeps the literal secret out of shell history, but it still appears in
+> the external command's arguments while that process runs; use that form only
+> when the tool has no safer setup path. Rotate any key that was pasted into a
+> persistent shell history or shared terminal scrollback.
 ## Tool Configuration
 
 ### 1. Shodan
 
-**Website**: https://www.shodan.io  
+**Website**: https://www.shodan.io
 **Free Tier**: 100 queries/month, limited results
 
 #### Setup
@@ -113,7 +122,7 @@ Shodan stores config in `~/.shodan/api_key`
 
 ### 2. Censys
 
-**Website**: https://censys.io  
+**Website**: https://censys.io
 **Free Tier**: 250 queries/month
 
 #### Setup
@@ -149,7 +158,7 @@ Censys stores config in `~/.config/censys/censys.cfg`
 
 ### 3. GreyNoise
 
-**Website**: https://www.greynoise.io  
+**Website**: https://www.greynoise.io
 **Free Tier**: Community edition (limited data)
 
 #### Setup
@@ -158,8 +167,8 @@ Censys stores config in `~/.config/censys/censys.cfg`
 # Install CLI
 pip install --user greynoise
 
-# Configure
-greynoise setup --api-key $GREYNOISE_API_KEY
+# Configure interactively so the key is not exposed in the process list
+greynoise setup
 
 # Test
 greynoise account
@@ -182,7 +191,7 @@ greynoise riot 8.8.8.8
 
 ### 4. ProjectDiscovery Tools
 
-**Website**: https://cloud.projectdiscovery.io  
+**Website**: https://cloud.projectdiscovery.io
 **Free Tier**: Limited scans
 
 ProjectDiscovery tools (nuclei, subfinder, httpx) can use cloud API for enhanced results.
@@ -193,15 +202,14 @@ ProjectDiscovery tools (nuclei, subfinder, httpx) can use cloud API for enhanced
 # Create config directory
 mkdir -p ~/.config/projectdiscovery
 
-# Create config file
-cat > ~/.config/projectdiscovery/provider-config.yaml << 'EOF'
+# Create config file with the key expanded locally, then lock it down
+umask 077
+cat > ~/.config/projectdiscovery/provider-config.yaml << EOF
 projectdiscovery:
   - provider: projectdiscovery
-    api_key: $PDCP_API_KEY
+    api_key: ${PDCP_API_KEY:?set PDCP_API_KEY first}
 EOF
-
-# Set API key
-export PDCP_API_KEY="your_key_here"
+chmod 600 ~/.config/projectdiscovery/provider-config.yaml
 ```
 
 #### Usage
@@ -221,17 +229,17 @@ httpx -l urls.txt -tech-detect
 
 ### 5. VirusTotal
 
-**Website**: https://www.virustotal.com  
+**Website**: https://www.virustotal.com
 **Free Tier**: 500 requests/day, 4 requests/minute
 
 #### Setup
 
 ```bash
 # Install vt-cli
-go install github.com/VirusTotal/vt-cli/vt@latest
+go install github.com/VirusTotal/vt-cli/vt@v0.0.0-20261210091808-df300bfcdbef
 
-# Configure
-vt init --apikey $VT_API_KEY
+# Configure interactively so the key is not exposed in the process list
+vt init
 ```
 
 #### Usage
@@ -254,7 +262,7 @@ vt ip 8.8.8.8
 
 ### 6. SecurityTrails
 
-**Website**: https://securitytrails.com  
+**Website**: https://securitytrails.com
 **Free Tier**: 50 queries/month
 
 #### Setup
@@ -285,7 +293,7 @@ curl -H "APIKEY: $SECURITYTRAILS_API_KEY" \
 
 ### 7. Hunter.io
 
-**Website**: https://hunter.io  
+**Website**: https://hunter.io
 **Free Tier**: 25 searches/month
 
 #### Setup
@@ -319,8 +327,8 @@ podman run -it --rm \
   -e SHODAN_API_KEY="$SHODAN_API_KEY" \
   -e CENSYS_API_ID="$CENSYS_API_ID" \
   -e CENSYS_API_SECRET="$CENSYS_API_SECRET" \
-  -v $PWD:/work \
-  localhost/offsec-web:0.5.0
+  -v "$PWD:/work" \
+  localhost/offsec-web:0.1.0
 ```
 
 **Method 2: Mount config directory**
@@ -329,8 +337,8 @@ podman run -it --rm \
 # Mount API config directory (read-only)
 podman run -it --rm \
   -v ~/.config/offsec/api-keys:/home/operator/.api-keys:ro,z \
-  -v $PWD:/work \
-  localhost/offsec-web:0.5.0
+  -v "$PWD:/work" \
+  localhost/offsec-web:0.1.0
 
 # Inside container, source the keys
 source /home/operator/.api-keys/.env
@@ -343,8 +351,8 @@ source /home/operator/.api-keys/.env
 podman run -it --rm \
   -v ~/.shodan:/home/operator/.shodan:ro,z \
   -v ~/.config/censys:/home/operator/.config/censys:ro,z \
-  -v $PWD:/work \
-  localhost/offsec-web:0.5.0
+  -v "$PWD:/work" \
+  localhost/offsec-web:0.1.0
 ```
 
 ---
@@ -356,10 +364,10 @@ podman run -it --rm \
 Rotate API keys every 90 days:
 
 ```bash
-# Backup old keys
-cp ~/.config/offsec/api-keys/.env ~/.config/offsec/api-keys/.env.old
+# Back up old keys only when you need a rollback copy, and keep it owner-only
+install -m 600 ~/.config/offsec/api-keys/.env ~/.config/offsec/api-keys/.env.old
 
-# Update with new keys
+# Update with new keys, then delete the rollback copy after the new keys are verified
 nvim ~/.config/offsec/api-keys/.env
 
 # Test new keys
@@ -422,8 +430,8 @@ When mounting config to containers, always use `:ro` flag:
 ### API Key Not Working
 
 ```bash
-# Verify key is set
-echo $SHODAN_API_KEY
+# Verify key is set without printing it
+if [[ -n "${SHODAN_API_KEY:-}" ]]; then echo "SHODAN_API_KEY is set"; else echo "SHODAN_API_KEY is missing"; fi
 
 # Re-source environment
 source ~/.zshrc
@@ -448,7 +456,7 @@ censys account | grep "query_limit"
 # Verify mount
 podman run --rm \
   -v ~/.config/offsec/api-keys:/keys:ro,z \
-  localhost/offsec-web:0.5.0 \
+  localhost/offsec-web:0.1.0 \
   ls -la /keys
 
 # Check SELinux labels

@@ -36,6 +36,11 @@ func GetTasks() []model.Task {
 			Status:  "unknown",
 		}
 
+		fileInfo, err := os.Lstat(path)
+		if err != nil || !fileInfo.Mode().IsRegular() {
+			tasks = append(tasks, task)
+			continue
+		}
 		f, err := os.Open(path)
 		if err != nil {
 			tasks = append(tasks, task)
@@ -57,7 +62,7 @@ func GetTasks() []model.Task {
 		// Scan backward only until the latest completion marker and the 50
 		// lines needed for status have both been seen. If no completion marker
 		// exists, the scan reaches the start of the file exactly as before.
-		scanErr := scanLinesBackward(f, info.Size(), func(line string) bool {
+		scanErr := scanLogFileTail(f, info.Size(), func(line string) bool {
 			scanned++
 			trimmed := strings.TrimSpace(line)
 

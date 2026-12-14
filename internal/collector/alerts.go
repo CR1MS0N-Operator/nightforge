@@ -17,7 +17,7 @@ var DefaultThresholds = []model.AlertThreshold{
 		Operator: "gt",
 		Value:    90,
 		Severity: model.AlertCrit,
-		Message:  "Root disk usage exceeds 90%%",
+		Message:  "Root disk usage exceeds 90%",
 	},
 	{
 		Name:     "disk-home-high",
@@ -25,7 +25,7 @@ var DefaultThresholds = []model.AlertThreshold{
 		Operator: "gt",
 		Value:    90,
 		Severity: model.AlertCrit,
-		Message:  "Home disk usage exceeds 90%%",
+		Message:  "Home disk usage exceeds 90%",
 	},
 	{
 		Name:     "disk-root-warn",
@@ -33,7 +33,7 @@ var DefaultThresholds = []model.AlertThreshold{
 		Operator: "gt",
 		Value:    80,
 		Severity: model.AlertWarn,
-		Message:  "Root disk usage exceeds 80%%",
+		Message:  "Root disk usage exceeds 80%",
 	},
 	{
 		Name:     "disk-home-warn",
@@ -41,7 +41,7 @@ var DefaultThresholds = []model.AlertThreshold{
 		Operator: "gt",
 		Value:    80,
 		Severity: model.AlertWarn,
-		Message:  "Home disk usage exceeds 80%%",
+		Message:  "Home disk usage exceeds 80%",
 	},
 	{
 		Name:     "memory-high",
@@ -49,7 +49,7 @@ var DefaultThresholds = []model.AlertThreshold{
 		Operator: "gt",
 		Value:    90,
 		Severity: model.AlertCrit,
-		Message:  "Memory usage exceeds 90%%",
+		Message:  "Memory usage exceeds 90%",
 	},
 	{
 		Name:     "memory-warn",
@@ -57,7 +57,7 @@ var DefaultThresholds = []model.AlertThreshold{
 		Operator: "gt",
 		Value:    80,
 		Severity: model.AlertWarn,
-		Message:  "Memory usage exceeds 80%%",
+		Message:  "Memory usage exceeds 80%",
 	},
 }
 

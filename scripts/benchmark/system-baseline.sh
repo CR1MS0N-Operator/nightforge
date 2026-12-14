@@ -1,11 +1,16 @@
 #!/bin/bash
 # scripts/benchmark/system-baseline.sh
+umask 077
 
-REPORT_DIR="docs/benchmarks"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+
+REPORT_DIR="$REPO_ROOT/docs/benchmarks"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 REPORT_FILE="${REPORT_DIR}/baseline-${TIMESTAMP}.txt"
 
 mkdir -p "${REPORT_DIR}"
+chmod 700 "${REPORT_DIR}"
 
 {
     echo "=== System Performance Baseline: ${TIMESTAMP} ==="
@@ -32,7 +37,7 @@ mkdir -p "${REPORT_DIR}"
     echo ""
     
     echo "--- Top 10 Memory Processes ---"
-    ps aux --sort=-%mem | head -11
+    ps -eo user,pid,pcpu,pmem,comm --sort=-pmem | head -11
     echo ""
     
     echo "--- CPU Info ---"

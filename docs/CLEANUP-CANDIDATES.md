@@ -9,7 +9,7 @@ remaining candidates.
 
 | # | Path / issue | Evidence | Status | Recommended action |
 |---|--------------|----------|--------|--------------------|
-| 7 | `modules/nightowl/` | Contains only `scripts/nightowl-layout.sh` and an empty `docs/NIGHTOWL_INTEGRATION.md`; `scripts/setup/directory-migration.sh` deletes `~/engage/nightowl` | Legacy optional integration, apparently inactive | Operator decision: document it as a supported legacy integration or remove the module in a dedicated cleanup PR |
+| 7 | `modules/nightowl/` | Contains only `scripts/nightowl-layout.sh` and an empty `docs/NIGHTOWL_INTEGRATION.md` | Legacy optional integration, apparently inactive | Operator decision: document it as a supported legacy integration or remove the module in a dedicated cleanup PR |
 | 12 | GitNexus index missing for nightforge | `AGENTS.md` says the repo is not currently indexed and points to `npx gitnexus analyze` | Unverified in this documentation pass | Run indexing only if the operator still uses GitNexus; otherwise remove or update the AGENTS.md note |
 
 ## Resolved since the original audit

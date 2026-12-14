@@ -8,19 +8,35 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	nightforge "github.com/CR1MS0N-Operator/nightforge"
+	"github.com/CR1MS0N-Operator/nightforge/internal/config"
 )
 
-// NewRouter creates the chi router with all API routes, SSE, and static files.
+// NewRouter creates the chi router with default configuration.
 func NewRouter() http.Handler {
+	return NewRouterWithConfig(config.DefaultConfig())
+}
+
+// NewRouterWithConfig creates the chi router with all API routes, SSE, and
+// static files. The served config response reflects the validated listener and
+// data directory harnessd uses rather than a second set of hardcoded values.
+func NewRouterWithConfig(cfg *config.Config) http.Handler {
+	if cfg == nil {
+		cfg = config.DefaultConfig()
+	}
 	r := chi.NewRouter()
 
 	// Global middleware.
 	r.Use(recoveryMiddleware)
 	r.Use(loggingMiddleware)
+	r.Use(securityHeadersMiddleware)
+	r.Use(hostValidationMiddleware)
+	r.Use(fetchMetadataMiddleware)
 	r.Use(corsMiddleware)
+	r.Use(csrfMiddleware)
 
-	// Compress responses (built-in chi middleware).
-	r.Use(middleware.Compress(5, "application/json", "text/event-stream"))
+	// Compress JSON responses. SSE is excluded: buffering or transforming its
+	// byte stream would delay or break event delivery.
+	r.Use(middleware.Compress(5, "application/json"))
 
 	// API v1 routes.
 	r.Route("/api/v1", func(r chi.Router) {
@@ -39,7 +55,14 @@ func NewRouter() http.Handler {
 		r.Get("/alerts", alertsHandler)
 		r.Get("/history", historyHandler)
 		r.Get("/discovery", discoveryHandler)
-		r.Get("/config", configHandler)
+		r.Get("/config", func(w http.ResponseWriter, req *http.Request) {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"listen_addr": cfg.ListenAddr,
+				"data_dir":    cfg.DataDir,
+				"version":     "0.1.0",
+				"status":      "running",
+			})
+		})
 		r.Get("/notifications", notificationsHandler)
 		r.Post("/notifications/read", markNotificationsReadHandler)
 		r.Delete("/notifications", clearNotificationsHandler)

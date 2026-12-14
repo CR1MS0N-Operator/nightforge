@@ -198,3 +198,49 @@ func BenchmarkGetTasks(b *testing.B) {
 		_ = GetTasks()
 	}
 }
+
+func TestGetLogLinesScansOnlyBoundedTail(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "huge-line.log")
+	hugeLine := strings.Repeat("x", int(maxLogScanBytes)+1024)
+	if err := os.WriteFile(path, []byte(hugeLine), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := GetLogLines(path, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("len(GetLogLines) = %d, want 1", len(got))
+	}
+	if int64(len(got[0])) > maxLogScanBytes {
+		t.Fatalf("returned line length = %d, want bounded by %d", len(got[0]), maxLogScanBytes)
+	}
+}
+
+func TestGetLogFilesRejectsSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	old := logsDir
+	logsDir = dir
+	t.Cleanup(func() { logsDir = old })
+
+	if err := os.WriteFile(filepath.Join(dir, "real.log"), []byte("ok\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.log")
+	if err := os.WriteFile(outside, []byte("secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "linked.log")); err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := GetLogFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0].Name != "real.log" {
+		t.Fatalf("files = %+v, want only real.log", files)
+	}
+}

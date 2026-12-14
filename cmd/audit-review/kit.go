@@ -331,6 +331,53 @@ func writeReplace(path string, b []byte) error {
 	return os.Rename(tmp.Name(), path)
 }
 
+var (
+	manifestChunkFile = regexp.MustCompile(`^chunk-[0-9]{3,}\.txt$`)
+	manifestFindingID = regexp.MustCompile(`^F[0-9]{4,}$`)
+)
+
+func validateManifest(m *Manifest) error {
+	seenChunks := map[string]bool{}
+	seenFindings := map[string]bool{}
+	for _, f := range m.Findings {
+		if !manifestFindingID.MatchString(f.ID) {
+			return fmt.Errorf("manifest.json: invalid finding id %q", f.ID)
+		}
+		if seenFindings[f.ID] {
+			return fmt.Errorf("manifest.json: duplicate finding id %q", f.ID)
+		}
+		seenFindings[f.ID] = true
+	}
+	seenChunkIDs := map[string]bool{}
+	for _, ch := range m.Chunks {
+		if !manifestChunkFile.MatchString(ch.File) {
+			return fmt.Errorf("manifest.json: invalid chunk file %q", ch.File)
+		}
+		if seenChunks[ch.File] {
+			return fmt.Errorf("manifest.json: duplicate chunk file %q", ch.File)
+		}
+		seenChunks[ch.File] = true
+		for _, id := range ch.IDs {
+			if !manifestFindingID.MatchString(id) {
+				return fmt.Errorf("manifest.json: invalid chunk finding id %q", id)
+			}
+			if !seenFindings[id] {
+				return fmt.Errorf("manifest.json: unknown chunk finding id %q", id)
+			}
+			if seenChunkIDs[id] {
+				return fmt.Errorf("manifest.json: finding id %q appears in multiple chunks", id)
+			}
+			seenChunkIDs[id] = true
+		}
+	}
+	for id := range seenFindings {
+		if !seenChunkIDs[id] {
+			return fmt.Errorf("manifest.json: finding id %q is not assigned to a chunk", id)
+		}
+	}
+	return nil
+}
+
 func loadManifest(dir string) (*Manifest, error) {
 	b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	if err != nil {
@@ -339,6 +386,9 @@ func loadManifest(dir string) (*Manifest, error) {
 	var m Manifest
 	if err := json.Unmarshal(b, &m); err != nil {
 		return nil, fmt.Errorf("manifest.json: %w", err)
+	}
+	if err := validateManifest(&m); err != nil {
+		return nil, err
 	}
 	return &m, nil
 }

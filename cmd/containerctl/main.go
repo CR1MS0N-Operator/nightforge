@@ -12,7 +12,7 @@
 //
 // Commands:
 //
-//	build <profile>    Build one profile (host network for speed)
+//	build <profile>    Build one profile (isolated bridge network)
 //	build-all          Build toolbox first, then all derived profiles
 //	run <profile>      Run a profile (bridge network, /work mount)
 //	export <profile>   Save an image to a tar for air-gapped transfer
@@ -86,7 +86,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `Usage: %s <command> [args]
 
 Commands:
-    build <profile>    Build container (uses host network for speed)
+    build <profile>    Build container (uses isolated bridge network)
     build-all          Build toolbox first, then all profiles
     run <profile>      Run container (uses bridge network for security)
     export <profile>   Save image to a tar for air-gapped transfer
@@ -217,11 +217,24 @@ func podmanOutput(args ...string) (string, error) {
 	return string(out), err
 }
 
+func validProfile(profile string) bool {
+	for _, p := range profiles {
+		if profile == p {
+			return true
+		}
+	}
+	return false
+}
+
 func imageName(profile string) string {
 	return fmt.Sprintf("localhost/offsec-%s:%s", profile, version)
 }
 
 func build(profile string) int {
+	if !validProfile(profile) {
+		fail("Invalid profile %q (valid: %s)", profile, strings.Join(profiles, ", "))
+		return 2
+	}
 	root, err := repoRoot()
 	if err != nil {
 		fail("%v", err)
@@ -237,14 +250,14 @@ func build(profile string) int {
 	dateTag := fmt.Sprintf("localhost/offsec-%s:%s", profile, timeNow())
 
 	info("Building %s (%s)...", profile, image)
-	info("Using host network for speed...")
+	info("Using isolated bridge networking")
 
-	args := []string{"build", "--network=host"}
+	args := []string{"build", "--network=bridge"}
 	if profile != "toolbox" {
 		// Derived profiles take their base from this ARG so a VERSION bump
 		// rebuilds them against the new toolbox, not a stale one.
 		args = append(args, "--build-arg",
-			fmt.Sprintf("TOOLBOX_IMAGE=containers-storage:localhost/offsec-toolbox:%s", version))
+			fmt.Sprintf("TOOLBOX_IMAGE=localhost/offsec-toolbox:%s", version))
 	}
 	args = append(args,
 		"-f", containerfile,
@@ -309,7 +322,27 @@ func inEngagementDir() bool {
 	return false
 }
 
+func containerRunArgs(workDir, profile, image string) []string {
+	return []string{
+		"run", "-it", "--rm",
+		"--network=bridge",
+		"--userns=keep-id",
+		"--security-opt=no-new-privileges",
+		"--cap-drop=ALL",
+		"--cap-add=NET_RAW",
+		"-v", workDir + ":/work:Z",
+		"-w", "/work",
+		"--hostname", "offsec-" + profile,
+		image,
+		"bash", "-l",
+	}
+}
+
 func runProfile(profile string) int {
+	if !validProfile(profile) {
+		fail("Invalid profile %q (valid: %s)", profile, strings.Join(profiles, ", "))
+		return 2
+	}
 	image := imageName(profile)
 	if err := podman("image", "exists", image); err != nil {
 		fail("Image not found: %s", image)
@@ -325,7 +358,7 @@ func runProfile(profile string) int {
 		fmt.Println()
 		info("Recommended:")
 		fmt.Println("  1. cd ~/engage/<engagement-name>")
-		fmt.Println("  2. chmod 777 .")
+		fmt.Println("  2. keep the directory owner-only; rootless keep-id maps your user into the container")
 		fmt.Println()
 		fmt.Print("Continue? (y/N) ")
 		reader := bufio.NewReader(os.Stdin)
@@ -339,16 +372,7 @@ func runProfile(profile string) int {
 	info("Mount: %s → /work", workDir)
 	info("Network: bridge (isolated)")
 
-	err := podman(
-		"run", "-it", "--rm",
-		"-v", workDir+":/work:z",
-		"-w", "/work",
-		"--cap-add=NET_RAW",
-		"--cap-add=NET_ADMIN",
-		"--hostname", "offsec-"+profile,
-		image,
-		"bash", "-l",
-	)
+	err := podman(containerRunArgs(workDir, profile, image)...)
 	if err != nil {
 		fail("Run failed: %v", err)
 		// Propagate the container's exit status so scripts can tell a
@@ -363,6 +387,10 @@ func runProfile(profile string) int {
 }
 
 func exportImage(profile string) int {
+	if !validProfile(profile) {
+		fail("Invalid profile %q (valid: %s)", profile, strings.Join(profiles, ", "))
+		return 2
+	}
 	image := imageName(profile)
 	if err := podman("image", "exists", image); err != nil {
 		fail("Image not found: %s", image)
@@ -371,7 +399,7 @@ func exportImage(profile string) int {
 	}
 
 	exportDir := absFromCaller(envOr("EXPORT_DIR", callerDir()))
-	if err := os.MkdirAll(exportDir, 0o755); err != nil {
+	if err := os.MkdirAll(exportDir, 0o700); err != nil {
 		fail("Cannot create export dir %s: %v", exportDir, err)
 		return 1
 	}
@@ -390,17 +418,30 @@ func exportImage(profile string) int {
 		tags = []string{image}
 	}
 
-	// Write to a temp file and rename into place: podman save refuses to
-	// overwrite an existing archive, and a failed save must not clobber one.
-	tmpOut := fmt.Sprintf("%s.tmp.%d", out, os.Getpid())
+	// Write inside a private same-directory temporary directory and rename
+	// into place. Rename replaces a pre-placed output symlink itself instead
+	// of following it, while a failed save cannot clobber a good archive.
+	tmpDir, err := os.MkdirTemp(exportDir, ".offsec-export-")
+	if err != nil {
+		fail("Cannot create temporary export directory: %v", err)
+		return 1
+	}
+	defer os.RemoveAll(tmpDir)
+	if err := os.Chmod(tmpDir, 0o700); err != nil {
+		fail("Cannot secure temporary export directory: %v", err)
+		return 1
+	}
+	tmpOut := filepath.Join(tmpDir, "image.tar")
 	args := append([]string{"save", "--format", "docker-archive", "-o", tmpOut}, tags...)
 	if err := podman(args...); err != nil {
-		_ = os.Remove(tmpOut)
 		fail("Export failed: %v", err)
 		return 1
 	}
+	if err := os.Chmod(tmpOut, 0o600); err != nil {
+		fail("Cannot secure export archive: %v", err)
+		return 1
+	}
 	if err := os.Rename(tmpOut, out); err != nil {
-		_ = os.Remove(tmpOut)
 		fail("Cannot move archive into place: %v", err)
 		return 1
 	}

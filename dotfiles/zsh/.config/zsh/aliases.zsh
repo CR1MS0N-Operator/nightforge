@@ -62,7 +62,15 @@ alias gl='git log --oneline --graph'
 alias wgup='sudo resolvconf -u && sudo wg-quick up wg0'
 alias wgdown='sudo wg-quick down wg0'
 alias wgstat='sudo wg show'
-alias mesh='sudo wg show && echo "---" && ping -c 1 -W 1 10.0.0.1 && ping -c 1 -W 1 10.0.0.4 && ping -c 1 -W 1 10.0.0.5'
+mesh() {
+  sudo wg show || return
+  if [[ -n "${NIGHTFORGE_MESH_IPS:-}" ]]; then
+    echo "---"
+    for ip in ${=NIGHTFORGE_MESH_IPS}; do
+      ping -c 1 -W 1 -- "$ip" || return
+    done
+  fi
+}
 
 # === NFTABLES ===
 alias nftstat='sudo nft list ruleset'
@@ -75,9 +83,9 @@ alias aurinfo='paru -Si'
 alias aurupgrade='paru'
 
 # === VAULT AND OPS NAVIGATION ===
-alias vault='cd ~/Documents/azrael-vault'
-alias ops='cd ~/Documents/azrael-ops'
-alias research='cd ~/Github/security-research'
+alias vault='cd "${AZRAEL_VAULT_DIR:-$HOME/Documents/azrael-vault}"'
+alias ops='cd "${AZRAEL_OPS_DIR:-$HOME/Documents/azrael-ops}"'
+alias research='cd "${SECURITY_RESEARCH_DIR:-$HOME/security-research}"'
 
 # === STOW ===
 stow() { command stow --dir "$NIGHTFORGE_ROOT/dotfiles" --target "$HOME" "$@"; }
@@ -108,19 +116,26 @@ alias ~='cd ~'
 alias -- -='cd -'
 
 # === LOCAL LLM ===
-alias llm-serve='~/Tools/scripts/llm-serve.sh'
+alias llm-serve='"${LLM_SERVE_SCRIPT:-$HOME/.local/bin/llm-serve}"'
 alias llm-status='ss -tlpn | grep 49200'
-alias llm-stop='pkill -f llama-server'
+alias llm-stop='pkill -x llama-server'
 
 # === VENV TOOL ACTIVATION ===
 # Usage: use <venv-name> — adds venv bin to PATH without full activation
 # # Available: impacket, pwn, yt-dlp, huggingface-tools (use 'hf' CLI)
 use() {
-    local venv="$HOME/Tools/venvs/$1"
+    case "$1" in
+        ""|.|..|*[!A-Za-z0-9._-]*)
+            echo "invalid venv name: $1"
+            return 2
+            ;;
+    esac
+    local venv_root="${NIGHTFORGE_VENV_DIR:-$HOME/.venvs}"
+    local venv="$venv_root/$1"
     if [[ -d "$venv" ]]; then
         export PATH="$venv/bin:$PATH"
         echo "activated $1"
     else
-        echo "no venv: $1 (available: $(ls ~/Tools/venvs/))"
+        echo "no venv: $1 (available: $(ls "$venv_root" 2>/dev/null))"
     fi
 }

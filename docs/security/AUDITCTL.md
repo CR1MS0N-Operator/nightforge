@@ -129,7 +129,9 @@ judgement is deterministic Go:
 
 Environment: `SECURITY_AUDIT_OUT`, `SECURITY_AUDIT_LLM_URL`,
 `SECURITY_AUDIT_LLM_KEY_FILE`, `SECURITY_AUDIT_MODEL`,
-`SECURITY_AUDIT_MODEL_SEED`. `label` and `assemble` exit 1 when any finding is
+`SECURITY_AUDIT_MODEL_SEED`. The key file must be owner-only in a directory
+another local user cannot write; put credentials there rather than in the
+endpoint URL. `label` and `assemble` exit 1 when any finding is
 left unlabeled; the report still lists it as UNVERIFIED.
 
 ## What it checks

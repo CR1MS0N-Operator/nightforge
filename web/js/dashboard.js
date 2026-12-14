@@ -13,6 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
   connectSSE();
   setupLogs();
   setupLayerTabs();
+  loadLayerDetail("l4");
 });
 
 // ---- Navigation ----
@@ -197,8 +198,9 @@ function renderAlerts() {
   banner.innerHTML = `<div class="alert alert-${critical.length > 0 ? 'danger' : 'warning'} d-flex align-items-center mb-0 py-2">
     ${badge}
     <span class="small">${state.alerts.map(a => esc(a.message)).join("; ")}</span>
-    <button type="button" class="btn-close ms-auto" onclick="document.getElementById('alertBanner').classList.add('d-none')"></button>
+    <button type="button" class="btn-close ms-auto" data-alert-close></button>
   </div>`;
+  banner.querySelector("[data-alert-close]")?.addEventListener("click", () => banner.classList.add("d-none"));
 }
 
 // ---- Overview ----
@@ -251,16 +253,16 @@ function renderBonsaiStatus() {
 function renderCpuLoad() {
   const el = document.getElementById("cpuLoad");
   if (!el || !state.health) return;
-  const load = state.health.load || [];
-  el.innerHTML = `<div class="fs-4 fw-bold">${load.map(n => n.toFixed(2)).join(" / ")}</div>
+  const load = Array.isArray(state.health.load) ? state.health.load : [];
+  el.innerHTML = `<div class="fs-4 fw-bold">${load.map(n => asNumber(n).toFixed(2)).join(" / ")}</div>
     <small class="text-muted">1 min / 5 min / 15 min</small>`;
 }
 
 function renderGpuMem() {
   const el = document.getElementById("gpuMem");
   if (!el || !state.health) return;
-  const used = state.health.gpu_mem || 0;
-  const total = state.health.gpu_total || 0;
+  const used = asNumber(state.health.gpu_mem);
+  const total = asNumber(state.health.gpu_total);
   const pct = total ? ((used / total) * 100).toFixed(1) : "?";
   el.innerHTML = `<div class="fs-4 fw-bold">${pct}%</div>
     <small class="text-muted">${used} MB / ${total} MB</small>`;
@@ -289,9 +291,9 @@ function renderTasks() {
 
 function taskRow(t) {
   const status = t.status || "";
-  let cls = "badge-ok";
+  let cls = "badge-warn";
   if (/err|fail|down/i.test(status)) cls = "badge-err";
-  else if (/warn/i.test(status)) cls = "badge-warn";
+  else if (/^(ok|up|pass|success)$/i.test(status)) cls = "badge-ok";
   return `<tr>
     <td>${esc(t.name)}</td>
     <td><span class="service-pill ${cls}">${esc(status)}</span></td>
@@ -420,12 +422,12 @@ function renderLayerDetailTable(tab, items) {
     case "l6":
       return `<div class="table-responsive"><table class="table table-striped mb-0">
         <thead><tr><th>Name</th><th>Status</th><th>Evaluated</th><th>Duration</th><th>Error</th></tr></thead>
-        <tbody>${items.map(i => `<tr><td>${esc(i.name || "")}</td><td><span class="service-pill ${i.status === "PASS" ? "badge-up" : i.status === "FAIL" ? "badge-down" : "badge-warn"}">${esc(i.status || "")}</span></td><td>${i.total_evaluated != null ? i.total_evaluated : "—"}</td><td>${i.duration ? i.duration.toFixed(3) + "s" : "—"}</td><td>${esc(i.error || "—")}</td></tr>`).join("")}</tbody>
+        <tbody>${items.map(i => `<tr><td>${esc(i.name || "")}</td><td><span class="service-pill ${i.status === "PASS" ? "badge-up" : i.status === "FAIL" ? "badge-down" : "badge-warn"}">${esc(i.status || "")}</span></td><td>${i.total_evaluated != null ? asNumber(i.total_evaluated) : "—"}</td><td>${i.duration ? asNumber(i.duration).toFixed(3) + "s" : "—"}</td><td>${esc(i.error || "—")}</td></tr>`).join("")}</tbody>
       </table></div>`;
     case "l7":
       return `<div class="table-responsive"><table class="table table-striped mb-0">
         <thead><tr><th>ID</th><th>Timestamp</th><th>Size</th></tr></thead>
-        <tbody>${items.map(i => `<tr><td>${esc(i.id || "")}</td><td>${esc(i.timestamp || "")}</td><td>${i.size ? formatBytes(i.size) : "—"}</td></tr>`).join("")}</tbody>
+        <tbody>${items.map(i => `<tr><td>${esc(i.id || "")}</td><td>${esc(i.timestamp || "")}</td><td>${i.size ? formatBytes(asNumber(i.size)) : "—"}</td></tr>`).join("")}</tbody>
       </table></div>`;
     default:
       return `<pre>${esc(JSON.stringify(items, null, 2))}</pre>`;
@@ -433,10 +435,11 @@ function renderLayerDetailTable(tab, items) {
 }
 
 function formatBytes(bytes) {
-  if (!bytes || bytes === 0) return "0 B";
+  bytes = asNumber(bytes);
+  if (!bytes || bytes <= 0) return "0 B";
   const k = 1024;
   const sizes = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  const i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
 }
 
@@ -459,7 +462,7 @@ function renderLayers() {
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-start mb-2">
             <span class="badge ${esc(s.cls)}"><i class="bi ${esc(s.icon)} me-1"></i>${esc(l.status)}</span>
-            <small class="text-muted fw-bold">L${l.id}</small>
+            <small class="text-muted fw-bold">L${asNumber(l.id)}</small>
           </div>
           <h6 class="fw-bold mb-1">${esc(l.name)}</h6>
           <p class="small text-muted mb-0">${esc(l.description || "")}</p>
@@ -484,10 +487,10 @@ function renderApiUsage() {
     tbody.innerHTML = records.map(r => `<tr>
       <td><strong>${esc(r.provider)}</strong></td>
       <td>${esc(r.model)}</td>
-      <td>${r.tokens_in ? r.tokens_in.toLocaleString() : "—"}</td>
-      <td>${r.tokens_out ? r.tokens_out.toLocaleString() : "—"}</td>
-      <td>${r.cost != null ? "$" + r.cost.toFixed(4) : "—"}</td>
-      <td>${r.sessions ? r.sessions.toLocaleString() : "—"}</td>
+      <td>${r.tokens_in ? asNumber(r.tokens_in).toLocaleString() : "—"}</td>
+      <td>${r.tokens_out ? asNumber(r.tokens_out).toLocaleString() : "—"}</td>
+      <td>${r.cost != null ? "$" + asNumber(r.cost).toFixed(4) : "—"}</td>
+      <td>${r.sessions ? asNumber(r.sessions).toLocaleString() : "—"}</td>
       <td><small class="text-muted">${esc(r.period)}</small></td>
     </tr>`).join("");
 
@@ -499,16 +502,19 @@ function renderApiUsage() {
 }
 
 function renderUsageCharts(records) {
-  // Aggregate by provider
-  const byProvider = {};
+  // Aggregate by provider. A Map keeps special keys such as "__proto__" as
+  // data instead of mutating an object prototype.
+  const byProvider = new Map();
   records.forEach(r => {
-    if (!byProvider[r.provider]) byProvider[r.provider] = { tokensIn: 0, tokensOut: 0, cost: 0 };
-    byProvider[r.provider].tokensIn += r.tokens_in || 0;
-    byProvider[r.provider].tokensOut += r.tokens_out || 0;
-    byProvider[r.provider].cost += r.cost || 0;
+    const provider = r.provider == null ? "" : String(r.provider);
+    if (!byProvider.has(provider)) byProvider.set(provider, { tokensIn: 0, tokensOut: 0, cost: 0 });
+    const totals = byProvider.get(provider);
+    totals.tokensIn += asNumber(r.tokens_in);
+    totals.tokensOut += asNumber(r.tokens_out);
+    totals.cost += asNumber(r.cost);
   });
 
-  const providers = Object.keys(byProvider);
+  const providers = Array.from(byProvider.keys());
   if (providers.length === 0) return;
 
   const colors = ["#58a6ff", "#3fb950", "#f0883e", "#bc8cff", "#f85149", "#db6d28", "#e3b341"];
@@ -521,9 +527,9 @@ function renderUsageCharts(records) {
     charts["chartUsageTokens"] = new Chart(ctx, {
       type: "doughnut",
       data: {
-        labels: providers.map(esc),
+        labels: providers,
         datasets: [{
-          data: providers.map(p => byProvider[p].tokensIn + byProvider[p].tokensOut),
+          data: providers.map(p => byProvider.get(p).tokensIn + byProvider.get(p).tokensOut),
           backgroundColor: colors.slice(0, providers.length),
           borderColor: "#0d1117",
           borderWidth: 2,
@@ -549,10 +555,10 @@ function renderUsageCharts(records) {
     charts["chartUsageCost"] = new Chart(ctx, {
       type: "bar",
       data: {
-        labels: providers.map(esc),
+        labels: providers,
         datasets: [{
           label: "Cost ($)",
-          data: providers.map(p => byProvider[p].cost),
+          data: providers.map(p => byProvider.get(p).cost),
           backgroundColor: colors.slice(0, providers.length),
           borderColor: "#0d1117",
           borderWidth: 1,
@@ -578,12 +584,13 @@ function renderUsageCharts(records) {
 function renderCharts() {
   if (!state.health) return;
   const h = state.health;
-  renderDoughnut("chartDiskRoot", "Root (/)", h.disk_root_pct || 0, ["#58a6ff", "#30363d"]);
-  renderDoughnut("chartDiskHome", "Home (/home)", h.disk_home_pct || 0, ["#3fb950", "#30363d"]);
-  renderDoughnut("chartMemory", "Memory", h.mem_pct || 0, ["#f0883e", "#30363d"]);
+  renderDoughnut("chartDiskRoot", "Root (/)", asNumber(h.disk_root_pct), ["#58a6ff", "#30363d"]);
+  renderDoughnut("chartDiskHome", "Home (/home)", asNumber(h.disk_home_pct), ["#3fb950", "#30363d"]);
+  renderDoughnut("chartMemory", "Memory", asNumber(h.mem_pct), ["#f0883e", "#30363d"]);
 }
 
 function renderDoughnut(canvasId, label, pct, colors) {
+  pct = Math.max(0, Math.min(100, asNumber(pct)));
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   if (charts[canvasId]) charts[canvasId].destroy();
@@ -627,7 +634,17 @@ function renderDoughnut(canvasId, label, pct, colors) {
 // ---- Helpers ----
 function esc(s) {
   if (s == null) return "";
-  const div = document.createElement("div");
-  div.textContent = String(s);
-  return div.innerHTML;
+  return String(s).replace(/[&<>'"`]/g, ch => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "'": "&#39;",
+    '"': "&quot;",
+    "`": "&#x60;",
+  }[ch]));
+}
+
+function asNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
 }

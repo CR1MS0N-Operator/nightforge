@@ -18,11 +18,13 @@ for the default address and JSON configuration file.
 
 - **Daemon:** `cmd/harnessd/main.go` — loads config and starts the served router
 - **Router:** `internal/api/routes.go` — `chi` router, API + SSE + static web
-  UI, CORS / request-logging / recovery middleware
+  UI, loopback host/fetch-metadata/CORS/CSRF/security-header middleware,
+  request logging, and panic recovery
 - **Handlers:** `internal/api/handlers.go` — one function per endpoint
 - **Collector:** `internal/collector/` — health snapshots, ports, services,
   failures, proposals, gates, cost
-- **Frontend:** `web/index.html` — inline CSS/JS, embedded via `embed.go`
+- **Frontend:** `web/index.html`, `web/css/dashboard.css`, and
+  `web/js/dashboard.js` — static assets embedded via `embed.go`
 
 ### API
 
@@ -198,8 +200,9 @@ Rootless Podman profiles, layered on a shared `toolbox` base:
 ```
 
 > **Status:** Manifests, Containerfiles, and the Go CLI are version-controlled
-> and implemented. Verify current tool behavior before operational use; the
-> known runtime-contract gaps are documented in [CONTAINER.md](CONTAINER.md).
+> and implemented. Runtime containers are rootless, use bridge networking,
+> `no-new-privileges`, dropped capabilities plus only `NET_RAW`, and the
+> image's non-root `operator` user.
 
 ### Operator Terminal Framework
 

@@ -4,6 +4,13 @@
 # Run with: ./scripts/audit/package-audit.sh
 
 set -euo pipefail
+umask 077
+
+AUDIT_TMP="$(mktemp -d)"
+trap 'rm -rf "$AUDIT_TMP"' EXIT
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 
 # Colors for output
 RED='\033[0;31m'
@@ -12,8 +19,8 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-MANIFEST_DIR="manifests"
-REPORT_DIR="docs/audits/package"
+MANIFEST_DIR="$REPO_ROOT/manifests"
+REPORT_DIR="$REPO_ROOT/docs/audits/package"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 REPORT_FILE="${REPORT_DIR}/audit-${TIMESTAMP}.md"
 
@@ -41,27 +48,27 @@ EOF
 print_status "Step 1: Comparing installed packages against manifest..."
 if [[ -f "${MANIFEST_DIR}/host-packages.txt" ]]; then
     # Get list of explicitly installed packages (not dependencies)
-    pacman -Qqe > /tmp/explicit-packages.tmp
+    pacman -Qqe > "$AUDIT_TMP"/explicit-packages.tmp
     
     # Find packages in manifest but not installed
-    comm -23 <(sort "${MANIFEST_DIR}/host-packages.txt") <(sort /tmp/explicit-packages.tmp) > /tmp/missing-from-system.tmp
+    comm -23 <(sort "${MANIFEST_DIR}/host-packages.txt") <(sort "$AUDIT_TMP"/explicit-packages.tmp) > "$AUDIT_TMP"/missing-from-system.tmp
     
     # Find packages installed but not in manifest
-    comm -13 <(sort "${MANIFEST_DIR}/host-packages.txt") <(sort /tmp/explicit-packages.tmp) > /tmp/extra-on-system.tmp
+    comm -13 <(sort "${MANIFEST_DIR}/host-packages.txt") <(sort "$AUDIT_TMP"/explicit-packages.tmp) > "$AUDIT_TMP"/extra-on-system.tmp
     
     {
         echo "## Manifest Comparison"
         echo ""
         echo "### Packages in Manifest but NOT Installed (Missing)"
-        if [[ -s /tmp/missing-from-system.tmp ]]; then
-            cat /tmp/missing-from-system.tmp
+        if [[ -s "$AUDIT_TMP"/missing-from-system.tmp ]]; then
+            cat "$AUDIT_TMP"/missing-from-system.tmp
         else
             echo "None - all manifest packages are installed."
         fi
         echo ""
         echo "### Packages Installed but NOT in Manifest (Extra)"
-        if [[ -s /tmp/extra-on-system.tmp ]]; then
-            cat /tmp/extra-on-system.tmp
+        if [[ -s "$AUDIT_TMP"/extra-on-system.tmp ]]; then
+            cat "$AUDIT_TMP"/extra-on-system.tmp
         else
             echo "None - no extra explicit packages found."
         fi
@@ -171,9 +178,9 @@ print_status "Step 6: Generating recommendations..."
     fi
     
     # Recommendation 2: Review extra packages
-    if [[ -f /tmp/extra-on-system.tmp ]] && [[ -s /tmp/extra-on-system.tmp ]]; then
+    if [[ -f "$AUDIT_TMP"/extra-on-system.tmp ]] && [[ -s "$AUDIT_TMP"/extra-on-system.tmp ]]; then
         echo "### 🟡 Review extra packages (consider adding to manifest or removing):"
-        cat /tmp/extra-on-system.tmp
+        cat "$AUDIT_TMP"/extra-on-system.tmp
         echo ""
     fi
     
@@ -200,7 +207,7 @@ print_status "Step 6: Generating recommendations..."
 } >> "${REPORT_FILE}"
 
 # Cleanup
-rm -f /tmp/explicit-packages.tmp /tmp/missing-from-system.tmp /tmp/extra-on-system.tmp
+rm -f "$AUDIT_TMP"/explicit-packages.tmp "$AUDIT_TMP"/missing-from-system.tmp "$AUDIT_TMP"/extra-on-system.tmp
 
 print_success "Audit complete! Report saved to: ${REPORT_FILE}"
 print_status "Review the report and follow the recommendations."

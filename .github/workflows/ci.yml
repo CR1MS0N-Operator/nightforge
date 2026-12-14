@@ -6,33 +6,69 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   go-build:
-    name: Go build + vet (harnessd)
+    name: Go build, test, vet, and vulnerabilities
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.26'
           check-latest: true
-      - run: go build ./cmd/...
+      - run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "gofmt required:"
+            echo "$files"
+            exit 1
+          fi
+      - run: go build ./...
       - run: go test ./...
+      - run: go test -race ./...
       - run: go vet ./...
-      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
       - run: govulncheck ./...
 
   bash-syntax:
-    name: Bash syntax check
+    name: Bash syntax and regressions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: |
           find . -name '*.sh' \
             -not -path './.git/*' \
             -not -path './.planning/*' \
             -not -path './data/*' \
-            -not -path './dotfiles/*' \
-            -not -path './modules/nightowl/*' \
-            -not -path './niri-modifications/*' \
             -print0 | xargs -0 -n1 bash -n
+      - run: |
+          find scripts modules system dotfiles -type f -name '*.sh' \
+            -print0 | xargs -0 shellcheck -x -S warning
+      - run: shellcheck -x -S warning install.sh .beads/hooks/pre-commit
+      - run: scripts/recon/tests/run.sh
+      - run: scripts/tests/test-terminal-output-encoding.sh
+      - run: scripts/tests/test-container-security.sh
+      - run: scripts/tests/test-engagement-security.sh
+      - run: scripts/tests/test-dashboard-security.sh
+      - run: node --check web/js/dashboard.js
+      - run: scripts/tests/test-opencode-config.sh
+      - run: scripts/tests/test-nvim-config-security.sh
+      - run: scripts/tests/test-dotfiles-references.sh
+      - run: scripts/tests/test-observability-security.sh
+      - run: scripts/tests/test-precommit-hook.sh
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.26.12'
+      - run: go install github.com/zricethezav/gitleaks/v8@v8.30.1
+      - run: gitleaks git --redact --log-opts=HEAD .

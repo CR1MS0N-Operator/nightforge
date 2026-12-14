@@ -73,7 +73,7 @@ sudo systemctl enable --now apparmor.service
 sudo aa-status | head -5          # profiles loaded / enforced / complain
 
 sudo install -d -m755 /etc/pacman.d/hooks   # watched dirs must exist when the rules load
-sudo install -Dm640 system/hardening/audit/50-nightforge.rules /etc/audit/rules.d/50-nightforge.rules
+sudo system/hardening/audit/install.sh "$HOME"
 sudo systemctl enable --now auditd.service
 sudo augenrules --check && sudo augenrules --load
 sudo auditctl -s | grep -E 'enabled|backlog_limit'   # expect enabled 1
@@ -81,7 +81,7 @@ sudo ausearch -k root-cmd -ts recent | tail            # commands run via sudo a
 sudo touch /etc/pacman.d/hooks/.t && sudo rm /etc/pacman.d/hooks/.t && sudo ausearch -k pacman-hooks -ts recent | tail -3
 ```
 
-The audit rules record commands run as root by a logged-in user (key `root-cmd`) and
+The installer renders `system/hardening/audit/50-nightforge.rules.template` for the supplied home directory. The audit rules record commands run as root by a logged-in user (key `root-cmd`) and
 writes to identity, sudoers, PAM, polkit, sshd, Tailscale state, `/boot`, sysctl, systemd
 unit and pacman hook directories, AppArmor and audit config. Search one area with
 `sudo ausearch -k <key> -i`, for example `-k sudoers`.

