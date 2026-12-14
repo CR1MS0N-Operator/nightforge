@@ -1,5 +1,9 @@
 # Host Package Audit - Phase 3
 
+> **Historical point-in-time evidence.** This is not current installation or
+> runtime truth. Use the [documentation index](README.md) to find canonical
+> docs before acting on anything here.
+
 **Date**: February 20, 2026  
 **Branch**: main  
 **Version**: Pre-v0.4.1

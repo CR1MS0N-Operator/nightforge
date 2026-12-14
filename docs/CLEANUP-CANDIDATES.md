@@ -1,34 +1,37 @@
 # Cleanup Candidates
 
-Consolidated audit of stale/abandoned paths and deferred structure issues.
-Nothing here has been deleted — each entry documents evidence, status, and
-the recommended action. Update this file when a candidate is resolved.
+Consolidated audit of stale or deferred structure issues. This file was
+reviewed on 2026-12-13 during the documentation-suite pass. Entries marked
+resolved are kept only as historical notes; unresolved entries are the actual
+remaining candidates.
 
-## P1 — Stale Directory Audit (2026-08-01)
+## Remaining candidates
 
-| # | Path | Evidence | Status | Recommended action |
-|---|------|----------|--------|--------------------|
-| 1 | `10-Stack/architecture/` | Empty directory, untracked, mtime 2026-07-20 | Abandoned scaffold | Remove (empty, untracked) or populate |
-| 2 | `internal/cache/` | Empty directory, untracked, mtime 2026-07-26 | Abandoned scaffold | Remove or implement; harnessd uses no cache |
-| 3 | `data/stream_store/` | Empty directory, untracked, mtime 2026-04-15 | Nightforged-era leftover | Remove — operator sign-off required (inside `data/`) |
-| 4 | `data/state_store.db/` | Tracked dir containing binary `mem%3Ahealth.bin` (5.6KB, 2026-05-03) | Nightforged-era state store; no current reader (harnessd uses JSONL) | Removal = tracked-file deletion commit; operator sign-off required |
-| 5 | `80-Operations/infra/langfuse/` | Empty directory, untracked, mtime 2026-07-20 | Abandoned scaffold | Remove or implement (Langfuse observability was planned) |
-| 6 | `80-Operations/scripts/memory/` | Empty directory, untracked, mtime 2026-07-20 | Abandoned scaffold | Remove or implement |
-| 7 | `modules/nightowl/` | `scripts/nightowl-layout.sh` (tmux layout), empty `docs/NIGHTOWL_INTEGRATION.md`, empty `manifests/`; `docs/DECISIONS.md` marks integration "locked" but stale | Legacy optional integration, appears inactive | Operator decision: keep as legacy or remove module |
+| # | Path / issue | Evidence | Status | Recommended action |
+|---|--------------|----------|--------|--------------------|
+| 7 | `modules/nightowl/` | Contains only `scripts/nightowl-layout.sh` and an empty `docs/NIGHTOWL_INTEGRATION.md` | Legacy optional integration, apparently inactive | Operator decision: document it as a supported legacy integration or remove the module in a dedicated cleanup PR |
+| 12 | GitNexus index missing for nightforge | `AGENTS.md` says the repo is not currently indexed and points to `npx gitnexus analyze` | Unverified in this documentation pass | Run indexing only if the operator still uses GitNexus; otherwise remove or update the AGENTS.md note |
 
-## P2 — Batch 1 Remaining Candidates
+## Resolved since the original audit
 
-| # | Issue | Evidence | Recommended action |
-|---|-------|----------|--------------------|
-| 8 | Legacy unserved `internal/server` and `internal/handler` implementations | Removed with the dormant health collector in the 2026-12 dead-code sweep | Resolved; no further action |
-| 9 | Go module path consistency | `go.mod` module path and origin path both resolve to `CR1MS0N-Operator/nightforge` | Resolved; no rename needed |
-| 11 | No `LICENSE` file | README claims MIT; no LICENSE in tree | Add a LICENSE file (operator decision on license text) |
-| 12 | GitNexus index missing for nightforge | `gitnexus list_repos` registry contains only `euphrates` | Run `npx gitnexus analyze` + register repo; AGENTS.md section already documents this |
+| # | Path / issue | Current evidence |
+|---|--------------|------------------|
+| 1 | `10-Stack/architecture/` | Not present in the current checkout |
+| 2 | `internal/cache/` | Not present in the current checkout |
+| 3 | `data/stream_store/` | Not present in the current checkout |
+| 4 | `data/state_store.db/` | Not present in the current checkout or tracked tree |
+| 5 | `80-Operations/infra/langfuse/` | Not present in the current checkout |
+| 6 | `80-Operations/scripts/memory/` | Not present in the current checkout |
+| 8 | Legacy unserved `internal/server` and `internal/handler` implementations | Removed in the 2026-12 dead-code sweep |
+| 9 | Go module path consistency | `go.mod` and origin both use `CR1MS0N-Operator/nightforge` |
+| 11 | Missing license file | [LICENSE](../LICENSE) exists and contains the MIT license text |
 
 ## Rules
 
-- Do not delete anything in `data/` without explicit operator sign-off
-- Empty untracked directories (1, 2, 3, 5, 6) can be removed safely, but
-  removal should be deliberate — prefer `git clean` over hand deletion only
-  after this doc is acknowledged
-- Tracked removals (4) and code changes (8, 9, 10) belong to dedicated passes
+- Do not delete anything in `data/` without explicit operator sign-off.
+- Do not remove legacy modules or tracked content during documentation-only
+  passes.
+- When a cleanup item is resolved, update or remove its row in the same PR.
+- Keep this file short; once the remaining candidates are resolved, consider
+  retiring it to `docs/archive/` rather than keeping a permanent stale-audit
+  document.

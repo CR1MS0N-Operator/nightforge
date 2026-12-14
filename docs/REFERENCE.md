@@ -9,12 +9,12 @@ Operational detail moved from the repository overview. The API section follows
 
 TETHER is a supporting legacy component in this repository, not a current
 NightForge headline project. This section remains because the Go backend,
-embedded frontend, scripts, and data contracts still exist: a Go backend
-serving an embedded static frontend.
-Build the Go binary; no database or separate frontend build is required. Depends only on
-`go-chi/chi/v5` (router) plus the standard library. Replaces the former
-`nightforged` daemon. See [configuration](../internal/config/config.go) for the
-default address and JSON configuration file.
+embedded frontend, scripts, and data contracts still exist.
+
+Build the Go binary; no database or separate frontend build is required. The
+service depends only on `go-chi/chi/v5` plus the standard library and replaces
+the former `nightforged` daemon. See [configuration](../internal/config/config.go)
+for the default address and JSON configuration file.
 
 - **Daemon:** `cmd/harnessd/main.go` — loads config and starts the served router
 - **Router:** `internal/api/routes.go` — `chi` router, API + SSE + static web
@@ -199,9 +199,10 @@ Rootless Podman profiles, layered on a shared `toolbox` base:
 ./modules/container/scripts/container.sh export ad   # air-gapped export .tar
 ```
 
-> **Status:** Manifests and Containerfiles are version-controlled. Runtime
-> containers are rootless, use bridge networking, `no-new-privileges`, dropped
-> capabilities plus only `NET_RAW`, and the image's non-root `operator` user.
+> **Status:** Manifests, Containerfiles, and the Go CLI are version-controlled
+> and implemented. Runtime containers are rootless, use bridge networking,
+> `no-new-privileges`, dropped capabilities plus only `NET_RAW`, and the
+> image's non-root `operator` user.
 
 ### Operator Terminal Framework
 
