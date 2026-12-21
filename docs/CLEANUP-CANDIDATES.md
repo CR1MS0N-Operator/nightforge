@@ -1,34 +1,35 @@
 # Cleanup Candidates
 
-Consolidated audit of stale/abandoned paths and deferred structure issues.
-Nothing here has been deleted — each entry documents evidence, status, and
-the recommended action. Update this file when a candidate is resolved.
+Living cleanup ledger updated during the 2026-12-06 documentation truth pass.
+This file should describe current candidates only. Historical evidence belongs
+in `docs/archive/`.
 
-## P1 — Stale Directory Audit (2026-08-01)
+## Active candidates
 
-| # | Path | Evidence | Status | Recommended action |
-|---|------|----------|--------|--------------------|
-| 1 | `10-Stack/architecture/` | Empty directory, untracked, mtime 2026-07-20 | Abandoned scaffold | Remove (empty, untracked) or populate |
-| 2 | `internal/cache/` | Empty directory, untracked, mtime 2026-07-26 | Abandoned scaffold | Remove or implement; harnessd uses no cache |
-| 3 | `data/stream_store/` | Empty directory, untracked, mtime 2026-04-15 | Nightforged-era leftover | Remove — operator sign-off required (inside `data/`) |
-| 4 | `data/state_store.db/` | Tracked dir containing binary `mem%3Ahealth.bin` (5.6KB, 2026-05-03) | Nightforged-era state store; no current reader (harnessd uses JSONL) | Removal = tracked-file deletion commit; operator sign-off required |
-| 5 | `80-Operations/infra/langfuse/` | Empty directory, untracked, mtime 2026-07-20 | Abandoned scaffold | Remove or implement (Langfuse observability was planned) |
-| 6 | `80-Operations/scripts/memory/` | Empty directory, untracked, mtime 2026-07-20 | Abandoned scaffold | Remove or implement |
-| 7 | `modules/nightowl/` | `scripts/nightowl-layout.sh` (tmux layout), empty `docs/NIGHTOWL_INTEGRATION.md`, empty `manifests/`; `scripts/setup/directory-migration.sh` deletes `~/engage/nightowl`; `docs/DECISIONS.md` marks integration "locked" but stale | Legacy optional integration, appears inactive | Operator decision: keep as legacy or remove module |
+| Priority | Candidate | Current evidence | Suggested next step |
+|----------|-----------|------------------|---------------------|
+| P1 | Container hardening/reproducibility | `cmd/containerctl` exists, but images are unverified, tool versions float, capabilities are broad, and mount/user-namespace semantics are unfinished | Implement `nightforge-4rh` |
+| P1 | Dotfiles package drift | Fixed stow list includes packages for absent tools; live deployment is partial; Hyprland/Omarchy overlays differ from live config | Implement `nightforge-5to`; design selective install/wizard |
+| P1 | Engagement/operator workflow validation | first-run engagement/tmux scripts now exist in current `main`, but live validation, zsh-wrapper deployment, and a real MITRE logging interface remain incomplete | Finish validation/integration in `nightforge-1ao` |
+| P2 | Orphaned TETHER frontend/handlers | `cmd/harnessd/frontend/`, `internal/handler/`, and `internal/server/` are not wired into the served `internal/api` router | Resolve in `nightforge-0ec` |
+| P2 | Stale package inventories | `host-packages.txt`, `explicit-packages.txt`, and `aur-packages.txt` are old snapshots and omit most live explicit packages | Regenerate intentionally, label as snapshots, or remove in `nightforge-98s` |
+| P2 | Custom shell drift | Custom QML/wgpu/Rust shell experiments are not live and may assume retired matugen/Niri pipelines | Archive, prune, or redesign deliberately |
+| P2 | Sparse planning directories | `10-Stack/` and `80-Operations/` contain research/planning material but little active structure | Decide whether they remain meaningful scaffolding |
+| P3 | Live Hyprland autostart drift | Live autostart references missing `mpd.service` and `wallpaper-rotate.timer` | Reconcile live Omarchy config outside this docs-only pass |
 
-## P2 — Batch 1 Remaining Candidates
+## Resolved in this documentation pass
 
-| # | Issue | Evidence | Recommended action |
-|---|-------|----------|--------------------|
-| 8 | `internal/handler/routes.go` serves a legacy "Hermes BRAIN" role | Live table at `GET /api/v1/routes`; current guidance (AGENTS.md) deprecates Hermes, Pi is brain | Reconcile the static table (code change — separate pass, not docs) |
-| 9 | `go.mod` module path `github.com/CR1MS0N-Operator/nightforge` vs remote `CR1MS0N-Operator/nightforge` | `go.mod` module line; `git remote -v` origin URL | Rename in a dedicated pass (breaks imports); update ARCHITECTURE.md after |
-| 11 | No `LICENSE` file | README claims MIT; no LICENSE in tree | Add a LICENSE file (operator decision on license text) |
-| 12 | GitNexus index missing for nightforge | `gitnexus list_repos` registry contains only `euphrates` | Run `npx gitnexus analyze` + register repo; AGENTS.md section already documents this |
+- Obvious point-in-time audits and host snapshots moved to `docs/archive/snapshots/`.
+- S226 migration prompts moved to `docs/archive/migration-prompts/`.
+- Container docs rewritten around the actual `cmd/containerctl` command surface.
+- TETHER docs rewritten around the served `internal/api` router.
+- Broken OSINT/API links to missing Zellij and recon README files removed.
+- README/ARCHITECTURE/INSTALL/PROFILES/WORKFLOWS/DECISIONS/REFERENCE rewritten
+  or corrected against current `main` plus live host measurements.
 
 ## Rules
 
-- Do not delete anything in `data/` without explicit operator sign-off
-- Empty untracked directories (1, 2, 3, 5, 6) can be removed safely, but
-  removal should be deliberate — prefer `git clean` over hand deletion only
-  after this doc is acknowledged
-- Tracked removals (4) and code changes (8, 9, 10) belong to dedicated passes
+- Do not delete user work without explicit operator approval.
+- Distinguish generated state (`data/`) from source.
+- If an item requires code behavior changes, track it in Beads rather than
+  hiding it in a docs-only cleanup.

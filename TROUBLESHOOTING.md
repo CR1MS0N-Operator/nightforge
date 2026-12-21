@@ -1,59 +1,84 @@
 # Troubleshooting
 
-NightForge runs on Omarchy (Arch Linux + Hyprland). This file covers the
-desktop pieces NightForge owns; for Omarchy-wide issues see the Omarchy docs.
+NightForge runs on an Omarchy/Hyprland workstation, but repository state and
+live deployment are only partially synchronized. Check live state before
+applying fixes.
 
-## Hyprland config errors
-
-**Symptom:** bindings or look-and-feel changes do nothing, or Hyprland logs config errors.
+## Hyprland configuration
 
 ```bash
 hyprctl reload
 hyprctl configerrors
+hyprctl -j binds
 ```
 
-Fix the reported file under `~/.config/hypr/` (deployed from
-`dotfiles/hypr/.config/hypr/` via `scripts/apply-dotfiles.sh`).
+The live `~/.config/hypr` directory is currently Omarchy-managed regular files,
+not a stow-managed symlink tree. Do not assume edits in `dotfiles/hypr` are
+active. Compare files before deploying anything.
 
 ## Dotfiles not applying
 
-**Symptom:** `~/.config/hypr` or `~/.local/bin` missing NightForge files.
-
 ```bash
-cd ~/Github/nightforge   # or your checkout
-scripts/apply-dotfiles.sh --dry-run   # preview
-scripts/apply-dotfiles.sh             # apply
+./scripts/apply-dotfiles.sh --dry-run
+./scripts/apply-dotfiles.sh
 ```
 
-`scripts/apply-dotfiles.sh` is the only supported deployment path; there is no
-second deploy script.
+The script is the canonical entrypoint, but it currently uses a fixed package
+list. Expect conflicts where live files already exist as regular files, and
+expect some packages to target tools that are not installed. Use the dry run
+and select files manually when necessary until case-by-case selection exists.
 
-## Theme looks wrong
+## Shell mismatch
 
-NightForge ships a user theme at
-`~/.config/omarchy/themes/nightforge/colors.toml` (source:
-`dotfiles/omarchy-user/`). Select it with `omarchy-theme-set nightforge` (or
-the Omarchy theme menu, `Super+Ctrl+Space`). Omarchy regenerates app themes
-from the palette; restart apps if they cached colors.
-
-## Wallpaper rotation
-
-`wallpaper-rotate.timer` (systemd user timer) calls
-`~/.local/bin/wallpaper-rotate.sh` every 15 minutes. It sets the background
-through `omarchy-theme-bg-set` (falling back to `awww`/`swww`). Check with:
-
-```bash
-systemctl --user status wallpaper-rotate.timer
-journalctl --user -u wallpaper-rotate.service -n 50
-```
-
-Wallpapers are read from `$NIGHTFORGE_WALLPAPER_DIR` (default
-`~/Pictures/wallpapers`).
+The audited host uses `/usr/bin/bash` as its login shell and does not have
+`zsh` installed, even though zsh dotfile symlinks exist. Operator-terminal and
+zsh-oriented docs therefore do not describe active shell behavior unless zsh
+and the operator-terminal package are deliberately installed/deployed.
 
 ## TETHER dashboard
 
 ```bash
 go build ./cmd/harnessd/
-./harnessd               # http://127.0.0.1:9191
+./harnessd
 curl -s http://127.0.0.1:9191/api/v1/health
 ```
+
+On the audited host there is no `harnessd` process or user service. If port
+`9191` does not answer, start the binary manually first. Do not troubleshoot a
+systemd unit that does not exist.
+
+## Containers
+
+```bash
+./modules/container/scripts/container.sh list
+./modules/container/scripts/container.sh build toolbox
+./modules/container/scripts/container.sh build web
+```
+
+No `offsec-*` images were present on the audited host. If `run` reports a
+missing image, build it first. Remember that `run` mounts only the selected
+work directory at `/work`; it does not mount all operator roots automatically.
+
+## Screenshots and capture
+
+Omarchy capture commands are the current path:
+
+```bash
+command -v omarchy-capture-screenshot omasnap hyprpicker grim slurp wl-copy
+```
+
+The older satty/swappy pipeline is retired on the audited host. See
+`docs/SCREENSHOT-SYSTEM.md`.
+
+## Wallpaper/service drift
+
+The live Hyprland autostart may still reference missing `mpd.service` and
+`wallpaper-rotate.timer` units. Check actual units before debugging:
+
+```bash
+systemctl --user list-unit-files | rg 'mpd|wallpaper|harnessd|podman'
+systemctl --user status podman-restart.service
+```
+
+Those stale launch attempts are configuration drift, not evidence that the
+services exist.

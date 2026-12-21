@@ -1,5 +1,8 @@
 # S187 — wgpu Spike Phase 0: Status
 
+> **Historical status record.** This documents a Niri-era wgpu spike and is not a current operating guide.
+
+
 **Date:** 2026-08-03 (session S190)
 **Owner:** OMP (executor) — plan: `80-Operations/s187-cue-lua-rework-plan.md` §4.1,
 specs: `80-Operations/s187-widget-extraction-specs.md`

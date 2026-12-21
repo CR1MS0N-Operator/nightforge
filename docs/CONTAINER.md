@@ -1,149 +1,134 @@
-# Container Profile Architecture
+# Container Profiles
 
-## Overview
+Rootless Podman profiles for offensive-security workflows. The container
+system is **active-but-experimental**: the command surface exists in
+`cmd/containerctl`, but the images are not yet verified as reproducible
+engagement infrastructure.
 
-Rootless Podman container profiles for offensive security workflows. Each profile is:
-- **Reproducible**: Built from version-controlled manifests
-- **Minimal**: Only includes necessary tools for its purpose
-- **Modular**: Profiles are independent and composable
-- **Local-first**: No external registries required
+## Current status
 
-## Profile Structure
+| Fact | Current state |
+|------|---------------|
+| CLI | `cmd/containerctl` |
+| Wrapper | `modules/container/scripts/container.sh` |
+| Profiles | `toolbox`, `ad`, `re`, `web` |
+| Version tag | `localhost/offsec-<profile>:0.1.0` plus a date tag |
+| Audited host images | no `offsec-*` images present |
+| Runtime mount | one selected work directory at `/work` |
+| Automatic five-root mounts | not implemented |
+| `--userns=keep-id` | not currently used |
 
-```
+Hardening and reproducibility work is tracked in Beads issue `nightforge-4rh`.
+Do not treat these containers as finished engagement infrastructure until that
+issue is resolved and images are built/tested on the host.
+
+## Profile shape
+
+```text
 toolbox (base)
-├── ad-profile    → Active Directory engagement tooling
-├── re-profile    → Reverse engineering & vuln research
-└── web-profile   → Web recon & enumeration
+├── ad   → Active Directory / enterprise engagement tooling
+├── re   → reverse engineering and exploit development
+└── web  → web reconnaissance and enumeration
 ```
 
-### toolbox (Base Layer)
-- Minimal Arch Linux with core CLI utilities
-- Python 3.14 runtime for all profiles
-- Network utilities, git, tmux, neovim
-- Size: ~1.1 GB
+### toolbox
 
-### ad-profile
-- **Purpose**: Enterprise AD engagements, Kerberos abuse, LDAP interrogation
-- **Key Tools**: Impacket, Kerberos (krb5), Samba, LDAP utils
-- **Size**: ~1.3 GB
-- **Use case**: Domain enumeration, credential attacks, lateral movement
+Minimal Arch base with core CLI tooling, tmux, Neovim, Python, and Python pip.
+Package input: `modules/container/toolbox/packages.txt`.
 
-### re-profile  
-- **Purpose**: Binary analysis, vulnerability research, exploit development
-- **Key Tools**: radare2, GDB, pwntools, ROPgadget, capstone, unicorn
-- **Size**: ~1.8 GB
-- **Use case**: Reverse engineering, ROP chain building, binary exploitation
+### ad
 
-### web-profile
-- **Purpose**: Web reconnaissance, service enumeration, HTTP tooling
-- **Key Tools**: nmap, masscan, gobuster, httpx, requests
-- **Size**: ~1.1 GB
-- **Use case**: External attack surface mapping, web app discovery
+Adds Kerberos, LDAP, SMB tooling from `manifests/ad-packages.txt` and installs
+`impacket` with pip.
 
-## Directory Contract
+### re
 
-Containers automatically mount these host directories:
-- `~/engage` - Active engagement data
-- `~/loot` - Captured credentials, files
-- `~/notes` - Documentation, observations
-- `~/exploitdev` - Exploit code, payloads
-- `~/projects` - Long-term projects
+Adds radare2, GDB, binutils, tracing/debugging and build packages from
+`manifests/re-packages.txt`, plus pip-installed `pwntools`, `ROPgadget`,
+`capstone`, `unicorn`, and gem-installed `one_gadget`.
 
-All mounts use `:Z` (SELinux relabeling) for rootless security.
+### web
 
-## Build System
+Adds network/HTTP/DNS packages from `manifests/web-packages.txt`, pip-installed
+`requests`, Go-installed `amass`, `naabu`, `httpx`, `dnsx`, `ffuf`,
+`webanalyze`, and `gitleaks`, plus a GitHub checkout of `cloud_enum`. It copies
+`scripts/recon/recon-pipeline-v2.sh` into the image as `recon-pipeline`.
 
-### Quick Start
+The Go-installed tools currently use floating refs such as `@latest` or
+`@master`; this is a reproducibility gap, not a finished version policy.
+
+## Commands
+
 ```bash
-# Build all profiles
+# Build all profiles; toolbox is built first
 ./modules/container/scripts/container.sh build-all
 
-# Build individual profile
-./modules/container/scripts/container.sh build ad
+# Build one profile
+./modules/container/scripts/container.sh build web
 
-# Run profile
-./modules/container/scripts/container.sh run ad
+# Run one profile
+./modules/container/scripts/container.sh run web
+
+# List built offsec-* images
+./modules/container/scripts/container.sh list
+
+# Export/import for transfer
+./modules/container/scripts/container.sh export web
+./modules/container/scripts/container.sh import offsec-web-0.1.0-YYYYMMDD.tar
+
+# Remove dangling images
+./modules/container/scripts/container.sh clean
 ```
 
-### Version Management
-Each build creates two tags:
-- `localhost/offsec-ad:0.1.0` - Stable version reference
-- `localhost/offsec-ad:20260214` - Date-stamped snapshot
-
-Update the `version` constant in `cmd/containerctl/main.go` to bump versions.
-
-### Air-Gapped Workflows
-```bash
-# Export for offline use
-./modules/container/scripts/container.sh export ad
-# Produces: offsec-ad-0.1.0-20260214.tar
-
-# Import on target
-./modules/container/scripts/container.sh import offsec-ad-0.1.0-20260214.tar
-```
-
-The commands are implemented in Go (`cmd/containerctl`); `container.sh` is a
-thin wrapper. With a working Go toolchain the wrapper builds the CLI and runs
-the binary directly, so container exit codes pass through unchanged. On an
-air-gapped target without Go — or where `go build` fails — the wrapper falls
-back to a prebuilt binary; build one beforehand and copy it with the repo:
+`container.sh` is a thin wrapper. With a working Go toolchain it builds a
+development binary and execs it so container exit codes pass through. For an
+offline target, prebuild the CLI with:
 
 ```bash
 go build -o bin/containerctl ./cmd/containerctl
-# on the target: the wrapper uses bin/containerctl, or set
-# NIGHTFORGE_CONTAINERCTL=/path/to/containerctl
 ```
 
-## Design Principles
+or set `NIGHTFORGE_CONTAINERCTL=/path/to/containerctl`.
 
-### No Kitchen Sink
-Each profile contains only tools relevant to its purpose. Avoid tool hoarding.
+## Runtime mount contract
 
-### Explicit Mounts Only
-Never mount `$HOME` or `/`. Containers see only declared directories.
+`run` mounts exactly one host directory at `/work`:
 
-### Rootless by Default
-All profiles run as non-root `operator` user with `--userns=keep-id`.
+1. `WORK_DIR` if set,
+2. otherwise the caller's current directory.
 
-### Official Packages Only
-Prefer official Arch repos over AUR. Document manual install for AUR tools.
+Relative `WORK_DIR` and `EXPORT_DIR` values are resolved against the caller's
+directory, not the repository root.
 
-## Package Manifest Format
+The older five-root directory contract (`~/engage`, `~/loot`, `~/notes`,
+`~/exploitdev`, `~/projects`) is a host workflow contract only. It is not an
+automatic container mount contract in the current implementation.
 
-Manifests in `manifests/*.txt`:
-- Comments start with `#` on their own line
-- No inline comments (breaks grep filtering)
-- One package per line
-- Blank lines ignored
+## Security caveats
 
-Example:
-```
-# Kerberos tooling
-krb5
+The current runtime is a starting point, not a hardened boundary:
 
-# LDAP utilities
-openldap
-```
+- It adds `NET_RAW` and `NET_ADMIN` broadly.
+- The bridge network provides outbound NAT; “isolated” does not mean offline
+  or strongly contained.
+- It does not use `--userns=keep-id`, `no-new-privileges`, a read-only root
+  filesystem, seccomp customization, or per-profile capability matrices.
+- The “not in an engagement directory” prompt suggests `chmod 777 .`; treat
+  that as a design smell to replace, not a recommended practice.
+- Rootless Podman reduces host impact but does not make untrusted exploit or
+  malware-analysis workflows safe by default.
 
-## Known Issues & Workarounds
+## Build reproducibility caveats
 
-### libgcc Conflicts
-Arch base images have `gcc-libs` → `libgcc` transition issues. Fixed by:
-1. Full system upgrade in toolbox: `pacman -Syu --overwrite='*'`
-2. Use `--overwrite='*'` in derived containers
+- Arch base images and `pacman -Syu` are rolling inputs.
+- Several web tools install from floating Go refs.
+- `cloud_enum` is cloned from GitHub without a pinned commit in the
+  Containerfile.
+- Image sizes in older docs were point-in-time measurements and are not
+  reproduced here as current claims.
 
-### Python 3.14 Compatibility
-Some packages (e.g., `ropper`) have deprecated `ast.Str` usage. Use maintained alternatives:
-- ✅ ROPgadget (instead of ropper)
-- ✅ Modern Impacket builds
+## See also
 
-### AUR Tools
-Tools like `ffuf` and `naabu` are AUR-only. Use official alternatives:
-- `ffuf` → `gobuster` (or manual install)
-- `naabu` → `masscan` + `nmap`
-
-## See Also
-- [CONTAINER-QUICKREF.md](CONTAINER-QUICKREF.md) - Command reference
-- [ROADMAP.md](ROADMAP.md) - Development phases
-- [DECISIONS.md](DECISIONS.md) - Architectural choices
+- [Container quick reference](CONTAINER-QUICKREF.md)
+- [OSINT workflow](OSINT-WORKFLOW.md)
+- Beads issue `nightforge-4rh` — hardening/reproducibility pass

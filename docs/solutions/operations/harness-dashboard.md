@@ -12,6 +12,9 @@ tags: [harness, dashboard, migration, systemd]
 
 # Harness Dashboard Implementation
 
+> **Historical solution record.** Use current `ARCHITECTURE.md` and `docs/REFERENCE.md` for the served TETHER implementation.
+
+
 ## Plan Cross-Reference
 
 Plan: Implementation plan attached to session (10-Layer Harness Dashboard)

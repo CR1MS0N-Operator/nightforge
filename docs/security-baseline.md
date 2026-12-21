@@ -1,5 +1,8 @@
 # Security Baseline — Host Firewall (iptables)
 
+> **Proposed baseline.** This is a dated firewall policy document, not proof of current live firewall state. Verify host rules before treating it as active.
+
+
 Last updated: 2026-02-12  
 Profile intent: **local-first / OPSEC-by-default** host baseline for NightForge.
 

@@ -307,47 +307,45 @@ curl "https://api.hunter.io/v2/email-verifier?email=test@example.com&api_key=$HU
 
 ---
 
-## Container Integration
+## Use with recon scripts
 
-### Passing API Keys to Containers
+The container profiles are experimental. Current images are tagged
+`localhost/offsec-<profile>:0.1.0` by `cmd/containerctl`; do not use older
+`localhost/offsec-*:0.5.0` examples. No `offsec-*` images were present on the
+audited host, so build and verify the image before relying on containerized
+recon.
 
-**Method 1: Environment variables** (Recommended)
-
-```bash
-# Run container with API keys
-podman run -it --rm \
-  -e SHODAN_API_KEY="$SHODAN_API_KEY" \
-  -e CENSYS_API_ID="$CENSYS_API_ID" \
-  -e CENSYS_API_SECRET="$CENSYS_API_SECRET" \
-  -v $PWD:/work \
-  localhost/offsec-web:0.5.0
-```
-
-**Method 2: Mount config directory**
+For host-based recon work, source API keys in the shell before running a
+pipeline:
 
 ```bash
-# Mount API config directory (read-only)
-podman run -it --rm \
-  -v ~/.config/offsec/api-keys:/home/operator/.api-keys:ro,z \
-  -v $PWD:/work \
-  localhost/offsec-web:0.5.0
+# Load keys into the current shell, if using the local env-file pattern.
+set -a
+source ~/.config/offsec/api-keys/.env
+set +a
 
-# Inside container, source the keys
-source /home/operator/.api-keys/.env
+# Then run an authorized recon workflow.
+./scripts/recon/recon-pipeline-v3.sh -m fast target.example
 ```
 
-**Method 3: Config files**
+If using the experimental containers, note that the current
+`container.sh run` wrapper does not provide a controlled API-key pass-through
+interface. A manual advanced pattern is possible after building the image:
 
 ```bash
-# Mount individual config directories
 podman run -it --rm \
-  -v ~/.shodan:/home/operator/.shodan:ro,z \
-  -v ~/.config/censys:/home/operator/.config/censys:ro,z \
-  -v $PWD:/work \
-  localhost/offsec-web:0.5.0
+  -e SHODAN_API_KEY \
+  -e CENSYS_API_ID \
+  -e CENSYS_API_SECRET \
+  -v "$PWD:/work:z" \
+  -w /work \
+  localhost/offsec-web:0.1.0 \
+  bash -l
 ```
 
----
+Pass only the keys the workflow needs. A deliberate read-only mount or wrapper
+interface should be designed as part of the container hardening work. Do not
+write live key values into this repository.
 
 ## Security Best Practices
 
@@ -407,12 +405,14 @@ api-keys/
 EOF
 ```
 
-### 5. Use Read-Only Mounts
+### 5. Keep Key Material Read-Only
 
-When mounting config to containers, always use `:ro` flag:
+Use least-privilege file permissions and avoid write access from workflows that
+only need to read keys:
 
 ```bash
--v ~/.config/offsec:/config:ro,z
+chmod 700 ~/.config/offsec/api-keys
+chmod 600 ~/.config/offsec/api-keys/.env
 ```
 
 ---
@@ -442,17 +442,20 @@ censys account | grep "query_limit"
 # Wait or upgrade plan
 ```
 
-### Container Can't Access Keys
+### Keys are not visible to a recon script
 
 ```bash
-# Verify mount
-podman run --rm \
-  -v ~/.config/offsec/api-keys:/keys:ro,z \
-  localhost/offsec-web:0.5.0 \
-  ls -la /keys
+# Verify the variable is present in the current shell.
+printf '%s
+' "${SHODAN_API_KEY:+set}"
 
-# Check SELinux labels
-ls -Z ~/.config/offsec/api-keys
+# Re-source the local env file if used.
+set -a
+source ~/.config/offsec/api-keys/.env
+set +a
+
+# Inspect script-specific environment expectations.
+rg -n 'SHODAN|CENSYS|VIRUSTOTAL|API_KEY' scripts/recon/
 ```
 
 ---
@@ -469,8 +472,7 @@ Use this checklist when setting up a new workstation:
 - [ ] Test each tool (shodan, censys, etc.)
 - [ ] Add `.env` to `.gitignore`
 - [ ] Document key rotation date
-- [ ] Configure container mounts
-- [ ] Verify keys work in containers
+- [ ] Verify keys are visible to the intended host recon workflow
 
 ---
 
@@ -491,6 +493,3 @@ Use this checklist when setting up a new workstation:
 ## Related Documentation
 
 - [OSINT Workflow](OSINT-WORKFLOW.md)
-- [Recon Pipeline Usage](../scripts/recon/README.md)
-- [Container Guide](CONTAINER.md)
-- [Zellij Workflows](ZELLIJ-WORKFLOWS.md)

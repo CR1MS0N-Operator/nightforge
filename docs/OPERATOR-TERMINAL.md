@@ -1,107 +1,79 @@
 # Operator Terminal Framework
 
-## Overview
-Context-aware terminal startup system providing instant operational intelligence.
+The operator-terminal framework exists as a stow package in
+`dotfiles/operator-terminal/`, but it is **not deployed** on the audited
+workstation: `~/.config/operator-terminal` is absent.
 
-**Startup Time:** <100ms (14 modules)
+## Current package contents
 
-## Architecture
-```
-Terminal Launch → Zsh → P10k Instant Prompt → operator-init.sh
-    ↓
-Random Banner → Fastfetch → 14 Modules → Ready
-```
+The package contains `operator-init.sh`, `tmux-session-picker.sh`, and 15
+module files:
 
-## Modules (14 total)
+- `container-health.sh`
+- `container-status.sh`
+- `custom-banner.sh`
+- `disk-warning.sh`
+- `engagement-context.sh`
+- `git-context.sh`
+- `lab-status.sh`
+- `mitre-logger.sh`
+- `network-context.sh`
+- `network-speed.sh`
+- `obsidian-status.sh`
+- `target-tracking.sh`
+- `tmux-sessions.sh`
+- `vpn-status.sh`
+- `workspace-mode.sh`
 
-### Detection Modules
-1. **vpn-status.sh** - Detects VPN (HTB, THM, Proxmox via tun/tap)
-2. **network-context.sh** - Classifies network (Local Lab, Internal, Public)
-3. **network-speed.sh** - Shows interface speed (ethtool)
-4. **git-context.sh** - Repository, branch, uncommitted changes
-5. **engagement-context.sh** - Engagement directory detection
-6. **target-tracking.sh** - Shows current target from `.target` file
+`operator-init.sh` loads every executable module in
+`~/.config/operator-terminal/modules/*.sh`, prints a randomized operator
+banner, optionally shows a short `cmatrix` splash, and runs compact
+`fastfetch` when available.
 
-### Status Modules
-7. **container-status.sh** - Podman container count
-8. **container-health.sh** - Enhanced container details (names, status)
-9. **tmux-sessions.sh** - Tmux session count (active/total)
-10. **disk-warning.sh** - Alerts if disk >80%
-11. **lab-status.sh** - Proxmox/Ludus detection (future)
-12. **workspace-mode.sh** - Exploit dev / engagement detection
-13. **mitre-logger.sh** - Recent MITRE techniques
-14. **custom-banner.sh** - Contextual tips
+## Deployment status
 
-## Usage
+`./scripts/apply-dotfiles.sh` includes the `operator-terminal` package, but
+the audited live home directory does not currently have it deployed. The audited
+host also uses `/usr/bin/bash` as the login shell and does not have `zsh`
+installed, so zsh-oriented operator-terminal behavior is not active even though
+zsh dotfile symlinks exist. Verify before assuming module behavior is active:
 
-### MITRE Logging
 ```bash
-# Log technique
-mitre log T1059.001 "PowerShell reverse shell via SCF"
-
-# View log
-mitre view
+ls -la ~/.config/operator-terminal
 ```
 
-### Engagement Workflow
+## Engagement workflow
+
+Current `main` includes the engagement initializer and tmux launchers:
+
 ```bash
-# Initialize engagement
-new-engagement acme-corp 192.168.X.0/24
-
-# Terminal detects automatically:
-[⚡] ENGAGEMENT: acme-corp (active)
-[→] Target: 192.168.X.0/24
+./scripts/engagement/init-engagement.sh acme-corp 192.0.2.0/24
+./scripts/tmux-engage.sh acme-corp
 ```
 
-## Configuration
+The zsh aliases also provide `new-engagement` and `ts` wrappers when the zsh
+package is deployed and zsh is actually used. On the audited host, use the
+scripts directly.
 
-**Location:** `~/.config/operator-terminal/`
+## MITRE logging reality
 
-**Adding Custom Modules:**
-```bash
-# Create module
-cat > ~/.config/operator-terminal/modules/custom.sh << 'SCRIPT'
-#!/bin/bash
-# Your custom detection logic
-echo -e "\033[0;32m[✓] Custom:\033[0m Info here"
-SCRIPT
+`dotfiles/operator-terminal/.config/operator-terminal/modules/mitre-logger.sh`
+only displays the count and last technique from a `mitre.log` file when the
+current directory is under `~/engage`. It does not provide a `mitre log`
+command. The zsh `mitre` alias is a viewer for `mitre.log`, not a logging
+interface.
 
-chmod +x ~/.config/operator-terminal/modules/custom.sh
+## Engagement context
 
-# Auto-loads on next shell launch
-```
+`engagement-context.sh` displays context when `$PWD` is under `~/engage` and
+optionally reads `.engagement` metadata. Current engagement creation writes
+`.engagement`, `.target`, `mitre.log`, and a notes template. Treat the display
+module and the workflow scripts as related but still thin integration rather
+than a mature operator terminal platform.
 
-## Performance
+## Performance note
 
-**Benchmark:**
-```bash
-time (source ~/.config/operator-terminal/operator-init.sh)
-
-# Results:
-# real: 0m0.087s
-# - Fastfetch: 45ms
-# - 14 modules: 32ms (2.3ms per module)
-# - Banner: 10ms
-```
-
-## Troubleshooting
-
-**Module not running:**
-```bash
-# Check permissions
-ls -la ~/.config/operator-terminal/modules/
-
-# Make executable
-chmod +x ~/.config/operator-terminal/modules/*.sh
-
-# Test individual module
-~/.config/operator-terminal/modules/vpn-status.sh
-```
-
-**Slow startup:**
-```bash
-# Profile execution
-bash -x ~/.config/operator-terminal/operator-init.sh
-
-# Disable slow modules (comment out in operator-init.sh)
-```
+The old documentation quoted a sub-100 ms startup measurement. That was a
+point-in-time measurement from a prior machine/configuration and is not
+verified current-state evidence. Measure again after deployment before making
+performance claims.

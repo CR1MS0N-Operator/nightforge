@@ -1,5 +1,8 @@
 # Telemetry Refinements — Status
 
+> **Historical status record.** This documents work from 2026-08-04 and is not a current operating guide.
+
+
 Date: 2026-08-04
 Branch: `feat/telemetry-refinements`
 Scope: harnessd telemetry accuracy, Prometheus integration, data hygiene

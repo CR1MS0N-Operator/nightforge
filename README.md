@@ -1,123 +1,139 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg">
-  <img src="assets/banner-light.svg" alt="NightForge — The operator workstation." width="1200">
-</picture>
-
 # NightForge
 
-**The operator workstation. Security tooling and AI agents, in one reproducible environment.**
+**The operator workstation. Security tooling and AI agents, in one inspectable environment.**
 
-An [Omarchy](https://omarchy.org/)-based Arch Linux workstation bringing
-version-controlled desktop configuration, rootless Podman toolchains, and the
-TETHER monitoring harness together. Built for operators who want to inspect,
-repeat, and validate their security workflows.
-
-`Arch Linux` `Omarchy` `Podman` `Go` `CUE`
+NightForge is CR1MS0N-Operator's workstation repository: terminal/editor
+dotfiles, experimental rootless Podman security profiles, harness pipeline
+scripts, observability configuration, and the TETHER control-plane prototype.
+It is built for an Omarchy/Hyprland Arch Linux workstation, but the repository
+is not yet a complete reproducible image of that workstation.
 
 [Installation](docs/INSTALL.md) · [Architecture](ARCHITECTURE.md) · [Technical reference](docs/REFERENCE.md) · [CI](https://github.com/CR1MS0N-Operator/nightforge/actions)
 
-## The workstation
+## Current state
 
-### 01 / An environment you can inspect
+| Area | Verified state |
+|------|----------------|
+| Live desktop | Omarchy/Hyprland with the stock Omarchy shell |
+| Legacy desktop | Niri, Matugen, Waybar, Rofi, satty, and swappy are retired or absent on the audited host |
+| Dotfiles | GNU Stow packages exist, but live deployment is partial; do not run the all-or-nothing script blindly |
+| Containers | `cmd/containerctl` exists and builds/exports/imports experimental `offsec-*` profiles; no images were present on the audited host |
+| TETHER | Go control-plane prototype builds successfully; it is not currently deployed as a systemd user service on the audited host |
+| CUE migration | Removed/absent from current `main`; older CUE/Niri migration material is historical |
+| Repository model | Rolling; no versioned release promises |
 
-Desktop and terminal configuration live beside package manifests and deployment
-profiles. Hyprland / Omarchy configuration is kept in `dotfiles/hypr` and
-`dotfiles/omarchy-user`; use the [system configuration guide](docs/SYSTEM-CONFIGURATION.md)
-to choose what you deploy.
+> **Live state outranks documentation.** Commands and claims in this repository
+> should be checked against the host before use. Point-in-time host snapshots
+> and migration prompts are archived under `docs/archive/`.
 
-[Dotfiles](dotfiles/) · [Deployment profiles](docs/PROFILES.md) · [Operator terminal](docs/OPERATOR-TERMINAL.md)
+## What is in the repository
 
-### 02 / Toolchains with boundaries
+- **Dotfiles** — GNU Stow packages for Ghostty, tmux, Neovim, Starship, zsh,
+  operator-terminal, and assorted optional application configuration.
+- **Hyprland/Omarchy overlays** — `dotfiles/hypr` and `dotfiles/omarchy-user`
+  contain repo-owned examples/overlays, but the live `~/.config/hypr` and
+  `~/.config/omarchy` directories are currently ordinary Omarchy-managed files,
+  not stow-managed symlinks.
+- **Container profiles** — rootless Podman Containerfiles and the Go
+  `cmd/containerctl` CLI for `toolbox`, `ad`, `re`, and `web` images.
+- **TETHER prototype** — Go HTTP API on `127.0.0.1:9191` with an embedded
+  static dashboard from `web/`.
+- **Harness pipeline scripts** — bash scripts under `scripts/harness/` for
+  failure mining, proposals, gates, snapshots, token/cost rollups, and related
+  evidence files under `data/` when generated.
+- **Observability stack** — optional host-metrics Prometheus/Grafana stack in
+  `10-layer-stack/observability-stack/`; trace/LLM observability is external to
+  this repository.
+- **Experimental/legacy projects** — Rust terminal and shell experiments plus
+  older research/planning material. These are not the live desktop shell.
 
-Rootless Podman profiles separate general tooling, web testing, reverse
-engineering, and Active Directory work. Explicit mounts and image export/import
-support isolated and offline engagement workflows.
+## Quick start
 
-[Container guide](docs/CONTAINER.md) · [Container quick reference](docs/CONTAINER-QUICKREF.md) · [Manifests](manifests/)
-
-### 03 / Evidence before changes
-
-TETHER brings health, services, pipeline state, notifications, and usage into a
-Go-backed dashboard. Harness scripts cover failure mining, proposals, gates,
-and snapshots; the broader self-improving architecture remains a mix of
-implementation and design, not a claim of autonomous remediation.
-
-[Harness reference](docs/REFERENCE.md#tether-harness-control-plan) · [Pipeline scripts](scripts/harness/) · [Roadmap](docs/ROADMAP.md)
-
-## Quick Start
-
-NightForge targets an **Arch Linux / Omarchy workstation**. This is a
-single-operator configuration repository, not a standalone Linux distribution.
-Review the [installation guide](docs/INSTALL.md), [profiles](docs/PROFILES.md),
-and manifests before applying host changes.
+Review before applying anything. This is a single-operator workstation repo,
+not a distribution installer.
 
 ```bash
-owner=CR1MS0N-Operator
-host=https://github.com
-git clone \
-  "$host/$owner/nightforge"
+git clone https://github.com/CR1MS0N-Operator/nightforge.git
 cd nightforge
 
-# Preview packages only.
-./install.sh \
-  --profile solo-operator \
-  --dry-run
+# Inspect the actual profile inputs first.
+cat profiles/solo-operator.profile
+cat manifests/base.pacman.txt manifests/solo.pacman.txt
+
+# Preview package installation.
+./install.sh --profile solo-operator --dry-run
+
+# Preview dotfile deployment. This currently stows a fixed package list.
+./scripts/apply-dotfiles.sh --dry-run
 ```
 
-After reviewing the plan, follow the installation guide to install packages,
-apply dotfiles, and optionally build containers. The installer does not deploy
-dotfiles itself.
+Do not apply the dotfile script on the current workstation without reading the
+dry-run output first. Several packages target tools that are not installed,
+several live configs exist as regular files, and the Hyprland/Omarchy overlay
+files differ substantially from the live desktop configuration.
 
-### TETHER Harness Control Plan
-
-To build the dashboard separately, use a Go toolchain compatible with
-[go.mod](go.mod):
+## TETHER control plane
 
 ```bash
 go build ./cmd/harnessd/
 ./harnessd
 ```
 
-Open the address printed at startup. See [configuration](internal/config/config.go)
-for defaults and the JSON configuration file, and the
-[API and data reference](docs/REFERENCE.md#api) for the served routes.
-Host telemetry depends on workstation services and local data; a build alone
-does not provision them.
+Then open `http://127.0.0.1:9191` while the process is running. On the audited
+host there is no `harnessd` process, no `harnessd.service` user unit, and no
+listener on `127.0.0.1:9191`; manual execution is the verified path.
 
-## Architecture Overview
+The served routes are the routes registered in `internal/api/routes.go`. There
+is no served `/api/v1/routes`, `/api/v1/sessions`, `/api/v1/cost`, or `/metrics`
+endpoint on the current router. See [docs/REFERENCE.md](docs/REFERENCE.md).
 
-| Layer | Role and guide |
-|-------|----------------|
-| Desktop | Shell, themes, and terminal. [Configuration](docs/SYSTEM-CONFIGURATION.md) |
-| Toolchains | Rootless tooling. [Containers](docs/CONTAINER.md) |
-| Harness | Dashboard and evidence. [Reference](docs/REFERENCE.md) |
-| Host metrics | Prometheus and Grafana. [Stack guide](10-layer-stack/README.md) |
+## Containers
 
-The host-metrics stack is optional and is not started automatically. Trace/LLM
-observability runs outside this repository; the retired duplicate Langfuse and
-OTel services are not part of the current stack.
+The container command surface is implemented in Go:
 
-## Below the surface
+```bash
+./modules/container/scripts/container.sh build-all
+./modules/container/scripts/container.sh run web
+./modules/container/scripts/container.sh export web
+```
 
-- **[Technical reference](docs/REFERENCE.md)** — TETHER API, data layout, pipelines, CUE migration, and historical benchmarks.
-- **[Architecture](ARCHITECTURE.md)** — System design and two-stack TETHER model.
-- **[Troubleshooting](TROUBLESHOOTING.md)** — Desktop, containers, terminal, theming, and network issues.
-- **[Changelog](CHANGELOG.md)** — Change history; this repository follows a rolling model.
-- **[Contributing](CONTRIBUTING.md)** — Development workflow and validation commands.
-- **[Security policy](SECURITY.md)** — Reporting issues and repository security practices.
+Treat these profiles as **experimental**. The runtime currently mounts only the
+selected work directory at `/work` — not the five operator directory roots —
+and the images are not yet verified as part of a reproducible engagement
+workflow. See [docs/CONTAINER.md](docs/CONTAINER.md) and Beads issue
+`nightforge-4rh` for the hardening/reproducibility work.
 
-## In the wider system
+## Repository layout
 
-Built by [CR1MS0N-Operator](https://github.com/CR1MS0N-Operator), alongside
-[C4](https://github.com/CR1MS0N-Operator/c4) for infrastructure orchestration,
-[Lant3rn](https://github.com/CR1MS0N-Operator/Lant3rn) for directory-permission
-auditing, and [security research](https://github.com/CR1MS0N-Operator/security-research)
-for the analysis behind the tooling.
+```text
+cmd/                  Go CLIs/services: harnessd, containerctl, auditctl, token tools
+internal/             TETHER API, collectors, config, audit implementation
+web/                  embedded TETHER dashboard assets
+scripts/              harness, recon, security, setup, maintenance, benchmark scripts
+modules/container/    experimental rootless Podman profiles
+dotfiles/             GNU Stow packages and optional overlays
+profiles/             install.sh profile definitions
+manifests/            package inputs plus stale inventory snapshots
+10-layer-stack/       optional observability stack
+docs/                 current documentation
+docs/archive/         historical audits, snapshots, plans, and migration prompts
+```
 
----
+## Documentation map
 
-<sub>Reproducible environments. Inspectable tooling. Evidence before changes.</sub>
+- [Installation](docs/INSTALL.md) — what the installer actually does
+- [Architecture](ARCHITECTURE.md) — current subsystems and boundaries
+- [Technical reference](docs/REFERENCE.md) — TETHER API, data layout, containers, desktop facts
+- [Workflows](docs/WORKFLOWS.md) — implemented versus missing operator workflows
+- [Decisions](docs/DECISIONS.md) — active and superseded decisions
+- [Troubleshooting](TROUBLESHOOTING.md) — desktop, dotfiles, containers, TETHER
+- [Roadmap](docs/ROADMAP.md) — forward-looking work, not completion claims
+- [Archive](docs/archive/) — historical evidence and superseded migration material
 
-For authorized security research and engagement work. Sensitive configuration
-and live operational details are intentionally excluded. [MIT license](LICENSE).
+## Safety and scope
+
+All tooling is for authorized security research and engagement work only.
+Sensitive configuration and live operational details are intentionally excluded
+from this repository.
+
+MIT — see [LICENSE](LICENSE).

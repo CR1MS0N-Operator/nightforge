@@ -1,79 +1,81 @@
-# Workflows
+# Operator Workflows
 
-This repo standardizes a local-first, reproducible Red Team workstation layout on Arch Linux.
+This document separates the operator workflow contract implemented in current
+`main` from live deployment on the audited workstation.
 
-Design goals:
-- Multi-target project navigation
-- Loot triage + credential/token hunting
-- Exploit/script editing (bash, Python, PowerShell)
-- Log/scan output analysis (nmap/nuclei/burp exports)
+## Standard operator directories
 
-## Standard Operator Roots (Host Contract)
+`install.sh` creates these lowercase directories when run:
 
-These directories are treated as stable roots across profiles and scripts:
+```text
+~/engage
+~/loot
+~/notes
+~/exploitdev
+~/projects
+```
 
-- `~/engage` — per-engagement working dirs (scan outputs, tasking notes, scratch)
-- `~/loot` — high-sensitivity artifacts (credentials, tokens, dumps, evidence)
-- `~/notes` — research notes, methodology, writeups
-- `~/exploitdev` — templates, PoCs, harnesses, exploit work
-- `~/projects` — source repos (e.g., NightOwl code)
+`~/loot` is marked mode `0700`. On the audited workstation these directories
+were still absent during the 2026-12-06 re-check, meaning the current installer
+had not been applied there yet.
 
-Recommended permissions:
-- Keep loot private:
-  - `chmod 700 ~/loot`
+## tmux workflows
 
-## tmux Workflows
+Current `main` implements:
 
-### Base Operator Session (global)
+```bash
+# Base operator session.
+./scripts/tmux-layout.sh
 
-Script: `scripts/tmux-layout.sh`
+# Structured per-engagement session.
+./scripts/tmux-engage.sh <engagement-name>
 
-Creates/attaches a session intended for general operator work with windows:
-- `engage` (cwd: `~/engage`)
-- `loot` (cwd: `~/loot`)
-- `notes` (cwd: `~/notes`)
-- `exploitdev` (cwd: `~/exploitdev`)
+# Unified launcher/picker.
+./scripts/tmux-session.sh [base|<engagement-name>]
+```
 
-Run:
-- `./scripts/tmux-layout.sh`
+`tmux-engage.sh` creates the engagement directory contract if needed, then
+creates or attaches a session with recon, loot, notes, exploitdev, and server
+windows. Tmux itself is configured through `dotfiles/tmux/` and deployed by
+`scripts/apply-dotfiles.sh`.
 
-### Engagement Session (per target/client)
+## Engagement tooling
 
-Script: `scripts/tmux-engage.sh <engagement-name>`
+Current `main` implements:
 
-Creates a structured engagement workspace and per-engagement directories:
+- `scripts/engagement/create-engagement.sh`
+- `scripts/engagement/init-engagement.sh`
+- `scripts/engagement/README.md`
 
-Directories:
-- `~/engage/<name>`
-- `~/loot/<name>`
-- `~/notes/<name>`
-- `~/exploitdev/<name>`
+`create-engagement.sh` creates the standard roots, compatibility symlinks,
+`.engagement`, `.target`, `mitre.log`, and a notes template. `init-engagement.sh`
+additionally points `~/engage/current` at the engagement and safely migrates a
+legacy real `current` directory into `~/engage/.archive/`.
 
-Session:
-- `eng-<name>`
+The zsh aliases provide `new-engagement` and `ts` wrappers, but zsh is not
+installed on the audited host. Use the scripts directly there.
 
-Windows:
-- `recon` (2 panes)
-- `loot`
-- `notes`
-- `exploitdev`
-- `server`
+Still absent: `scripts/engagement/engagement-edit.sh` and a real
+`mitre log` command. The existing MITRE pieces create/display logs but do not
+yet provide a complete logging interface.
 
-Run:
-- `./scripts/tmux-engage.sh ACME`
+## Recon workflows
 
-tmux navigation reminders:
-- Next/prev window: `Ctrl+b n` / `Ctrl+b p`
-- List windows: `Ctrl+b w`
+`scripts/recon/recon-pipeline-v2.sh` and `scripts/recon/recon-pipeline-v3.sh`
+exist. There is no `scripts/recon/README.md`; use
+[OSINT-WORKFLOW.md](OSINT-WORKFLOW.md) for the current comparison and caveats.
 
-## Neovim "Red Team IDE" (minimal)
+## Neovim/operator shell
 
-Neovim stays minimal and uses system tools for speed:
-- `fd` for file discovery
-- `ripgrep (rg)` for content search
-- Telescope provides a UI on top of these tools
+Neovim, zsh, Starship, tmux, and Ghostty dotfiles exist as stow packages. Live
+deployment is partial, so verify symlinks before assuming repo state is active:
 
-Key bindings (leader is Space):
-- `Space f f` — find files (fd)
-- `Space f g` — live grep (rg)
-- `Space f b` — buffers
+```bash
+ls -l ~/.config/nvim ~/.zshrc ~/.config/starship.toml ~/.config/tmux ~/.config/ghostty 2>/dev/null
+```
+
+## Current rule
+
+Repo implementation and live deployment are separate facts. Documentation must
+say when a workflow exists but has not yet been applied or validated on the
+host.

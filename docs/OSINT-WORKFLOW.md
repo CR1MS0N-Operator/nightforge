@@ -1,37 +1,65 @@
 # OSINT & Reconnaissance Workflow
 
-**Version**: v0.5.0  
-**Date**: February 2026
+Use these scripts only for authorized targets and within written scope.
 
-## Philosophy
+## Available pipelines
 
-**CLI-first for repeatability and scriptability.** Use web UIs only for:
-- Initial exploration of a new data source
-- Visual correlation (graphs, maps, timelines)
-- Tools without good CLI alternatives
+Two recon scripts exist:
 
----
+- `scripts/recon/recon-pipeline-v2.sh`
+- `scripts/recon/recon-pipeline-v3.sh`
 
-## Quick Start
+Both implement four phases, not the seven stages described by older docs:
 
-### Automated Recon Pipeline
+1. Asset discovery
+2. Service discovery
+3. Deep enumeration
+4. Reporting
+
+## v2 summary
+
+`recon-pipeline-v2.sh` uses tools including amass, naabu, httpx, dnsx, ffuf,
+webanalyze, gitleaks, and cloud_enum. It supports:
 
 ```bash
-# Launch web container with recon layout
-./scripts/zellij/zellij-launch.sh web recon
-
-# Inside container, run automated recon
-cd /work
-recon-pipeline example.com
+./scripts/recon/recon-pipeline-v2.sh -m fast target.example
+./scripts/recon/recon-pipeline-v2.sh -m balanced --scope inscope.txt --exclude outofscope.txt target.example
+./scripts/recon/recon-pipeline-v2.sh -m deep --no-cloud --no-secrets target.example
 ```
 
-This runs the full OSINT pipeline in 7 stages with markdown report generation.
+Modes are `fast`, `balanced`, and `deep`. Scope/exclusion files and custom
+port lists are supported.
 
----
+## v3 summary
 
-## Related Documentation
+`recon-pipeline-v3.sh` shifts the subdomain/tooling chain toward subfinder,
+alterx, puredns, naabu, httpx, dnsx, nuclei, ffuf, gitleaks, and cloud_enum.
+It adds:
 
-- [API Setup Guide](API-SETUP.md) - Configure Shodan, Censys, VirusTotal, etc.
-- [Recon Pipeline Script](../scripts/recon/README.md) - Detailed usage guide
-- [Container Guide](CONTAINER.md) - Container workflows
-- [Zellij Workflows](ZELLIJ-WORKFLOWS.md) - Terminal multiplexer layouts
+- `--shield-mode` passive-safe operation
+- `--ip <address>` direct-IP targeting
+- custom `--resolvers` and `--wordlist` paths
+- `REPORT.json` output in shield mode
+
+Example:
+
+```bash
+./scripts/recon/recon-pipeline-v3.sh --shield-mode --ip 192.0.2.10 target.example
+```
+
+## Important caveats
+
+- The required recon binaries are not necessarily installed on the host.
+  Inspect the script and verify each dependency before use.
+- There is no `scripts/recon/README.md`.
+- There is no `scripts/zellij/zellij-launch.sh`.
+- The experimental web container copies v2 as `recon-pipeline`; no `offsec-*`
+  images are currently built on the audited host, so verify or build the image
+  before relying on that path.
+- Default v3 wordlist/resolver paths point under `~/Tools/wordlists/SecLists`;
+  verify they exist or pass explicit paths.
+
+## API keys
+
+OSINT API key setup is documented in [API-SETUP.md](API-SETUP.md). Keep keys
+out of git and mount/read them only as needed.

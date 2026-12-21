@@ -1,265 +1,251 @@
 # NightForge Architecture
 
-Active subsystems:
+This document describes the current tracked architecture as of the 2026-12-06
+documentation truth pass. NightForge is transitional: the live workstation is
+Omarchy/Hyprland, while several repository subsystems remain experimental or
+only partially deployed.
 
-1. **TETHER Harness Control Plan** — Go monitoring daemon on `127.0.0.1:9191`
-2. **Observability Stack** — Docker Compose (OTel/Prometheus/Grafana/Langfuse)
-3. **CUE Config Migration** — CUE schemas + Go toolchain for Hyprland config
-4. **Desktop Shell** — Hyprland compositor + Omarchy shell + Omarchy theming
+Active areas:
 
-The Go module is `github.com/CR1MS0N-Operator/nightforge` (`go 1.26.5`), with
-`go-chi/chi/v5` as the only external dependency (dashboard API router).
+1. **Desktop configuration** — Omarchy/Hyprland plus repo-owned overlays
+2. **Dotfiles** — GNU Stow packages, currently partial live coverage
+3. **TETHER** — Go control-plane prototype on `127.0.0.1:9191`
+4. **Harness pipelines** — bash scripts and generated evidence under `data/`
+5. **Container profiles** — experimental rootless Podman images managed by `cmd/containerctl`
+6. **Observability** — optional host-metrics compose stack; trace/LLM telemetry external
 
 ---
 
-## 1. TETHER Harness Control Plan
+## 1. Desktop configuration
 
-### Overview
+### Verified live state
 
-A single-binary monitoring dashboard: 5-minute health collection, layered
-pipeline state (proposals/gates/failures/snapshots/tokens/cost), and a
-single-file HTML frontend embedded via `//go:embed`. No DB, no npm, no
-external deps. Runs as a systemd user service
-(`~/.config/systemd/user/harnessd.service`, deployed outside the repo).
+| Component | Audited workstation state |
+|-----------|---------------------------|
+| Compositor | Hyprland through Omarchy |
+| Shell/bar | Stock Omarchy shell: `quickshell -n -p /usr/share/omarchy/shell` |
+| Terminal | Ghostty |
+| Login shell | `/usr/bin/bash`; `zsh` is not installed |
+| Screenshots | Omarchy capture tools (`omarchy-capture-screenshot` / `omasnap`) |
+| Absent legacy tools | Niri, Waybar, Matugen, Rofi, satty, swappy |
 
-### Components
+The live `~/.config/hypr` and `~/.config/omarchy` directories are ordinary
+Omarchy-managed configuration directories, not symlinks into this repository.
+The repo-owned overlays in `dotfiles/hypr` and `dotfiles/omarchy-user` differ
+substantially from live state. They should be treated as candidate configuration
+until an operator intentionally reconciles and deploys them.
 
-| Component | Purpose | Location |
-|-----------|---------|----------|
-| Entry point | Embed frontend, start collector, serve | `cmd/harnessd/main.go` |
-| Router | API routes + static files + CORS/logging middleware | `internal/server/server.go` |
-| Handlers | One per endpoint, JSON responses | `internal/handler/` |
-| Collector | 5-min health ticker, JSONL persistence | `internal/collector/health.go` |
-| Frontend | Single `index.html`, inline CSS/JS, Omarchy-dark | `cmd/harnessd/frontend/` |
+`dotfiles/hypr/.config/hypr/windowrules.lua` exists in the repository but has no
+live counterpart; live-only files include `windows.lua`, `hyprsunset.conf`,
+`xdph.conf`, monitor backups, and Omarchy-generated state. Do not infer the live
+desktop solely from the tracked overlay.
 
-### API
+### Custom shell experiments
 
-| Endpoint | Handler | Source data |
-|----------|---------|-------------|
-| `GET /api/v1/health` | `health.go` | In-memory history + `data/history/*.jsonl` |
-| `GET /api/v1/layers` | `layers.go` | Static 10-layer table + `data/{proposals,gates,failures}/*.json` |
-| `GET /api/v1/sessions` | `sessions.go` | Pi/OMP/Hermes session directories |
-| `GET /api/v1/snapshots` | `snapshots.go` | `data/snapshots/` |
-| `GET /api/v1/routes` | `routes.go` | Static routing table (see below) |
-| `GET /api/v1/cost` | `cost.go` | `data/tokens/current.json` (404 + hint until `token-tracker.sh` runs) |
+`services/`, parts of `modules/`, `shell/`, and `harness/` contain experimental
+or historical custom shell/terminal work. None of that code is the running
+desktop shell. The live shell is Omarchy's packaged shell.
 
-### Data Flow
+---
 
+## 2. Dotfiles
+
+`scripts/apply-dotfiles.sh` is the canonical deployment entrypoint. In current
+`main` it still uses a fixed package list, but it now uses `--no-folding` and
+backs up colliding managed regular files before restowing. That reduces the
+blast radius but does not provide case-by-case selection; the operator
+direction remains a selector and eventually an interactive TUI/GUI wizard.
+
+Measured live coverage is partial:
+
+- Mostly repo-linked: Neovim, parts of Ghostty, parts of tmux, `.zshrc` /
+  `.zprofile` symlinks, and the top-level Starship config.
+- Regular non-repo files: the main Ghostty config, btop, fontconfig, GTK,
+  kitty, mako, qt6ct, satty, swaylock, swayosd, and parts of tmux/zsh.
+- Entirely absent live: operator-terminal, systemd user units, wallpaper
+  scripts, ssh-agent units, rofi, fuzzel, fish, gtklock, opencode, and the
+  repo-owned Hyprland/Omarchy overlay files.
+
+Several packages target tools that are not installed on the audited host. See
+`docs/PROFILES.md`, `docs/INSTALL.md`, and Beads issue `nightforge-5to` before
+changing the package set.
+
+---
+
+## 3. TETHER control plane
+
+### Process/deployment reality
+
+The Go service exists and builds, but on the audited workstation:
+
+- no `harnessd` process is running,
+- no `harnessd.service` user unit exists,
+- nothing listens on `127.0.0.1:9191`.
+
+Run it manually:
+
+```bash
+go build ./cmd/harnessd/
+./harnessd
 ```
-Collector (5-min ticker)
-    │  reads /proc, /sys, nvidia-smi
+
+### Served implementation
+
+| Component | Actual location | Notes |
+|-----------|----------------|-------|
+| Entry point | `cmd/harnessd/main.go` | Loads config and creates `internal/api.NewRouter()` |
+| Router | `internal/api/routes.go` | chi router, API, SSE, static files |
+| Handlers | `internal/api/handlers.go`, `notifications.go` | Served API handlers |
+| Collectors | `internal/collector/` | Health, services, ports, tasks, usage, layers, history, discovery |
+| Config | `internal/config/` | listen address, data paths, port validation |
+| Embedded assets | root `embed.go` + `web/` | actually served frontend |
+| Legacy handlers | `internal/handler/` | not wired into `cmd/harnessd` |
+| Legacy server | `internal/server/` | not used by the current binary |
+
+`cmd/harnessd/frontend/index.html` is legacy/orphaned. The served frontend is
+the embedded `web/` tree.
+
+### Registered API surface
+
+`internal/api/routes.go` registers:
+
+```text
+GET    /api/v1/health
+GET    /api/v1/services
+GET    /api/v1/ports
+GET    /api/v1/tasks
+GET    /api/v1/analysis
+GET    /api/v1/logs
+GET    /api/v1/usage
+GET    /api/v1/layers
+GET    /api/v1/layers/l4/failures
+GET    /api/v1/layers/l5/proposals
+GET    /api/v1/layers/l6/gates
+GET    /api/v1/layers/l7/snapshots
+GET    /api/v1/alerts
+GET    /api/v1/history
+GET    /api/v1/discovery
+GET    /api/v1/config
+GET    /api/v1/notifications
+POST   /api/v1/notifications/read
+DELETE /api/v1/notifications
+GET    /api/v1/events
+```
+
+Not registered on the served router:
+
+```text
+/api/v1/routes
+/api/v1/sessions
+/api/v1/cost
+/api/v1/snapshots
+/metrics
+```
+
+Files under `internal/handler/` for some of those names are legacy/orphaned
+unless a binary intentionally wires them in the future.
+
+### Data flow
+
+```text
+scripts/harness/*.sh
+    │ write generated evidence
     ▼
-data/history/health-YYYY-MM-DD.jsonl   ← append-only snapshots
-    ▲
-    │  loaded at startup (loadHistory)
-    │
-handlers ── JSON ──▶ frontend (6 tabs, 30s health auto-refresh)
-    ▲
-scripts/harness/*.sh  (failure-miner, proposal-engine, gate-check,
-    │                   snapshot-config/rollback, token-tracker,
-    │                   pi-session-parser)
+data/{failures,proposals,gates,snapshots,tokens,cost,history}/
+    │ read by collectors/handlers when present
     ▼
-data/{failures,gates,proposals,snapshots,tokens,cost}/
+internal/collector + internal/api
+    │ JSON/SSE
+    ▼
+embedded web/ dashboard
 ```
 
-### Observability Stack
-
-`10-layer-stack/observability-stack/` (Docker Compose, operator-started)
-collects **host metrics** for L4 health:
-
-| Service | Port (loopback) | Role |
-|---------|-----------------|------|
-| Prometheus | 31745 (`127.0.0.2`) | Scrapes node-exporter |
-| Grafana | 31746 | Host-metrics dashboard |
-| node-exporter | 31750 | Host CPU/memory/disk/load |
-
-Trace and LLM observability live in the **canonical Langfuse** outside this
-repository, on `127.0.0.1:50598` (docker project `langfuse`, compose at
-`~/Documents/ai-lab-vault/20-Tools/agentsview-langfuse-setup/langfuse/`).
-The duplicate Langfuse and the OTel Collector that fed it were retired on
-2026-10-19 (bead `nightforge-aaj`).
-
-Ports and startup procedure: `10-layer-stack/README.md`,
-`10-layer-stack/observability-stack/TROUBLESHOOTING.md`, and the port rows
-proposed for the vault registry in
-`10-layer-stack/observability-stack/PORT-REGISTRY-PROPOSAL.md`.
-
-### Model Routing
-
-The live routing table is served at `GET /api/v1/routes` from the static
-slice in `internal/handler/routes.go` (currently 4 roles: Hermes BRAIN,
-OMP EXECUTOR, Subagents, Pi/gnhf). It is the same table the L3/L8 layers
-reference. Note: per current agent guidance in [AGENTS.md](AGENTS.md), Hermes
-is deprecated and Pi is the planning role — the served table is a
-reconciliation candidate, not something this doc changes.
-
-### TETHER Architecture (Two-Stack)
-
-TETHER defines two separate 10-layer stacks — a self-improving backend loop
-and an operator-facing frontend. Phase 1 (L1+F1) is complete.
-
-**Backend (self-improving loop):**
-
-| Layer | Name | Status |
-|-------|------|--------|
-| L1 | Stable Substrate | **implemented** |
-| L2 | Trace Log | design |
-| L3 | External State | design |
-| L4 | Failure Mining | design |
-| L5 | Proposal Engine | design |
-| L6 | Validation Gates | design |
-| L7 | Versioning/Rollback | design |
-| L8 | Routing & Variants | design |
-| L9 | Benefit Measurement | design |
-| L10 | Weight Update | design |
-
-**Frontend (operator experience):**
-
-| Layer | Name | Status |
-|-------|------|--------|
-| F1 | Stable Interface | **implemented** |
-| F2 | Agent Visibility | design |
-| F3 | Context Awareness | design |
-| F4 | Behavioral Detection | design |
-| F5 | Intervention Controls | design |
-| F6 | Policy Enforcement | design |
-| F7 | State Management | design |
-| F8 | Task Routing | design |
-| F9 | Performance Measurement | design |
-| F10 | Learning Integration | design |
+`data/` is generated state, not source. Do not edit or stage it.
 
 ---
 
-## 2. Desktop Shell
+## 4. Harness pipeline
 
-```mermaid
-graph TB
-    subgraph "Compositor Layer"
-        HYPRLAND["Hyprland Wayland Compositor"]
-    end
+Scripts under `scripts/harness/` implement pieces of the layer pipeline:
+failure mining, proposal generation, validation gates, snapshots/rollback,
+token tracking, and session-cost parsing. They are operational scripts, not a
+claim that the full self-improving 10-layer design is implemented.
 
-    subgraph "Omarchy Shell Layer"
-        SHELL["shell.qml<br/>Entry Point (overlay)"]
-        BAR["TopBar.qml<br/>Per-Screen Bar"]
-        OVERLAY["Overlay PanelWindow<br/>StackView Widget System"]
-        OSD["OSD.qml<br/>On-Screen Display"]
-
-        subgraph "Services"
-            OMARCHYCOLORS["OmarchyColors.qml<br/>Dynamic Palette"]
-            MPDCLIENT["MpdClient.qml<br/>MPD State + Art"]
-            VPN["VpnStatus.qml"]
-            PODMAN["PodmanStatus.qml<br/>Container List"]
-        end
-
-        subgraph "Widgets (StackView)"
-            W_CC["ControlCenterWidget"]
-            W_MUSIC["MusicWidget"]
-            W_NET["NetworkWidget"]
-            W_WALL["WallpaperWidget"]
-            W_STATUS["StatusMonitorWidget"]
-            W_MON["MonitorWidget"]
-        end
-
-        subgraph "Components"
-            GLASS["GlassPanel.qml"]
-            BUTTON["BarButton.qml"]
-            PILL["StatusPill.qml"]
-            SLIDER["VolumeSlider.qml"]
-            TOGGLE["ToggleButton.qml"]
-            SCALER["Scaler.qml"]
-        end
-    end
-
-    subgraph "IPC / Script Layer"
-        QSM["qs_manager.sh<br/>Widget Toggle Router"]
-        IPC["/tmp/qs_widget_state<br/>State File"]
-        D_WORK["workspaces.sh<br/>Hyprland WS JSON"]
-        D_MUSIC["music_info.sh<br/>Playerctl + Art Colors"]
-    end
-
-    subgraph "Theming Pipeline"
-        OMARCHY_THEME["omarchy theme set<br/>Image → palette"]
-        QT6CT["qt6ct / kvantum<br/>Qt App Theming"]
-    end
-
-    HYPRLAND -->|"spawn-at-startup"| SHELL
-    HYPRLAND -->|"spawn-at-startup"| BAR
-    OMARCHYCOLORS --> W_CC
-    OMARCHYCOLORS --> BAR
-    OMARCHYCOLORS --> W_MUSIC
-
-    MPD --> MPDCLIENT
-    MPDCLIENT --> BAR
-    MPDCLIENT --> W_MUSIC
-
-    D_WORK --> BAR
-    QSM --> IPC
-    IPC --> SHELL
-    SHELL --> OVERLAY
-    OVERLAY --> W_CC
-    OVERLAY --> W_MUSIC
-    OVERLAY --> W_NET
-    OVERLAY --> W_WALL
-    OVERLAY --> W_STATUS
-    OVERLAY --> W_MON
-
-    BAR -->|"dispatch()"| QSM
-    KEYBINDS["bindings.lua"] -->|"Mod+Shift+S"| QSM
-```
-
-### Stack
-
-| Layer | Technology | Purpose |
-|-------|-----------|---------|
-| Compositor | Hyprland (Wayland) | Window management, tiling, keybinds |
-| Shell / Bar | Omarchy shell | Bar, overlays, notifications, widgets |
-| Theming | Omarchy theming | Dynamic color extraction from wallpaper |
-
-### Desktop Config
-
-NightForge no longer ships a custom Quickshell/Niri shell. The desktop is
-Omarchy: `hyprland` for the compositor and Omarchy's shell for the bar,
-overlays, notifications, and theming.
-
-- **Hyprland user config:** `dotfiles/hypr/.config/hypr/`
-  - `hyprland.lua` bootstraps Omarchy defaults, then loads NightForge files
-  - `bindings.lua`, `input.lua`, `looknfeel.lua`, `monitors.lua`, `autostart.lua`
-- **Omarchy user theme/menu:** `dotfiles/omarchy-user/.config/omarchy/`
-  - `themes/nightforge/colors.toml` preserves the crimson identity
-  - `extensions/omarchy-menu.jsonc` adds NightForge menu entries
-- **Deployment:** `scripts/apply-dotfiles.sh` is the only supported dotfile
-  deployment path.
+Inspect scripts before running them; some predate current repository paths,
+live routing decisions, or host layout.
 
 ---
 
-## Dependencies
+## 5. Container profiles
 
-| Category | Packages |
-|----------|----------|
-| Compositor | `hyprland`, `omarchy` |
-| Shell | `omarchy` (Hyprland shell) |
-| Theming | `omarchy`, `qt6ct` |
-| Media | `mpd`, `mpc`, `playerctl` |
-| Network | `networkmanager`, `wireguard-tools`, `bluetoothctl` |
-| Audio | `pipewire`, `wireplumber`, `pamixer` |
-| Containers | `podman` |
-| Utils | `jq`, `inotify-tools`, `socat` |
-| Dashboard | Go 1.26+ (`go-chi/chi/v5` + stdlib) |
-| Observability | Docker + Docker Compose (`10-layer-stack/observability-stack/`) |
+The container system is active-but-experimental:
+
+- `cmd/containerctl` implements `build`, `build-all`, `run`, `export`,
+  `import`, `list`, and `clean`.
+- `modules/container/scripts/container.sh` is a wrapper around that Go CLI.
+- Profiles are `toolbox`, `ad`, `re`, and `web`.
+- Images are tagged `localhost/offsec-<profile>:0.1.0` plus a date tag.
+- No `offsec-*` images were present on the audited host.
+
+Runtime reality:
+
+- `run` mounts one selected work directory at `/work` (default: caller cwd or
+  `WORK_DIR`).
+- It does **not** automatically mount `~/engage`, `~/loot`, `~/notes`,
+  `~/exploitdev`, or `~/projects`.
+- It does **not** pass `--userns=keep-id`.
+- It currently adds `NET_RAW` and `NET_ADMIN` broadly.
+- The bridge network provides outbound NAT; “isolated” must not be read as
+  no-network or strong containment.
+
+Hardening and reproducibility work is tracked in Beads issue `nightforge-4rh`.
 
 ---
 
-## Known Issues
+## 6. Observability
 
-1. **Live desktop validation**: the Omarchy/Hyprland dotfiles are statically
-   checked in CI; they still need a smoke test on a live Omarchy session.
-2. **Workspace polling**: Hyprland event socket available; workspace state
-   via `hyprctl` or event subscriptions.
-3. **Routing table drift**: `internal/handler/routes.go` still lists a
-   "Hermes BRAIN" role; current guidance marks Hermes deprecated (see
-   [AGENTS.md](AGENTS.md)).
+`10-layer-stack/observability-stack/` provides optional host metrics through
+Docker Compose: Prometheus, Grafana, and node-exporter. It is operator-started
+and requires a local `.env`; it is not part of desktop autostart.
 
-## Design Decisions
+Trace/LLM observability is external to this repository. Do not pin ephemeral
+live service locations as permanent truth; use dated measurements or runtime
+resolution.
 
-See [docs/DECISIONS.md](docs/DECISIONS.md) for the full rationale
-(Hyprland over Niri, Omarchy shell over eww/AGS, Omarchy theming, Ghostty, Podman).
+---
+
+## 7. Historical/retired areas
+
+The following are historical or absent from current `main` unless explicitly
+revived:
+
+- Niri/Matugen custom desktop pipeline
+- CUE/Niri migration tooling
+- Waybar migration decision
+- Zellij workflows
+- custom Quickshell shell as the live shell
+- legacy `scripts/deploy.sh`
+
+Point-in-time evidence and migration prompts are archived under
+`docs/archive/`.
+
+---
+
+## Known issues
+
+1. Live dotfile coverage is partial and the fixed stow list is broader than
+   the installed toolset.
+2. `dotfiles/hypr` and `dotfiles/omarchy-user` differ substantially from live
+   Omarchy-managed configuration.
+3. Container profiles need hardening, reproducibility controls, and verified
+   image builds before operational reliance.
+4. `internal/handler/`, `internal/server/`, and `cmd/harnessd/frontend/` are
+   legacy/orphaned relative to the served TETHER implementation.
+5. Package inventory manifests are stale snapshots, not current host truth.
+6. Engagement/tmux workflows referenced by aliases are missing; see Beads
+   issue `nightforge-1ao`.
+
+## Design decisions
+
+See [docs/DECISIONS.md](docs/DECISIONS.md). Historical decisions remain useful
+only when read with their dates and current status.
