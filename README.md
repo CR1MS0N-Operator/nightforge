@@ -2,11 +2,13 @@
 
 **The operator workstation. Security tooling and AI agents, in one inspectable environment.**
 
-NightForge is CR1MS0N-Operator's workstation repository: terminal/editor
-dotfiles, experimental rootless Podman security profiles, harness pipeline
-scripts, observability configuration, and the TETHER control-plane prototype.
-It is built for an Omarchy/Hyprland Arch Linux workstation, but the repository
-is not yet a complete reproducible image of that workstation.
+NightForge is CR1MS0N-Operator's workstation repository: an Omarchy-based
+Arch Linux operator workstation with inspectable desktop configuration,
+isolated rootless Podman toolchains, read-only host/repo security auditing
+(`cmd/auditctl`), and local-agent provenance diffing (`cmd/local-agent-audit`).
+The TETHER control-plane prototype (`cmd/harnessd`) is a legacy supporting
+component. It is built for an Omarchy/Hyprland Arch Linux workstation, but the
+repository is not yet a complete reproducible image of that workstation.
 
 [Installation](docs/INSTALL.md) · [Architecture](ARCHITECTURE.md) · [Technical reference](docs/REFERENCE.md) · [CI](https://github.com/CR1MS0N-Operator/nightforge/actions)
 
@@ -18,7 +20,8 @@ is not yet a complete reproducible image of that workstation.
 | Legacy desktop | Niri, Matugen, Waybar, Rofi, satty, and swappy are retired or absent on the audited host |
 | Dotfiles | GNU Stow packages exist, but live deployment is partial; do not run the all-or-nothing script blindly |
 | Containers | `cmd/containerctl` exists and builds/exports/imports experimental `offsec-*` profiles; no images were present on the audited host |
-| TETHER | Go control-plane prototype builds successfully; it is not currently deployed as a systemd user service on the audited host |
+| Auditing | `cmd/auditctl` (read-only host/repo audit state) and `cmd/local-agent-audit` (provenance diffing) ship in-repo; see `docs/security/AUDITCTL.md` |
+| TETHER / harnessd (legacy) | Go control-plane prototype builds successfully; not currently deployed as a systemd user service on the audited host |
 | CUE migration | Removed/absent from current `main`; older CUE/Niri migration material is historical |
 | Repository model | Rolling; no versioned release promises |
 
@@ -34,10 +37,14 @@ is not yet a complete reproducible image of that workstation.
   contain repo-owned examples/overlays, but the live `~/.config/hypr` and
   `~/.config/omarchy` directories are currently ordinary Omarchy-managed files,
   not stow-managed symlinks.
-- **Container profiles** — rootless Podman Containerfiles and the Go
+- **Container profiles** — isolated rootless Podman Containerfiles and the Go
   `cmd/containerctl` CLI for `toolbox`, `ad`, `re`, and `web` images.
-- **TETHER prototype** — Go HTTP API on `127.0.0.1:9191` with an embedded
-  static dashboard from `web/`.
+- **Security auditing** — `cmd/auditctl` for read-only host/repo audit state
+  and `cmd/local-agent-audit` for local-agent provenance diffing; documented
+  in `docs/security/AUDITCTL.md`.
+- **TETHER prototype (legacy)** — Go HTTP API on `127.0.0.1:9191` with an
+  embedded static dashboard from `web/`; a supporting component, not the
+  headline capability.
 - **Harness pipeline scripts** — bash scripts under `scripts/harness/` for
   failure mining, proposals, gates, snapshots, token/cost rollups, and related
   evidence files under `data/` when generated.

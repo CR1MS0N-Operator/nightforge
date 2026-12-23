@@ -79,6 +79,6 @@ function fish_greeting
 end
 
 # Added by LM Studio CLI (lms)
-set -gx PATH $PATH /home/ForeverLX/.lmstudio/bin
+set -gx PATH $PATH /home/cr1ms0n/.lmstudio/bin
 # End of LM Studio CLI section
 

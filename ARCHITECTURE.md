@@ -9,10 +9,11 @@ Active areas:
 
 1. **Desktop configuration** — Omarchy/Hyprland plus repo-owned overlays
 2. **Dotfiles** — GNU Stow packages, currently partial live coverage
-3. **TETHER** — Go control-plane prototype on `127.0.0.1:9191`
+3. **TETHER (legacy)** — Go control-plane prototype on `127.0.0.1:9191`; supporting component
 4. **Harness pipelines** — bash scripts and generated evidence under `data/`
-5. **Container profiles** — experimental rootless Podman images managed by `cmd/containerctl`
+5. **Container profiles** — isolated rootless Podman toolchains managed by `cmd/containerctl`
 6. **Observability** — optional host-metrics compose stack; trace/LLM telemetry external
+7. **Security auditing** — `cmd/auditctl` read-only host/repo auditing; `cmd/local-agent-audit` provenance diffing (`docs/security/AUDITCTL.md`)
 
 ---
 
@@ -72,7 +73,7 @@ changing the package set.
 
 ---
 
-## 3. TETHER control plane
+## 3. TETHER control plane (legacy)
 
 ### Process/deployment reality
 
