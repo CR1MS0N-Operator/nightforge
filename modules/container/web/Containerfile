@@ -2,7 +2,7 @@
 # Based on: offsec-toolbox:0.1.0
 # Methodology: Jason Haddix TBHM v4
 # Tools: nmap, rustscan, amass, naabu, httpx, dnsx, ffuf, webanalyze, gitleaks, cloud_enum
-ARG TOOLBOX_IMAGE=containers-storage:localhost/offsec-toolbox:0.1.0
+ARG TOOLBOX_IMAGE=localhost/offsec-toolbox:0.1.0
 FROM ${TOOLBOX_IMAGE}
 
 # Switch to root for installation
@@ -10,71 +10,41 @@ USER root
 
 # Install official repo packages
 COPY manifests/web-packages.txt /tmp/web-packages.txt
-RUN pacman -Sy --noconfirm --needed --overwrite='*' \
+RUN pacman -Syu --noconfirm && \
+    pacman -S --noconfirm --needed \
     $(grep -vE '^\s*#|^\s*$' /tmp/web-packages.txt) \
     base-devel git go && \
     pacman -Scc --noconfirm && \
     rm -f /tmp/web-packages.txt
 
-# Install Python HTTP tools
-RUN pip install --break-system-packages --no-cache-dir \
-    requests
+# Install hash-locked Python HTTP/cloud dependency closure
+COPY modules/container/web/requirements.txt /tmp/web-requirements.txt
+RUN pip install --break-system-packages --no-cache-dir --require-hashes \
+    -r /tmp/web-requirements.txt && \
+    rm -f /tmp/web-requirements.txt
 
-# Install yay (AUR helper) as build user
-RUN useradd -m -G wheel -s /bin/bash builduser && \
-    echo 'builduser ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers && \
-    git clone --depth 1 https://aur.archlinux.org/yay-bin.git /tmp/yay && \
-    chown -R builduser:builduser /tmp/yay && \
-    cd /tmp/yay && \
-    sudo -u builduser makepkg --noconfirm -si && \
-    rm -rf /tmp/yay
+# Install modern recon tools at pinned upstream versions. The manifest also
+# pins minimum transitive dependency versions for vulnerabilities that upstream
+# has not yet released fixes for; each tool is built in an isolated temporary
+# module so those overrides are explicit and reproducible.
+COPY modules/container/scripts/install-go-tools.sh /tmp/install-go-tools.sh
+COPY modules/container/web/go-tools.txt /tmp/go-tools.txt
+RUN bash /tmp/install-go-tools.sh /tmp/go-tools.txt /usr/local/bin && \
+    install -Dm0644 /root/go/pkg/mod/github.com/rverton/webanalyze@v0.4.6/technologies.json \
+        /usr/local/share/webanalyze/technologies.json && \
+    rm -rf /root/go /root/.cache/go-build \
+        /tmp/install-go-tools.sh /tmp/go-tools.txt
 
-# Install modern recon tools from Go (one at a time for better error handling)
-RUN echo "Installing amass..." && \
-    go install -v github.com/owasp-amass/amass/v4/...@master && \
-    cp /root/go/bin/amass /usr/local/bin/ && \
-    chmod +x /usr/local/bin/amass
-
-RUN echo "Installing naabu..." && \
-    go install -v github.com/projectdiscovery/naabu/v2/cmd/naabu@latest && \
-    cp /root/go/bin/naabu /usr/local/bin/ && \
-    chmod +x /usr/local/bin/naabu
-
-RUN echo "Installing httpx..." && \
-    go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest && \
-    cp /root/go/bin/httpx /usr/local/bin/ && \
-    chmod +x /usr/local/bin/httpx
-
-RUN echo "Installing dnsx..." && \
-    go install -v github.com/projectdiscovery/dnsx/cmd/dnsx@latest && \
-    cp /root/go/bin/dnsx /usr/local/bin/ && \
-    chmod +x /usr/local/bin/dnsx
-
-RUN echo "Installing ffuf..." && \
-    go install -v github.com/ffuf/ffuf/v2@latest && \
-    cp /root/go/bin/ffuf /usr/local/bin/ && \
-    chmod +x /usr/local/bin/ffuf
-
-RUN echo "Installing webanalyze..." && \
-    go install -v github.com/rverton/webanalyze/cmd/webanalyze@latest && \
-    cp /root/go/bin/webanalyze /usr/local/bin/ && \
-    chmod +x /usr/local/bin/webanalyze && \
-    webanalyze -update
-
-RUN echo "Installing gitleaks..." && \
-    go install -v github.com/zricethezav/gitleaks/v8@latest && \
-    cp /root/go/bin/gitleaks /usr/local/bin/ && \
-    chmod +x /usr/local/bin/gitleaks
-
-# Install cloud_enum from GitHub
+# Install cloud_enum at an immutable upstream commit. The project uses
+# pyproject metadata rather than a requirements file.
 RUN git clone https://github.com/initstring/cloud_enum /opt/cloud_enum && \
-    pip install --break-system-packages --no-cache-dir -r /opt/cloud_enum/requirements.txt && \
-    ln -s /opt/cloud_enum/cloud_enum.py /usr/local/bin/cloud_enum && \
-    chmod +x /usr/local/bin/cloud_enum
+    git -C /opt/cloud_enum checkout 21af4f9b0899bebb8f0b6dd4c0839eec33d2bb19 && \
+    pip install --break-system-packages --no-cache-dir --no-deps --no-build-isolation /opt/cloud_enum && \
+    python -m pip check && \
+    rm -rf /opt/cloud_enum
 
-# Remove build user and dependencies
-RUN userdel -r builduser && \
-    pacman -Rns --noconfirm base-devel && \
+# Remove build-only dependencies
+RUN pacman -Rns --noconfirm base-devel go && \
     pacman -Scc --noconfirm
 
 # Copy recon pipeline script

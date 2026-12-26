@@ -6,33 +6,45 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  go-build:
-    name: Go build + vet (harnessd)
+  go-stdlib-and-tests:
+    name: Go build, vet, race tests & stdlib gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26'
           check-latest: true
-      - run: go build ./cmd/...
-      - run: go test ./...
+      - name: Verify pure Go standard library (ADR 0008)
+        run: |
+          if grep -E '^require ' go.mod; then
+            echo "ERROR: NightForge Go tools must remain standard-library-only"
+            exit 1
+          fi
+      - run: test -z "$(gofmt -l .)"
+      - run: go build ./...
       - run: go vet ./...
-      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - run: go test -race ./...
+      - run: go install golang.org/x/vuln/cmd/govulncheck@039e9e7ff8de846d324f0c5d818718b35cb10194 # govulncheck v1.11.0
       - run: govulncheck ./...
 
-  bash-syntax:
-    name: Bash syntax check
+  shell-and-security-tests:
+    name: Shell syntax & security regression suites
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: |
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Bash syntax check
+        run: |
           find . -name '*.sh' \
             -not -path './.git/*' \
-            -not -path './.planning/*' \
-            -not -path './data/*' \
             -not -path './dotfiles/*' \
             -not -path './modules/nightowl/*' \
-            -not -path './niri-modifications/*' \
             -print0 | xargs -0 -n1 bash -n
+      - name: Recon & engagement security regression tests
+        run: |
+          bash scripts/recon/tests/run.sh
+          bash scripts/tests/test-engagement-security.sh
