@@ -127,3 +127,10 @@ package-lock.json
 # Prebuilt containerctl binary (go build -o bin/containerctl ./cmd/containerctl)
 bin/containerctl
 bin/.containerctl-dev
+
+# Local beads state (canonical tracking lives in ai-lab-vault/.beads)
+.beads/
+.beads.gate.lock
+
+# graphify knowledge-graph build output (per-repo, machine-local)
+graphify-out/
