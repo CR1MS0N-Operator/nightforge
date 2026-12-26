@@ -44,7 +44,8 @@ jobs:
             -not -path './dotfiles/*' \
             -not -path './modules/nightowl/*' \
             -print0 | xargs -0 -n1 bash -n
-      - name: Recon & engagement security regression tests
+      - name: Recon, engagement & container security regression tests
         run: |
           bash scripts/recon/tests/run.sh
           bash scripts/tests/test-engagement-security.sh
+          bash scripts/tests/test-container-security.sh
