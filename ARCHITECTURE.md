@@ -2,26 +2,28 @@
 
 [Documentation index](docs/README.md) · [Architecture guide](docs/guides/architecture-guide.md) · [Decision records](docs/adr/README.md) · [Roadmap](ROADMAP.md)
 
-NightForge is a single-operator Arch Linux workstation repository. Its current
-operator-facing subsystems are workstation installation/configuration,
-Omarchy/Hyprland desktop configuration, rootless container toolchains, the
-reproducible security audit, and the optional host-metrics stack.
+NightForge is a single-operator Arch Linux / Omarchy workstation overlay. Its
+subsystems are the declarative Host Profile (`system/`), Omarchy/Hyprland
+workstation dotfiles (`dotfiles/`), default-deny rootless Podman Capability
+Packs (`modules/container/` + `cmd/containerctl`), and the reproducible
+read-only security audit suite (`cmd/auditctl`, `cmd/local-agent-audit`,
+`cmd/audit-review`).
 
-NightForge is also the workstation substrate for the wider operator projects:
+NightForge is also the workstation substrate for neighboring operator projects:
 [C4](https://github.com/CR1MS0N-Operator/c4) for C2 lifecycle control,
+`cr1ms0n-t3th3r` for ROE-enforced offsec agent execution,
 [Lantern/ACLGuard](https://github.com/CR1MS0N-Operator/Lant3rn) for Active
-Directory permission auditing, [V3IL](https://github.com/CR1MS0N-Operator/V3IL)
-for adversarial-validation infrastructure, and [Azrael Security](https://azraelsecurity.vercel.app)
-for the public research record. Those are separate projects with planned or
-file-based handoff contracts, not code bundled into this repository.
+Directory permission auditing, V3IL (private) for adversarial-validation
+infrastructure, and [Azrael Security](https://azraelsecurity.vercel.app)
+for the public research record. Those are separate projects integrating by
+contract, not code bundled into this repository.
 
-The repository still contains the Go `harnessd`/TETHER dashboard and the early
-Rust GN harness. They are documented because their code is present, but they
-are supporting legacy/experimental components rather than NightForge headline
-projects.
+Legacy TETHER (`cmd/harnessd`, `scripts/harness/`, `cmd/token-rollup/`), the
+experimental Rust `harness/` (`gn`) crate, and historical 10-layer vault notes
+were retired from NightForge per [ADR 0008](docs/adr/0008-retire-tether-and-harnessd.md).
 
-The Go module is `github.com/CR1MS0N-Operator/nightforge` (`go 1.26.5`), with
-`go-chi/chi/v5` as its only external Go dependency.
+The Go module is `github.com/CR1MS0N-Operator/nightforge` (`go 1.26.5`) and uses
+the **Go standard library only** (zero external dependencies).
 
 ---
 
@@ -194,79 +196,7 @@ to an offline target.
 
 ---
 
-## 4. Supporting component: harnessd/TETHER dashboard
-
-`cmd/harnessd` is a small Go HTTP service. It loads `internal/config`, sets
-the collector data directory, builds `internal/api.NewRouter()`, and listens
-on `127.0.0.1:9191` by default. The dashboard assets are embedded from
-`web/` through the root `embed.go`; there is no separate frontend build,
-database, or npm runtime.
-
-TETHER is documented here as a supporting legacy component because the code
-and scripts remain in the repository. It should not be presented as a current
-headline NightForge project or as proof that the broader two-stack design is
-implemented.
-
-### Served routes
-
-The authoritative route list is `internal/api/routes.go`:
-
-| Route | Source |
-|-------|--------|
-| `GET /api/v1/health` | parsed from `$HOME/local-dashboard/logs/system-health.log` |
-| `GET /api/v1/services` | known service port checks |
-| `GET /api/v1/ports` | listening TCP ports from `lsof` |
-| `GET /api/v1/tasks` | automation task state |
-| `GET /api/v1/analysis` | cross-referenced health/service/task summary |
-| `GET /api/v1/logs` | log file list or tail (`file`, `lines` query parameters) |
-| `GET /api/v1/usage` | token/cost records from `data/tokens/current.json` |
-| `GET /api/v1/layers` | layer implementation state from pipeline outputs |
-| `GET /api/v1/layers/l4/failures` | `data/failures/failures.json` |
-| `GET /api/v1/layers/l5/proposals` | `data/proposals/proposals.json` |
-| `GET /api/v1/layers/l6/gates` | `data/gates/gates.json` |
-| `GET /api/v1/layers/l7/snapshots` | `data/snapshots/` and `snapshot-log.json` |
-| `GET /api/v1/alerts` | threshold alerts derived from health/services |
-| `GET /api/v1/history` | existing health JSONL history, up to 30 days by query |
-| `GET /api/v1/discovery` | herdr and Langfuse endpoint discovery |
-| `GET /api/v1/config` | static service metadata |
-| `GET /api/v1/notifications` | pending notifications |
-| `POST /api/v1/notifications/read` | mark notifications read |
-| `DELETE /api/v1/notifications` | clear notifications |
-| `GET /api/v1/events` | server-sent event stream |
-| `GET /*` | embedded static files from `web/` |
-
-The served API does **not** include `/api/v1/routes`, `/api/v1/cost`,
-`/api/v1/sessions`, `/api/v1/snapshots`, or `/metrics`. Add any of those only
-on the served `internal/api` router when a real consumer needs them.
-
-### Data resolution and pipeline inputs
-
-Pipeline data resolves in this order:
-
-1. `NIGHTFORGE_DATA_DIR`
-2. `data_dir` in `~/.config/tether/config.json`
-3. `$HOME/nightforge/data`
-
-`scripts/harness/` writes the same layout:
-
-| Path | Producer | Consumer |
-|------|----------|----------|
-| `failures/failures.json` | `failure-miner.sh` | L4 endpoint/layer state |
-| `proposals/proposals.json` | `proposal-engine.sh` | L5 endpoint/layer state |
-| `gates/gates.json` | `gate-check.sh` | L6 endpoint/layer state |
-| `snapshots/` | `snapshot-config.sh` | L7 endpoint/layer state |
-| `tokens/current.json` | `token-tracker.sh` + `cmd/token-rollup` | usage endpoint/L8 state |
-| `cost/pi-costs.json` | `pi-session-parser.sh` | L8 state |
-| `history/health-YYYY-MM-DD.jsonl` | pre-existing/operator-generated history | history endpoint |
-
-The served daemon currently parses current health on each request. It does
-not start the older five-minute collector ticker (`collector.Init` is not
-called by `cmd/harnessd`), so new health JSONL rows are not written by
-`harnessd` itself.
-
----
-
-## 5. Reproducible security audit and host hardening
+## 4. Reproducible security audit and host hardening
 
 `cmd/auditctl` and `internal/audit` implement a read-only, non-root security
 audit for both the host and repositories. `cmd/local-agent-audit` wraps a
@@ -312,36 +242,6 @@ input; nothing is applied automatically by the repository.
 
 ---
 
-## 6. Optional host-metrics stack
-
-`10-layer-stack/observability-stack/` is an operator-started Docker Compose
-stack for host metrics only:
-
-| Service | Loopback port | Role |
-|---------|---------------|------|
-| Prometheus | 31745 | scrapes node-exporter |
-| Grafana | 31746 | dashboard |
-| node-exporter | 31750 | host CPU/memory/disk/load metrics |
-
-The Grafana admin password is required through `.env`; compose fails at parse
-time if it is absent. Trace/LLM observability is external to this repository:
-the canonical Langfuse endpoint is `127.0.0.1:50598`. The duplicate Langfuse
-and OTel Collector formerly in this repo were retired on 2026-10-19.
-
----
-
-## 7. GN harness experiment
-
-`harness/` is an early Rust TUI/agent process manager (`gn`) using `ratatui`,
-`crossterm`, `tokio`, and ACP over stdio. It is separate from the Go
-`harnessd` dashboard. The current runtime loads `~/.config/harness/config.toml` (see
-`harness/config.example.toml`), renders panes, starts configured agent
-commands, and can talk to herdr over its Unix socket. Many capabilities in
-`harness/handbook.md` — tool registries, hooks, compaction, observability,
-approval gates — are implementation priorities, not present behavior.
-
----
-
 ## Dependencies
 
 | Area | Required/used |
@@ -349,22 +249,14 @@ approval gates — are implementation priorities, not present behavior.
 | Installer | Arch `pacman`, `sudo`, GNU stow for dotfile deployment |
 | Desktop | Omarchy, Hyprland, Ghostty/Kitty, zsh, starship, tmux |
 | Containers | Podman, conmon, crun, slirp4netns, netavark, aardvark-dns, fuse-overlayfs |
-| harnessd dashboard | Go 1.26.5-compatible toolchain, `lsof`, standard Linux proc/sys utilities |
-| Audit | Go; optional `govulncheck`, `cargo-audit`, npm for dependency scans |
-| Observability | Docker + Docker Compose |
-| GN harness | Rust toolchain for `harness/` |
+| Audit & CLIs | Go 1.26.5+ (stdlib only); optional `govulncheck`, `cargo-audit`, npm for dependency scans |
 
 ---
 
 ## Known gaps
 
-1. The Omarchy/Hyprland dotfiles are statically checked in CI but still need
-   a smoke test on a live Omarchy session.
-2. The served harnessd router has no `/metrics` endpoint. Adding one is a code
-   change, not a documentation fix.
-3. Container runtime docs previously promised full directory-contract mounts
-   and `--userns=keep-id`; the current CLI implements neither. Treat those as
-   hardening/feature gaps until code changes land.
+1. Workstation dotfiles and canonical package manifest consolidation are gated on a dedicated operator inventory review (`ai-lab-vault-s1gi.6`).
+2. `archiso` ISO image generation is deliberately deferred until post-v1.0 overlay validation is complete.
 
 ## Design decisions
 
