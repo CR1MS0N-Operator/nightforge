@@ -69,6 +69,16 @@ hl.config({
   },
 })
 
+-- === RENDER & CURSOR VRR (180Hz direct scanout — ai-lab-vault-s1gi.5) ===
+hl.config({
+  render = {
+    direct_scanout = true,
+  },
+  cursor = {
+    no_break_fs_vrr = 1,
+  },
+})
+
 -- === MISC (180Hz fullscreen-only VRR) ===
 hl.config({
   misc = {

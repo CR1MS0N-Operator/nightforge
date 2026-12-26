@@ -15,6 +15,8 @@ Versioned snapshot of NightForge's `omarchy update`-durable system drop-ins and 
 - `etc/systemd/system/cr1ms0n-observability.{target,timer}` — starts `docker` + `langfuse-otlp-bridge` 30s after boot
 - `etc/systemd/system/cr1ms0n-lab.target` — on-demand `k3s` + `postgresql` + `llama-host-bridge`
 - `user-systemd/llm.slice` & `user-systemd/local-fleet.service.d/override.conf` — isolates on-demand `local-fleet` from `app.slice` `systemd-oomd` kills
+- `user-systemd/app.slice.d/memory.conf` — sets `MemoryHigh=85%` on user `app.slice` without touching `session.slice` (`ai-lab-vault-s1gi.5`)
+- `uwsm-env/90-shell-rhi-glyph.conf` — sets `QSG_RHI_BACKEND=vulkan` and `QSG_DISTANCEFIELD_MAX_TEXTURE_SIZE=4096` for 180Hz NVIDIA Quickshell smoothness and bounded RSS (`ai-lab-vault-s1gi.4`)
 - `user-systemd/cr1ms0n-cache-clean.{service,timer}` — weekly cleanup of `~/.cache/{trivy,yay,ms-playwright}`
 
 ## Restore / Apply

@@ -19,10 +19,9 @@ type Endpoint struct {
 	URL  string `json:"url"`
 }
 
-// DefaultEndpoints are the NightForge loopback services (docs/SECURITY.md,
-// 10-layer-stack/README.md). Override with --probe.
+// DefaultEndpoints are the optional local loopback services checked by auditctl.
+// Override with --probe.
 var DefaultEndpoints = []Endpoint{
-	{"tether-harness", "http://127.0.0.1:9191/api/v1/health"},
 	{"langfuse", "http://127.0.0.1:50598/"},
 	{"prometheus", "http://127.0.0.1:31745/"},
 	{"grafana", "http://127.0.0.1:31746/"},
@@ -45,6 +44,7 @@ func systemChecks() []Check {
 		{"sys.firmware", "Firmware (fwupd) state", "system", "", checkFirmware},
 		{"sys.kernel-cmdline", "Kernel command line hardening", "system", "", checkKernelCmdline},
 		{"sys.sysctl", "Kernel sysctl hardening", "system", "", checkSysctl},
+		{"sys.host-profile", "Declarative NightForge Host Profile drift (system/profile.json)", "system", "", checkHostProfile},
 		{"sys.security-tooling", "Host security tooling (AppArmor, auditd, ...)", "system", "", checkSecurityTooling},
 		{"sys.package-updates", "Pending package and vulnerability updates", "system", "", checkPackageUpdates},
 	}
