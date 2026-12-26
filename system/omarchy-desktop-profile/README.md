@@ -10,7 +10,8 @@ Versioned snapshot of NightForge's `omarchy update`-durable system drop-ins and 
 - `etc/sysctl.d/zz-local.conf` — `vm.swappiness=10`, `vm.vfs_cache_pressure=50` (sorts after `99-omarchy-sysctl.conf`)
 - `etc/sysctl.d/99-local-hardening.conf` — offsec-safe KSPP sysctls (keeps `ptrace_scope=1`, `ip_forward=1`, `unprivileged_userns_clone=1`)
 - `etc/modprobe.d/zz-local-blacklist.conf` — unused BT/Wi-Fi/TB/FireWire/FS/net protos (keeps `squashfs`, `kvm`, `nvidia*`)
-- `etc/systemd/system/user@1000.service.d/memlock.conf` — `LimitMEMLOCK=24G`
+- `etc/systemd/system/user@1000.service.d/memlock.conf` — `LimitMEMLOCK=infinity` (amended 2026-12-21 from `24G`)
+- `etc/systemd/sleep.conf.d/99-no-hibernate.conf` — `AllowHibernation=no` (`gpu_unlock` safety guardrail)
 - `etc/systemd/system/cr1ms0n-observability.{target,timer}` — starts `docker` + `langfuse-otlp-bridge` 30s after boot
 - `etc/systemd/system/cr1ms0n-lab.target` — on-demand `k3s` + `postgresql` + `llama-host-bridge`
 - `user-systemd/llm.slice` & `user-systemd/local-fleet.service.d/override.conf` — isolates on-demand `local-fleet` from `app.slice` `systemd-oomd` kills
