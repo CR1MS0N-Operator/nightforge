@@ -104,10 +104,6 @@ Until then, prefer plain `grep`/`read` navigation.
 If a GitNexus tool warns the index is stale, run `npx gitnexus analyze` first.
 <!-- gitnexus:end -->
 
-## Reference
-
-- CR1MS0N context: `~/Documents/cr1ms0n-ops/CLAUDE.md`
-
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker
 
