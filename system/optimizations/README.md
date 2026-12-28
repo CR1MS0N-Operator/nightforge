@@ -41,24 +41,18 @@ Centralized management of all system performance optimizations.
 ./cpu/install.sh
 ./network/install.sh
 # etc...
-
-# Check what's installed
-../services/list-custom.sh
-
-# Backup current state
-../services/backup-configs.sh
 ```
 
 ---
 
-## Module Documentation
+## Module Files
 
-See each subdirectory for details:
-- `cpu/README.md` - CPU governor configuration
-- `network/README.md` - Network tuning details
-- `memory/README.md` - Memory management settings
-- `storage/README.md` - I/O scheduler optimization
-- `boot/README.md` - Boot time improvements
+Each subdirectory holds its installer and the configuration it applies:
+- `cpu/` - `install.sh`, `cpu-performance.service` (CPU governor configuration)
+- `network/` - `install.sh`, `99-network-performance.conf`, `99-network-rps.rules` (network tuning)
+- `memory/` - `install.sh`, `99-memory-performance.conf`, `hugepages.conf` (memory management)
+- `storage/` - `install.sh`, `99-nvme-performance.rules` (NVMe I/O optimization)
+- `boot/` - `install.sh` (slow services disabled at boot)
 
 ---
 
