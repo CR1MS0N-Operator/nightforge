@@ -1,0 +1,20 @@
+#!/bin/bash
+# Sync the live Omarchy/Aether palette into Infinitary's own theme.
+#
+# One additive theme-set.d hook: every native omarchy theme set, refresh, mode
+# switch and Aether apply calls omarchy-hook theme-set, so Infinitary follows
+# without editing any Omarchy-owned file or template. The helper reads
+# omarchy-theme-color, maps its six semantic colors to Infinitary's seeds,
+# checks contrast and OKLab separation, and publishes through own-theme then
+# theme on Infinitary's local command door.
+#
+# A missing helper is ignored so a fresh checkout never blocks a theme set.
+
+set -euo pipefail
+
+bin="${INFINITARY_THEME_SYNC_BIN:-$HOME/.local/bin/infinitary-theme-sync}"
+[[ -x "$bin" ]] || exit 0
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nightforge"
+mkdir -p "$state_dir"
+"$bin" "$@" >/dev/null 2>>"$state_dir/infinitary-theme-sync.log"

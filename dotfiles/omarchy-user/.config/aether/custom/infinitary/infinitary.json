@@ -1,0 +1,8 @@
+{
+  "background": "{background}",
+  "foreground": "{foreground}",
+  "accent": "{accent}",
+  "yellow": "{yellow}",
+  "red": "{red}",
+  "cyan": "{cyan}"
+}
