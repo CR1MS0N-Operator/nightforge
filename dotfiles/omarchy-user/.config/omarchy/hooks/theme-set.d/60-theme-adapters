@@ -1,0 +1,51 @@
+#!/bin/bash
+# Apply opt-in NightForge theme adapter folders on every Omarchy theme switch.
+#
+# Omarchy invokes ~/.config/omarchy/hooks/theme-set.d/* with the theme slug as
+# $1 on theme switches, refreshes, mode changes, and Aether applies. Missing
+# binaries or an absent registry directory exit 0 so theme switches are never
+# blocked.
+
+set -euo pipefail
+
+bin="${THEME_ADAPTER_BIN:-$HOME/.local/bin/theme-adapter}"
+if [[ ! -x "$bin" ]]; then
+  if command -v theme-adapter >/dev/null 2>&1; then
+    bin="$(command -v theme-adapter)"
+  else
+    exit 0
+  fi
+fi
+
+registry="${THEME_ADAPTER_REGISTRY:-${XDG_CONFIG_HOME:-$HOME/.config}/nightforge/theme-adapters}"
+[[ -d "$registry" ]] || exit 0
+
+args=(--registry "$registry")
+if [[ -n "${THEME_ADAPTER_STATE:-}" ]]; then
+  args+=(--state "$THEME_ADAPTER_STATE")
+fi
+if [[ -n "${THEME_ADAPTER_ONLY:-}" ]]; then
+  args+=(--only "$THEME_ADAPTER_ONLY")
+fi
+if [[ -n "${THEME_ADAPTER_SKIP:-}" ]]; then
+  args+=(--skip "$THEME_ADAPTER_SKIP")
+fi
+if [[ -n "${THEME_ADAPTER_COLOR_CMD:-}" ]]; then
+  args+=(--color-cmd "$THEME_ADAPTER_COLOR_CMD")
+fi
+if [[ -n "${THEME_ADAPTER_COLORS_FILE:-}" ]]; then
+  args+=(--colors-file "$THEME_ADAPTER_COLORS_FILE")
+fi
+if [[ "${THEME_ADAPTER_NO_POST_APPLY:-0}" == "1" ]]; then
+  args+=(--no-post-apply)
+fi
+if [[ "${THEME_ADAPTER_DRY_RUN:-0}" == "1" ]]; then
+  args+=(--dry-run)
+fi
+if [[ $# -ge 1 && -n "$1" ]]; then
+  args+=(--theme "$1")
+fi
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nightforge"
+mkdir -p "$state_dir"
+"$bin" "${args[@]}" >>"$state_dir/theme-adapter.log" 2>&1
