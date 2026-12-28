@@ -1,0 +1,176 @@
+# Nightforge for Omarchy (Omarchy 4.6+)
+# Omarchy unpacks this into colors.toml, shell.toml, hyprland.lua and the other
+# generated configs; the colors.toml beside it is a fallback for older releases.
+
+[theme]
+name = "Nightforge"
+author = "NightForge Operator"
+description = "Crimson ember on deep slate, with a rose-to-crimson active border and glassy charcoal surfaces."
+mode = "dark"
+
+[colors]
+accent = "#FF5C77"
+selection = "#3A1F2B"
+muted = "#966073"
+
+background = "#0D1117"
+dark_background = "#0A0D12"
+darker_background = "#07090D"
+lighter_background = "#161C24"
+
+foreground = "#F0F3F6"
+dark_foreground = "#8B949E"
+light_foreground = "#C9D1D9"
+bright_foreground = "#FFFFFF"
+
+red = "#C93B4B"
+yellow = "#F0B35E"
+orange = "#FF8C42"
+green = "#7EE787"
+cyan = "#56D4DD"
+blue = "#58A6FF"
+magenta = "#BC8CFF"
+brown = "#8B5A3C"
+
+bright_red = "#F0717E"
+bright_yellow = "#FFD07A"
+bright_green = "#A5F3B7"
+bright_cyan = "#7DE8EF"
+bright_blue = "#79C0FF"
+bright_magenta = "#D2A8FF"
+
+[hyprland]
+# Crimson rose to signal red around the focused window.
+active_border = "accent red 45deg"
+inactive_border = "rgba(3a1f2bcc)"
+border_size = 2
+gaps_in = 5
+gaps_out = 10
+rounding = 8
+
+[hyprland.shadow]
+enabled = true
+range = 20
+render_power = 3
+color = "rgba(07090dcc)"
+color_inactive = "rgba(07090d88)"
+offset = [0, 6]
+
+[hyprland.groupbar]
+text_color = "foreground"
+text_color_inactive = "muted"
+active_color = "rgba(161c24e6)"
+inactive_color = "rgba(0a0d12cc)"
+
+[hyprland.animations]
+border = { speed = 5.0, curve = "easeOutQuint" }
+windowsIn = { speed = 3.6, curve = "easeOutQuint", style = "popin 90%" }
+windowsOut = { speed = 1.6, curve = "almostLinear", style = "popin 92%" }
+fadeIn = { speed = 1.8, curve = "almostLinear" }
+fadeOut = { speed = 1.4, curve = "almostLinear" }
+
+[shell.bar]
+background = "dark_background"
+background_alpha = 0.92
+text = "foreground"
+active = "accent"
+
+[shell.controls]
+normal_color = "foreground"
+normal_border = "muted"
+normal_border_alpha = 0.45
+hover_cursor_color = "accent"
+hover_cursor_fill_alpha = 0.1
+hover_cursor_border = "accent"
+hover_cursor_border_alpha = 0.35
+selected_color = "accent"
+selected_fill_alpha = 0.2
+
+[shell.popups]
+background = "background"
+background_alpha = 0.97
+shadow_color = "darker_background"
+shadow_alpha = 0.45
+shadow_blur = 24
+shadow_spread = 0
+shadow_offset_x = 0
+shadow_offset_y = 6
+
+[shell.tooltip]
+background = "dark_background"
+background_alpha = 0.97
+border = "accent"
+border_alpha = 0.65
+shadow_color = "darker_background"
+shadow_alpha = 0.35
+shadow_blur = 16
+shadow_offset_y = 4
+
+[shell.notifications]
+background = "background"
+background_alpha = 0.97
+countdown = "accent"
+shadow_color = "darker_background"
+shadow_alpha = 0.45
+shadow_blur = 24
+shadow_offset_y = 6
+
+[shell.menu]
+background = "background"
+background_alpha = 0.97
+scrim = "darker_background"
+scrim_alpha = 0.55
+selected_background = "accent"
+selected_background_alpha = 0.16
+selected_text = "accent"
+selected_border = "accent"
+selected_border_alpha = 0.5
+shadow_color = "darker_background"
+shadow_alpha = 0.5
+shadow_blur = 28
+shadow_offset_y = 8
+
+[shell.launcher]
+background = "background"
+background_alpha = 0.95
+scrim = "darker_background"
+scrim_alpha = 0.55
+selected_background = "accent"
+selected_background_alpha = 0.16
+selected_text = "accent"
+selected_border = "accent"
+selected_border_alpha = 0.5
+
+[shell.polkit]
+background = "background"
+background_alpha = 0.97
+scrim = "darker_background"
+scrim_alpha = 0.55
+shadow_color = "darker_background"
+shadow_alpha = 0.5
+shadow_blur = 28
+shadow_offset_y = 8
+
+[shell.lock]
+background = "dark_background"
+background_alpha = 0.86
+text = "bright_foreground"
+placeholder = "muted"
+border = "muted"
+border_active = "hyprland.active_border"
+border_error = "red"
+selection = "accent"
+selection_alpha = 0.4
+shadow_color = "darker_background"
+shadow_alpha = 0.5
+shadow_blur = 28
+shadow_offset_y = 8
+
+[cursors]
+name = "monolith"
+
+[browser]
+color = "background"
+
+[keyboard]
+color = "accent"
