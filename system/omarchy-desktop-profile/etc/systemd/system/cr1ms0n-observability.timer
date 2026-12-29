@@ -1,0 +1,9 @@
+[Unit]
+Description=Start agentic observability 30s after boot (keeps login fast)
+
+[Timer]
+OnBootSec=30s
+Unit=cr1ms0n-observability.target
+
+[Install]
+WantedBy=timers.target

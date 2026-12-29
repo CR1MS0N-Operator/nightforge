@@ -1,0 +1,4 @@
+[Unit]
+Description=Agentic observability stack (Docker/Langfuse + OTLP bridge)
+Wants=docker.service langfuse-otlp-bridge.service
+After=network-online.target

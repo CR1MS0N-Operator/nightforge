@@ -1,6 +1,6 @@
 [Unit]
 Description=offsec-workstation Weekly Maintenance Timer
-Documentation=https://github.com/ForeverLX/offsec-workstation
+Documentation=https://github.com/CR1MS0N-Operator/offsec-workstation
 
 [Timer]
 # Run every Sunday at 3 AM

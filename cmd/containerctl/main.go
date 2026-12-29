@@ -40,6 +40,23 @@ import (
 
 const version = "0.1.0"
 
+type profileSpec struct {
+	Name string
+	Caps []string
+}
+
+type runOptions struct {
+	PidsLimit string
+	Ptrace    bool
+}
+
+var profileSpecs = map[string]profileSpec{
+	"toolbox": {Name: "toolbox"},
+	"web":     {Name: "web"},
+	"re":      {Name: "re"},
+	"ad":      {Name: "ad", Caps: []string{"NET_RAW"}},
+}
+
 var profiles = []string{"toolbox", "web", "re", "ad"}
 
 const (
@@ -86,13 +103,13 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `Usage: %s <command> [args]
 
 Commands:
-    build <profile>    Build container (uses host network for speed)
-    build-all          Build toolbox first, then all profiles
-    run <profile>      Run container (uses bridge network for security)
-    export <profile>   Save image to a tar for air-gapped transfer
-    import <tar>       Load an exported image tar
-    list               List all built images
-    clean              Remove old/dangling images
+    build <profile>             Build container image (isolated default build network)
+    build-all                   Build toolbox first, then all profiles
+    run <profile> [--ptrace]    Run container (bridge network, default-deny caps, --userns=keep-id)
+    export <profile>            Save image to a tar for air-gapped transfer
+    import <tar>                Load an exported image tar
+    list                        List all built images
+    clean                       Remove old/dangling images
 
 Profiles:
     toolbox    Base container with core utilities
@@ -139,7 +156,17 @@ func run(args []string) int {
 			usage()
 			return 1
 		}
-		return runProfile(args[1])
+		opts := runOptions{PidsLimit: envOr("NIGHTFORGE_PIDS_LIMIT", "256")}
+		for _, extra := range args[2:] {
+			switch extra {
+			case "--ptrace":
+				opts.Ptrace = true
+			default:
+				fail("Unknown run option: %s", extra)
+				return 1
+			}
+		}
+		return runProfile(args[1], opts)
 	case "export":
 		if len(args) < 2 {
 			usage()
@@ -237,9 +264,8 @@ func build(profile string) int {
 	dateTag := fmt.Sprintf("localhost/offsec-%s:%s", profile, timeNow())
 
 	info("Building %s (%s)...", profile, image)
-	info("Using host network for speed...")
 
-	args := []string{"build", "--network=host"}
+	args := []string{"build"}
 	if profile != "toolbox" {
 		// Derived profiles take their base from this ARG so a VERSION bump
 		// rebuilds them against the new toolbox, not a stale one.
@@ -309,7 +335,45 @@ func inEngagementDir() bool {
 	return false
 }
 
-func runProfile(profile string) int {
+func buildRunArgs(profile, workDir string, opts runOptions) ([]string, error) {
+	spec, ok := profileSpecs[profile]
+	if !ok {
+		return nil, fmt.Errorf("unknown container profile %q (supported: %s)", profile, strings.Join(profiles, ", "))
+	}
+	pidsLimit := strings.TrimSpace(opts.PidsLimit)
+	if pidsLimit == "" {
+		pidsLimit = "256"
+	}
+	args := []string{
+		"run", "-it", "--rm",
+		"--userns=keep-id",
+		"--cap-drop=ALL",
+		"--security-opt=no-new-privileges:true",
+		"--pids-limit=" + pidsLimit,
+		"-v", workDir + ":/work:z",
+		"-w", "/work",
+		"--hostname", "offsec-" + profile,
+	}
+	for _, capName := range spec.Caps {
+		switch capName {
+		case "NET_RAW":
+			args = append(args, "--cap-add=NET_RAW")
+		default:
+			args = append(args, "--cap-add="+capName)
+		}
+	}
+	if opts.Ptrace {
+		args = append(args, "--cap-add=SYS_PTRACE")
+	}
+	args = append(args, imageName(profile), "bash", "-l")
+	return args, nil
+}
+
+func runProfile(profile string, opts runOptions) int {
+	if _, ok := profileSpecs[profile]; !ok {
+		fail("Unknown profile: %s (supported: %s)", profile, strings.Join(profiles, ", "))
+		return 1
+	}
 	image := imageName(profile)
 	if err := podman("image", "exists", image); err != nil {
 		fail("Image not found: %s", image)
@@ -325,7 +389,6 @@ func runProfile(profile string) int {
 		fmt.Println()
 		info("Recommended:")
 		fmt.Println("  1. cd ~/engage/<engagement-name>")
-		fmt.Println("  2. chmod 777 .")
 		fmt.Println()
 		fmt.Print("Continue? (y/N) ")
 		reader := bufio.NewReader(os.Stdin)
@@ -335,20 +398,17 @@ func runProfile(profile string) int {
 		}
 	}
 
-	info("Running %s...", profile)
-	info("Mount: %s → /work", workDir)
-	info("Network: bridge (isolated)")
+	runArgs, err := buildRunArgs(profile, workDir, opts)
+	if err != nil {
+		fail("%v", err)
+		return 1
+	}
 
-	err := podman(
-		"run", "-it", "--rm",
-		"-v", workDir+":/work:z",
-		"-w", "/work",
-		"--cap-add=NET_RAW",
-		"--cap-add=NET_ADMIN",
-		"--hostname", "offsec-"+profile,
-		image,
-		"bash", "-l",
-	)
+	info("Running %s...", profile)
+	info("Mount: %s → /work (UID preserved via --userns=keep-id)", workDir)
+	info("Network: bridge (isolated, default-deny capabilities)")
+
+	err = podman(runArgs...)
 	if err != nil {
 		fail("Run failed: %v", err)
 		// Propagate the container's exit status so scripts can tell a

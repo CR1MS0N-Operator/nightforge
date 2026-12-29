@@ -8,13 +8,9 @@
 
 **The operator workstation. Security tooling and AI agents, in one reproducible environment.**
 
-An [Omarchy](https://omarchy.org/)-based Arch Linux workstation bringing
-version-controlled desktop configuration, rootless Podman toolchains,
-reproducible security auditing, and the surrounding operator projects together.
-Built for operators who want to inspect, repeat, and validate their security
-workflows.
+An [Omarchy](https://omarchy.org/)-based Arch Linux workstation overlay built to be minimal, performance-focused, hardened, and modular: version-controlled desktop configuration, default-deny rootless Podman capability packs, and read-only host/agent security auditing (`auditctl`, `local-agent-audit`, `audit-review`). All first-party Go tools use the Go standard library only.
 
-`Arch Linux` `Omarchy` `Podman` `Go` `Rust`
+`Arch Linux` `Omarchy` `Podman` `Go`
 
 [Documentation](docs/README.md) · [Installation](docs/INSTALL.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [CI](https://github.com/CR1MS0N-Operator/nightforge/actions)
 
@@ -41,17 +37,19 @@ support isolated and offline engagement workflows.
 
 NightForge is the workstation substrate around the neighboring operator
 projects: [C4](https://github.com/CR1MS0N-Operator/c4) for C2 lifecycle control,
+`cr1ms0n-t3th3r` for ROE-enforced offsec agent execution,
 [Lantern/ACLGuard](https://github.com/CR1MS0N-Operator/Lant3rn) for Active
-Directory permission auditing, [V3IL](https://github.com/CR1MS0N-Operator/V3IL)
-for adversarial-validation infrastructure, and [Azrael Security](https://azraelsecurity.vercel.app)
-for the public research record. These integrations are contracts and planned
-handoffs between separate projects, not features bundled into this repository.
+Directory permission auditing, V3IL (private) for adversarial-validation
+infrastructure, and [Azrael Security](https://azraelsecurity.vercel.app)
+for the public research record. These integrations are contracts and handoffs
+between separate projects, not features bundled into this repository.
 
 ### 04 / Audit before hardening
 
 `auditctl` runs a reproducible, read-only host and repository security audit;
 `local-agent-audit` adds deterministic local-agent provenance and baseline
-diffing. Approved host-hardening inputs live in `system/hardening/` with an
+diffing; `audit-review` provides deterministic small-model evidence review.
+Declarative host hardening and performance profiles live under `system/` with an
 operator runbook.
 
 [Audit guide](docs/security/AUDITCTL.md) · [Host hardening](docs/security/HOST-HARDENING.md)
@@ -80,44 +78,22 @@ After reviewing the plan, follow the installation guide to install packages,
 apply dotfiles, and optionally build containers. The installer does not deploy
 dotfiles itself.
 
-### Existing harnessd dashboard
-
-The repository still contains the Go `harnessd` dashboard and harness scripts.
-They are documented here because the code is present, but TETHER is a legacy
-supporting component rather than one of NightForge's headline projects. To
-build the dashboard separately, use a Go toolchain compatible with
-[go.mod](go.mod):
-
-```bash
-go build ./cmd/harnessd/
-./harnessd
-```
-
-Open the address printed at startup. See [configuration](internal/config/config.go)
-for defaults and the JSON configuration file, and the
-[API and data reference](docs/REFERENCE.md#api) for the served routes.
-Host telemetry depends on workstation services and local data; a build alone
-does not provision them.
-
 ## Architecture Overview
 
 | Layer | Role and guide |
 |-------|----------------|
-| Desktop | Shell, themes, and terminal. [Configuration](docs/SYSTEM-CONFIGURATION.md) |
-| Toolchains | Rootless tooling. [Containers](docs/CONTAINER.md) |
-| Existing harnessd | Legacy dashboard and pipeline evidence. [Reference](docs/REFERENCE.md) |
-| Security audit | Reproducible evidence and hardening. [Audit guide](docs/security/AUDITCTL.md) |
-| Host metrics | Prometheus and Grafana. [Stack guide](10-layer-stack/README.md) |
+| Host Profile | Declarative OS hardening, sysctl, AppArmor, auditd, and Omarchy 4.6 performance config. [Host Profile](system/README.md) |
+| Desktop | Shell, themes, and terminal dotfiles (workstation-only; agent harness dotfiles live in `cr1ms0n-dotfiles`). [Configuration](docs/SYSTEM-CONFIGURATION.md) |
+| Capability Packs | Default-deny rootless Podman profiles (`toolbox`, `web`, `re`, `ad`). [Containers](docs/CONTAINER.md) |
+| Security Audit | Reproducible read-only evidence (`auditctl`, `local-agent-audit`, `audit-review`). [Audit guide](docs/security/AUDITCTL.md) |
 
-The host-metrics stack is optional and is not started automatically. Trace/LLM
-observability runs outside this repository; the retired duplicate Langfuse and
-OTel services are not part of the current stack.
+Legacy `cmd/harnessd` (TETHER) and the experimental Rust `harness/` (`gn`) crate were retired from NightForge per [ADR 0008](docs/adr/0008-retire-tether-and-harnessd.md); `cr1ms0n-t3th3r` is the single dedicated offsec harness project.
 
 ## Below the surface
 
+- **[Domain glossary](CONTEXT.md)** — Canonical NightForge vocabulary and project boundaries.
 - **[Documentation index](docs/README.md)** — the in-repo wiki: canonical docs, guides, ADRs, roadmap, diagrams, and historical-material labels.
-- **[Technical reference](docs/REFERENCE.md)** — harnessd API, data layout, pipelines, container behavior, and historical benchmarks.
-- **[Architecture](ARCHITECTURE.md)** — Current system design, including legacy and experimental components clearly marked.
+- **[Architecture](ARCHITECTURE.md)** — Current system design, capability packs, host profile, and audit pipeline.
 - **[Troubleshooting](TROUBLESHOOTING.md)** — Desktop, containers, terminal, theming, and network issues.
 - **[Changelog](CHANGELOG.md)** — Change history; this repository follows a rolling model.
 - **[Contributing](CONTRIBUTING.md)** — Development workflow and validation commands.

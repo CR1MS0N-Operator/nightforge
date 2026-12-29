@@ -1,0 +1,4 @@
+[Unit]
+Description=On-demand heavy lab stack (k3s + PostgreSQL + llama-host-bridge)
+Wants=k3s.service postgresql.service llama-host-bridge.service
+After=network-online.target
