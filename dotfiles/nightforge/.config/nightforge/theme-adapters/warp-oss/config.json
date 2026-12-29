@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "template": "warp.yaml.tpl",
+  "destination": "~/.local/share/warp-oss/themes/omarchy.yaml",
+  "app_config_dir": "~/.local/share/warp-oss/themes"
+}

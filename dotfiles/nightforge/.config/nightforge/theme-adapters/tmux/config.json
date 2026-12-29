@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "template": "omarchy-theme.conf.tpl",
+  "destination": "~/.config/tmux/omarchy-theme.conf",
+  "app_config_dir": "~/.config/tmux",
+  "post_apply": "post-apply.sh"
+}
