@@ -1,0 +1,386 @@
+#!/usr/bin/env bash
+# Sync Omarchy or Aether theme to the active Wallpaper Reel selection.
+#
+# Installed via:
+#   omarchy hook install wallpaper-reel-changed hooks/wallpaper-reel-changed.d/10-theme-sync
+#
+# Arguments from omarchy-hook wallpaper-reel-changed:
+#   $1 output      Hyprland monitor connector (e.g. DP-1)
+#   $2 uid         Wallpaper Reel UID (32 hex chars, or empty on restore)
+#   $3 kind        still | motion | scene | unsupported
+#   $4 origin      local | theme | steam
+#   $5 reason      manual | rotation | rule | workspace | restore
+#   $6 focused     true | false
+#   $7 media_path  Absolute path resolved by Wallpaper Reel's library worker
+#
+# Optional environment overrides:
+#   REEL_THEME_SYNC_ON_WORKSPACE=1   Sync on workspace pin switches (default: off)
+#   REEL_THEME_SYNC_OUTPUT=<name>    Sync only changes from this monitor connector
+#   REEL_THEME_SYNC_FORCE_AETHER=1   Always run aether --generate even for theme dirs
+#   REEL_THEME_SYNC_FORCE=1          Ignore last-synced deduplication
+#   REEL_THEME_SYNC_LIGHT_MODE=1     Pass --light-mode to aether --generate
+#   REEL_THEME_SYNC_NO_NOTIFY=1      Suppress desktop notifications
+#   REEL_THEME_SYNC_DRY_RUN=1        Print planned action without applying or saving state
+#   REEL_THEME_SYNC_STATE=<path>     Override last-synced state file
+#   REEL_THEME_SYNC_LOCK=<path>      Override flock file
+#   REEL_THEME_SYNC_CONFIG=<path>    Optional env-file source (default:
+#                                    ~/.config/omarchy/wallpaper-reel-theme-sync.env)
+#   REEL_THEME_SYNC_CACHE=<path>     Generated-theme cache (default:
+#                                    ~/.cache/wallpaper-reel-theme-sync)
+#   REEL_THEME_SYNC_CACHE_MAX=<n>    Maximum cached palettes (default: 48)
+#   REEL_THEME_SYNC_CANCEL=0         Disable cancellation of superseded runs
+#   REEL_THEME_SYNC_ACTIVE_THEME=<path>  Active theme name file to avoid redundant reloads
+
+set -euo pipefail
+
+# Load optional user overrides before evaluating reason and focus filters.
+SYNC_CONFIG="${REEL_THEME_SYNC_CONFIG:-$HOME/.config/omarchy/wallpaper-reel-theme-sync.env}"
+if [[ -f "$SYNC_CONFIG" ]]; then
+  # shellcheck disable=SC1090
+  source "$SYNC_CONFIG"
+fi
+
+OUTPUT="${1:-}"
+UID_VAL="${2:-}"
+KIND="${3:-}"
+_ORIGIN="${4:-}"
+REASON="${5:-}"
+FOCUSED="${6:-false}"
+MEDIA_PATH="${7:-}"
+
+case "$REASON" in
+  restore)
+    exit 0
+    ;;
+  workspace)
+    [[ "${REEL_THEME_SYNC_ON_WORKSPACE:-0}" == "1" ]] || exit 0
+    ;;
+esac
+
+if [[ -z "$UID_VAL" || "$KIND" == "unsupported" ]]; then
+  exit 0
+fi
+
+if [[ -n "${REEL_THEME_SYNC_OUTPUT:-}" && "$OUTPUT" != "$REEL_THEME_SYNC_OUTPUT" ]]; then
+  exit 0
+fi
+
+if [[ "$FOCUSED" != "true" && "$REASON" != "manual" ]]; then
+  exit 0
+fi
+
+if [[ -z "$MEDIA_PATH" ]]; then
+  printf 'wallpaper-reel-theme-sync: missing media path for %s (%s)\n' "$OUTPUT" "$UID_VAL" >&2
+  exit 1
+fi
+
+if [[ ! -f "$MEDIA_PATH" ]]; then
+  printf 'wallpaper-reel-theme-sync: media file not found: %s\n' "$MEDIA_PATH" >&2
+  exit 1
+fi
+
+REAL_PATH="$(realpath -- "$MEDIA_PATH")"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+STATE_FILE="${REEL_THEME_SYNC_STATE:-$RUNTIME_DIR/wallpaper-reel-theme-sync.last}"
+LOCK_FILE="${REEL_THEME_SYNC_LOCK:-$RUNTIME_DIR/wallpaper-reel-theme-sync.lock}"
+SEQ_FILE="${REEL_THEME_SYNC_SEQ:-$RUNTIME_DIR/wallpaper-reel-theme-sync.seq}"
+CACHE_DIR="${REEL_THEME_SYNC_CACHE:-$HOME/.cache/wallpaper-reel-theme-sync}"
+CACHE_MAX="${REEL_THEME_SYNC_CACHE_MAX:-48}"
+AETHER_THEME_DIR="${REEL_THEME_SYNC_AETHER_THEME:-$HOME/.config/omarchy/themes/aether}"
+THEME_LINK_ROOT="${REEL_THEME_SYNC_THEME_ROOT:-$HOME/.config/omarchy/themes}"
+BG_LINK="${REEL_THEME_SYNC_BG_LINK:-$HOME/.local/state/omarchy/current/background}"
+THEMES_USER="${REEL_THEME_SYNC_THEMES_USER:-$HOME/.config/omarchy/themes}"
+THEMES_SYSTEM="${REEL_THEME_SYNC_THEMES_SYSTEM:-/usr/share/omarchy/themes}"
+
+# Bump the generation token before waiting on the sync lock. A worker whose
+# token is no longer current stops promptly instead of blocking newer changes.
+SEQ=0
+if [[ "${REEL_THEME_SYNC_CANCEL:-1}" == "1" ]]; then
+  exec 8>>"$SEQ_FILE"
+  flock 8
+  : >"$SEQ_FILE"
+  SEQ=$(($(cat -- "$SEQ_FILE" 2>/dev/null || printf '0') + 1))
+  printf '%s\n' "$SEQ" >"$SEQ_FILE"
+  flock -u 8
+fi
+
+exec 9>"$LOCK_FILE"
+flock 9
+
+if [[ "${REEL_THEME_SYNC_FORCE:-0}" != "1" && -f "$STATE_FILE" ]]; then
+  LAST_PATH="$(<"$STATE_FILE")"
+  if [[ "$LAST_PATH" == "$REAL_PATH" ]]; then
+    exit 0
+  fi
+fi
+
+safe_text() {
+  local s="$1"
+  s="${s//$'\r'/ }"
+  s="${s//$'\n'/ }"
+  s="${s//&/}"
+  s="${s//</}"
+  s="${s//>/}"
+  printf '%s' "${s:0:120}"
+}
+
+send_notify() {
+  [[ "${REEL_THEME_SYNC_NO_NOTIFY:-0}" == "1" ]] && return 0
+  command -v notify-send >/dev/null 2>&1 || return 0
+  local title="$1"
+  local body
+  body="$(safe_text "$2")"
+  notify-send -a wallpaper-reel-theme-sync -- "$title" "$body" >/dev/null 2>&1 || true
+}
+
+save_last() {
+  local dir tmp
+  dir="$(dirname -- "$STATE_FILE")"
+  mkdir -p -- "$dir"
+  tmp="$(mktemp -- "$dir/.wallpaper-reel-theme-sync.XXXXXX")"
+  printf '%s\n' "$REAL_PATH" >"$tmp"
+  mv -f -- "$tmp" "$STATE_FILE"
+}
+
+has_no_new_privs() {
+  [[ -r /proc/self/status ]] || return 1
+  local key val _rest
+  while IFS=$':\t ' read -r key val _rest; do
+    if [[ "$key" == "NoNewPrivs" ]]; then
+      [[ -n "$val" && "$val" != "0" ]]
+      return
+    fi
+  done </proc/self/status
+  return 1
+}
+
+run_theme_set() {
+  local theme="$1"
+  if has_no_new_privs && command -v systemd-run >/dev/null 2>&1; then
+    local omarchy_bin
+    omarchy_bin="$(command -v omarchy || printf 'omarchy')"
+    # Forward only allowlisted session/path/theme variables so unrelated caller
+    # environment values (such as API keys) never appear in systemd-run argv.
+    local -a env_args=()
+    local var
+    for var in \
+      HOME PATH \
+      XDG_CONFIG_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_DATA_DIRS XDG_RUNTIME_DIR \
+      WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE HYPRLAND_CMD DBUS_SESSION_BUS_ADDRESS \
+      OMARCHY_PATH OMARCHY_THEME_SKIP_BACKGROUND OMARCHY_THEME_KEEP_BACKGROUND \
+      OMARCHY_RELOAD_SKIP_REPLACED \
+      INFINITARY_THEME_SYNC_BIN \
+      THEME_ADAPTER_BIN THEME_ADAPTER_REGISTRY THEME_ADAPTER_STATE THEME_ADAPTER_ONLY \
+      THEME_ADAPTER_SKIP THEME_ADAPTER_COLOR_CMD THEME_ADAPTER_COLORS_FILE \
+      THEME_ADAPTER_NO_POST_APPLY THEME_ADAPTER_DRY_RUN; do
+      if [[ -n "${!var+x}" ]]; then
+        env_args+=("--setenv=$var=${!var}")
+      fi
+    done
+    # Wait for deferred retints (browser policy, splash colors) before the
+    # transient service exits so systemd's control-group cleanup cannot kill
+    # them mid-flight.
+    env_args+=("--setenv=OMARCHY_THEME_WAIT=${OMARCHY_THEME_WAIT:-1}")
+    # A transient user service (never --scope) is forked by systemd --user with
+    # NoNewPrivs=0 so passwordless sudoers rules inside Omarchy retints succeed
+    # while wallpaper-reel.service keeps NoNewPrivileges=yes.
+    systemd-run --user --pipe --wait --collect --quiet \
+      --description="Wallpaper Reel theme sync" \
+      "${env_args[@]}" \
+      -- "$omarchy_bin" theme set "$theme"
+    return $?
+  fi
+  omarchy theme set "$theme"
+}
+
+detect_theme() {
+  local parent
+  parent="$(basename -- "$(dirname -- "$REAL_PATH")")"
+  case "$parent" in
+    ""|"."|".."|-*)
+      return 1
+      ;;
+  esac
+  if [[ -d "$THEMES_USER/$parent" || -d "$THEMES_SYSTEM/$parent" ]]; then
+    printf '%s' "$parent"
+    return 0
+  fi
+  return 1
+}
+
+THEME=""
+if [[ "${REEL_THEME_SYNC_FORCE_AETHER:-0}" != "1" ]]; then
+  THEME="$(detect_theme || true)"
+fi
+
+if [[ -n "$THEME" ]]; then
+  # Re-applying the active theme reloads the compositor even when nothing
+  # changed, which bounces windows between monitors during wallpaper rotation.
+  ACTIVE_THEME_FILE="${REEL_THEME_SYNC_ACTIVE_THEME:-$HOME/.local/state/omarchy/current/theme.name}"
+  ACTIVE_THEME=""
+  if [[ -f "$ACTIVE_THEME_FILE" ]]; then
+    IFS= read -r ACTIVE_THEME <"$ACTIVE_THEME_FILE" || true
+  fi
+  if [[ "${REEL_THEME_SYNC_FORCE:-0}" != "1" && "$ACTIVE_THEME" == "$THEME" ]]; then
+    printf 'wallpaper-reel-theme-sync: output=%s reason=%s -> theme %s already active\n' \
+      "$(safe_text "$OUTPUT")" "$(safe_text "$REASON")" "$(safe_text "$THEME")"
+    save_last
+    exit 0
+  fi
+  printf 'wallpaper-reel-theme-sync: output=%s reason=%s -> omarchy theme set %s\n' \
+    "$(safe_text "$OUTPUT")" "$(safe_text "$REASON")" "$(safe_text "$THEME")"
+  if [[ "${REEL_THEME_SYNC_DRY_RUN:-0}" == "1" ]]; then
+    exit 0
+  fi
+  run_theme_set "$THEME"
+  save_last
+  send_notify "Theme synced" "Applied Omarchy theme: $THEME"
+  exit 0
+fi
+
+EXT="${REAL_PATH##*.}"
+EXT="${EXT,,}"
+FRAME_FILE=""
+cleanup() {
+  if [[ -n "$FRAME_FILE" && -e "$FRAME_FILE" ]]; then
+    rm -f -- "$FRAME_FILE"
+  fi
+}
+trap cleanup EXIT
+
+IMG_PATH="$REAL_PATH"
+case "$EXT" in
+  mp4|mov|m4v|webm|mkv|gif)
+    if [[ "${REEL_THEME_SYNC_DRY_RUN:-0}" == "1" ]]; then
+      printf 'wallpaper-reel-theme-sync: output=%s reason=%s -> ffmpeg frame -> aether --generate\n' \
+        "$(safe_text "$OUTPUT")" "$(safe_text "$REASON")"
+      exit 0
+    fi
+    command -v ffmpeg >/dev/null 2>&1 || {
+      printf 'wallpaper-reel-theme-sync: ffmpeg not found for video frame extraction\n' >&2
+      exit 1
+    }
+    FRAME_FILE="$(mktemp --tmpdir wallpaper-reel-theme-frame.XXXXXX.jpg)"
+    EXTRACTED=0
+    for ss in 1 0; do
+      if ffmpeg -y -v error -ss "$ss" -i "$REAL_PATH" -frames:v 1 -pix_fmt yuvj420p -color_range pc -q:v 2 "$FRAME_FILE" && [[ -s "$FRAME_FILE" ]]; then
+        EXTRACTED=1
+        break
+      fi
+    done
+    if [[ "$EXTRACTED" != "1" ]]; then
+      printf 'wallpaper-reel-theme-sync: ffmpeg failed to extract frame from %s\n' "$REAL_PATH" >&2
+      exit 1
+    fi
+    IMG_PATH="$FRAME_FILE"
+    ;;
+esac
+
+LIGHT="${REEL_THEME_SYNC_LIGHT_MODE:-0}"
+FINGERPRINT="$(stat -c '%s %Y' -- "$IMG_PATH")"
+HASH="$(printf '%s|%s|%s' "$REAL_PATH" "$FINGERPRINT" "$LIGHT" | sha256sum | cut -c1-16)"
+THEME_NAME="wallpaper-reel-$HASH"
+CACHED_THEME="$CACHE_DIR/$HASH"
+THEME_LINK="$THEME_LINK_ROOT/$THEME_NAME"
+
+apply_cached_theme() {
+  ln -sfn -- "$CACHED_THEME" "$THEME_LINK"
+  run_theme_set "$THEME_NAME"
+  save_last
+  send_notify "Aether theme synced" "Applied cached palette for $(basename -- "$REAL_PATH")"
+}
+
+prune_cache() {
+  local count=0 oldest entry
+  [[ "$CACHE_MAX" =~ ^[0-9]+$ ]] || return 0
+  while IFS= read -r -d '' entry; do
+    count=$((count+1))
+    if (( count <= CACHE_MAX )); then continue; fi
+    oldest="$(find "$CACHE_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -n | head -1 | cut -d' ' -f2-)"
+    [[ -n "$oldest" ]] || break
+    rm -rf -- "$oldest"
+    local name link
+    name="$(basename -- "$oldest")"
+    link="$THEME_LINK_ROOT/wallpaper-reel-$name"
+    [[ -L "$link" ]] && rm -f -- "$link"
+  done < <(find "$CACHE_DIR" -mindepth 1 -maxdepth 1 -type d -print0)
+}
+
+if [[ -f "$CACHED_THEME/colors.toml" ]]; then
+  printf 'wallpaper-reel-theme-sync: output=%s reason=%s -> cached theme %s\n' \
+    "$(safe_text "$OUTPUT")" "$(safe_text "$REASON")" "$THEME_NAME"
+  if [[ "${REEL_THEME_SYNC_DRY_RUN:-0}" == "1" ]]; then
+    exit 0
+  fi
+  apply_cached_theme
+  exit 0
+fi
+
+printf 'wallpaper-reel-theme-sync: output=%s reason=%s -> aether --generate %s\n' \
+  "$(safe_text "$OUTPUT")" "$(safe_text "$REASON")" "$(safe_text "$IMG_PATH")"
+if [[ "${REEL_THEME_SYNC_DRY_RUN:-0}" == "1" ]]; then
+  exit 0
+fi
+
+command -v aether >/dev/null 2>&1 || {
+  printf 'wallpaper-reel-theme-sync: aether not found\n' >&2
+  exit 1
+}
+
+ORIGINAL_BG=""
+if [[ -L "$BG_LINK" ]]; then
+  ORIGINAL_BG="$(readlink -- "$BG_LINK" || true)"
+fi
+
+AETHER_ARGS=(--generate "$IMG_PATH")
+if [[ "$LIGHT" == "1" ]]; then
+  AETHER_ARGS+=(--light-mode)
+fi
+
+CANCELLED=0
+if [[ "${REEL_THEME_SYNC_CANCEL:-1}" == "1" && "$SEQ" -gt 0 ]]; then
+  aether "${AETHER_ARGS[@]}" &
+  AETHER_PID=$!
+  (
+    while kill -0 "$AETHER_PID" 2>/dev/null; do
+      if [[ "$(cat -- "$SEQ_FILE" 2>/dev/null || printf '0')" != "$SEQ" ]]; then
+        kill "$AETHER_PID" 2>/dev/null || true
+        exit 0
+      fi
+      sleep 0.1
+    done
+  ) &
+  WATCH_PID=$!
+  if ! wait "$AETHER_PID"; then
+    if [[ "$(cat -- "$SEQ_FILE" 2>/dev/null || printf '0')" != "$SEQ" ]]; then
+      CANCELLED=1
+    fi
+  fi
+  kill "$WATCH_PID" 2>/dev/null || true
+  wait "$WATCH_PID" 2>/dev/null || true
+else
+  aether "${AETHER_ARGS[@]}" || CANCELLED=1
+fi
+
+if [[ "$CANCELLED" == "1" ]]; then
+  printf 'wallpaper-reel-theme-sync: generation superseded, skipping theme apply\n' >&2
+  exit 0
+fi
+
+mkdir -p -- "$CACHE_DIR"
+STAGING="$(mktemp -d "$CACHE_DIR/.staging.XXXXXX")"
+if [[ -d "$AETHER_THEME_DIR" ]]; then
+  cp -a -- "$AETHER_THEME_DIR/." "$STAGING/"
+  rm -f -- "$STAGING/preview.png"
+fi
+mv -f -- "$STAGING" "$CACHED_THEME"
+prune_cache
+
+if [[ -n "$ORIGINAL_BG" && -L "$BG_LINK" ]]; then
+  CURRENT_BG="$(readlink -- "$BG_LINK" || true)"
+  if [[ "$CURRENT_BG" != "$ORIGINAL_BG" ]]; then
+    ln -sfn -- "$ORIGINAL_BG" "$BG_LINK"
+  fi
+fi
+
+apply_cached_theme

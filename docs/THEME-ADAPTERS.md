@@ -153,15 +153,21 @@ in:
 
 ## Browser Policy and GTK Notes
 
-- **Managed browser policy lag:** `wallpaper-reel.service` runs with
-  `NoNewPrivileges=yes`. When its `wallpaper-reel-changed.d/10-theme-sync` hook
-  runs `omarchy theme set`, `sudo` inside `omarchy-theme-set-browser-policy`
-  (and `omarchy-theme-set-splash-colors`) cannot elevate to root, so
-  `/etc/{brave,chromium}/policies/managed/color.json` stay at their previous
-  value until `omarchy-theme-refresh` runs outside that service's
-  `NoNewPrivileges` cgroup. The passwordless sudoers rule itself
-  (`/etc/sudoers.d/omarchy-theme-browser`) permits the six-hex-digit policy
-  update normally.
+- **Managed browser policy and splash sync under `NoNewPrivileges`:**
+  `wallpaper-reel.service` runs with `NoNewPrivileges=yes`, which blocks
+  `sudo` and `pkexec` inside `omarchy-theme-set-browser-policy` and
+  `omarchy-theme-set-splash-colors` when `omarchy theme set` is forked directly
+  from that service. `dotfiles/omarchy-user/.config/omarchy/hooks/wallpaper-reel-changed.d/10-theme-sync`
+  detects non-zero `NoNewPrivs` in `/proc/self/status` and detaches
+  `omarchy theme set` via a transient `systemd-run --user` service (not
+  `--scope`, which would inherit `NoNewPrivs=1`) with `OMARCHY_THEME_WAIT=1`
+  so the user service manager forks the theme switch with `NoNewPrivs=0` and
+  waits for deferred retints before unit cleanup while `wallpaper-reel.service`
+  keeps `NoNewPrivileges=yes`. Passwordless sudoers rules
+  (`/etc/sudoers.d/omarchy-theme-browser` and
+  `/etc/sudoers.d/omarchy-theme-splash`) then update
+  `/etc/{brave,chromium}/policies/managed/color.json` and
+  `/var/lib/omarchy/login/colors` on rotation.
 - **GTK `gtk.css` import:** Omarchy does not ship a `gtk.css.tpl` template or
   generate a `gtk.css` inside `~/.local/state/omarchy/current/theme/`. Do not
   add an `@import` targeting a nonexistent Omarchy `gtk.css` to
