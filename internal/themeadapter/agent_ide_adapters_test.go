@@ -586,8 +586,8 @@ func TestAgentIDEAdaptersDevinApplyAndAdverse(t *testing.T) {
 		t.Fatalf("expected vs-dark and updated version, got %+v (prev %s)", pkgDark, pkg.Version)
 	}
 
-	// autoDetectColorScheme=false sets only workbench.colorTheme, not preferred*.
-	manualSettings := "{\n  \"window.autoDetectColorScheme\": false,\n  \"editor.fontSize\": 14\n}\n"
+	// Commented-out autoDetectColorScheme: true (alongside false) sets only workbench.colorTheme.
+	manualSettings := "{\n  // \"window.autoDetectColorScheme\": true,\n  \"window.autoDetectColorScheme\": false,\n  \"editor.fontSize\": 14\n}\n"
 	if err := os.WriteFile(settingsPath, []byte(manualSettings), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -604,7 +604,8 @@ func TestAgentIDEAdaptersDevinApplyAndAdverse(t *testing.T) {
 	}
 	gotManual, _ := os.ReadFile(settingsPath)
 	ms := string(gotManual)
-	if !strings.Contains(ms, `"workbench.colorTheme": "Omarchy"`) ||
+	if !strings.Contains(ms, `// "window.autoDetectColorScheme": true`) ||
+		!strings.Contains(ms, `"workbench.colorTheme": "Omarchy"`) ||
 		strings.Contains(ms, `"workbench.preferredDarkColorTheme"`) ||
 		strings.Contains(ms, `"workbench.preferredLightColorTheme"`) {
 		t.Fatalf("unexpected manual-scheme settings.json: %q", ms)

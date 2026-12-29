@@ -80,7 +80,6 @@ jsonc_set_key() {
     raw = raw $0 "\n"
   }
   END {
-    # Remove trailing newline only if input file did not end with one (handled below).
     n = length(raw)
     # First pass: locate active key value span or first code opening brace.
     in_str = 0; esc = 0; in_line = 0; in_block = 0
