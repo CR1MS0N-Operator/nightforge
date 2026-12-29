@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "template": "omarchy.css.tpl",
+  "destination": "~/.config/satty/omarchy.css",
+  "app_config_dir": "~/.config/satty"
+}
