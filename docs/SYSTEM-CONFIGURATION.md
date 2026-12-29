@@ -36,7 +36,7 @@ NightForge modules:
 | `input.lua` | keyboard, mouse, touchpad input |
 | `bindings.lua` | small operator binding layer |
 | `looknfeel.lua` | appearance and behavior preferences |
-| `windowrules.lua` | dialog floating, workspace assignments, app polish |
+| `windows.lua` | dialog floating, per-app opacity rules |
 | `autostart.lua` | user services started with the session |
 
 NightForge adds a small operator-specific binding layer for browser launch,
@@ -45,15 +45,18 @@ policy, exact operator bindings are not duplicated in docs; inspect the source
 file in a trusted checkout when needed. Everything else comes from Omarchy
 defaults. Use `omarchy menu keybindings --print` for the live list.
 
-### Window and workspace rules
+### Window rules
 
-`windowrules.lua` adds only what Omarchy does not already provide:
+`windows.lua` adds only what Omarchy does not already provide:
 
-- Preferences/Settings dialogs float centered
-- browsers open silently on workspace 1
-- Obsidian opens silently on workspace 2
-- Steam opens silently on workspace 9
-- Obsidian uses slight inactive opacity for legibility
+- Preferences/Settings/Save As dialogs and launcher popups float
+- Terminals carry the `terminal` tag the liquid-glass plugin reads
+- Obsidian, Infinitary, and OpenCode fade to 0.92; Yazi to 0.88; btop and
+  Podman to 0.85 and 0.88
+- KeePassXC and pinentry stay fully opaque
+
+Workspace assignment is machine-local: the workstation's monitor
+configuration owns the workspace plan, so `windows.lua` carries none.
 
 ### Autostart
 
