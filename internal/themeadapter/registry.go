@@ -86,9 +86,10 @@ type Config struct {
 
 // ManagedEntry tracks a single destination file created by this registry.
 type ManagedEntry struct {
-	Destination string `json:"destination"`
-	SHA256      string `json:"sha256"`
-	Theme       string `json:"theme,omitempty"`
+	Destination      string `json:"destination"`
+	SHA256           string `json:"sha256"`
+	Theme            string `json:"theme,omitempty"`
+	PostApplyPending bool   `json:"post_apply_pending,omitempty"`
 }
 
 // State records destinations owned by this registry so disable/removal only
@@ -197,7 +198,7 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 
 	colors, colorsErr := loadColors(ctx, opts)
 	colorsLoaded := colorsErr == nil
-	if colorsLoaded && opts.ThemeName != "" {
+	if colorsLoaded {
 		colors["theme_name"] = opts.ThemeName
 	}
 
@@ -380,6 +381,14 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 			continue
 		}
 
+		// Retry a previously failed post-apply.sh even when dest is unchanged.
+		retryPostApply := !shouldWrite && action.Status == StatusUnchanged && hadPrev && prev.Destination == dest && prev.PostApplyPending && hasPostApply
+		shouldRunPostApply := hasPostApply && (shouldWrite || retryPostApply)
+		if retryPostApply {
+			action.PostApply = true
+			action.Reason = "retrying pending post-apply"
+		}
+
 		if !opts.DryRun && shouldWrite {
 			if err := writeFileAtomic(dest, rendered, 0o644); err != nil {
 				rep.Actions = append(rep.Actions, Action{
@@ -391,14 +400,6 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 				continue
 			}
 		}
-		if !opts.DryRun && (shouldWrite || (action.Status == StatusUnchanged && (!hadPrev || prev.Destination != dest))) {
-			state.Managed[name] = ManagedEntry{
-				Destination: dest,
-				SHA256:      newHash,
-				Theme:       opts.ThemeName,
-			}
-			stateDirty = true
-		}
 
 		rep.Actions = append(rep.Actions, action)
 
@@ -407,8 +408,10 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 			rep.Actions = append(rep.Actions, remAction)
 		}
 
-		if !opts.DryRun && shouldWrite && hasPostApply {
+		postApplyFailed := false
+		if !opts.DryRun && shouldRunPostApply {
 			if err := runPostApply(ctx, opts.HookTimeout, postApplyPath, name, dest, opts.ThemeName, opts.ColorsFile); err != nil {
+				postApplyFailed = true
 				rep.Actions = append(rep.Actions, Action{
 					Adapter:   name,
 					Status:    StatusError,
@@ -417,6 +420,22 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 					Reason:    fmt.Sprintf("post-apply failed: %v", err),
 				})
 			}
+		}
+
+		if !opts.DryRun && (shouldWrite || shouldRunPostApply || (action.Status == StatusUnchanged && (!hadPrev || prev.Destination != dest || prev.PostApplyPending != postApplyFailed))) {
+			pending := false
+			if shouldRunPostApply {
+				pending = postApplyFailed
+			} else if hadPrev && prev.Destination == dest {
+				pending = prev.PostApplyPending
+			}
+			state.Managed[name] = ManagedEntry{
+				Destination:      dest,
+				SHA256:           newHash,
+				Theme:            opts.ThemeName,
+				PostApplyPending: pending,
+			}
+			stateDirty = true
 		}
 	}
 

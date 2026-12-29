@@ -177,12 +177,17 @@ Opt-in adapter folders live under
 | Folder | App architecture | Managed sidecar | `post-apply.sh` target |
 | --- | --- | --- | --- |
 | `antigravity` | Standalone Electron app (not a VS Code fork) | `~/.config/Antigravity/omarchy-theme.json` | Merges `userSettings.themeMode` and `customThemeSeedsDark`/`customThemeSeedsLight` in `~/.gemini/config/config.json` (preserving mode `0600` and all other keys) plus `hubSurfaceBackgroundColor` in `~/.config/Antigravity/app_storage.json` |
-| `devin` | VS Code/Electron fork (`dataFolderName: ".devin"`) | `~/.config/Devin/omarchy-theme.json` | Installs `local.omarchy-theme` into `~/.devin/extensions/omarchy-theme/`, updates `~/.devin/extensions/extensions.json`, clears stale `.obsolete` entries, and sets `"workbench.colorTheme": "Omarchy"` in `~/.config/Devin/User/settings.json` (preserving JSONC comments) |
+| `devin` | VS Code/Electron fork (`dataFolderName: ".devin"`) | `~/.config/Devin/omarchy-theme.json` | Installs `local.omarchy-theme` into `~/.devin/extensions/omarchy-theme/` (creating that extension directory when missing), updates `~/.devin/extensions/extensions.json`, clears stale `.obsolete` entries, sets `"workbench.colorTheme": "Omarchy"` in `~/.config/Devin/User/settings.json` (plus `workbench.preferredDarkColorTheme` and `workbench.preferredLightColorTheme` when `window.autoDetectColorScheme` is `true`, leaving that setting unchanged), and preserves JSONC comments |
 
 Both adapters keep coverage configurable with `--only` and `--skip`, require
-`jq`, validate existing target files before writing, and skip absent target
-files without creating stray config directories. Running applications may need a
-restart to pick up newly merged settings.
+`jq`, validate existing target files before writing, and skip absent config
+files (`config.json`, `app_storage.json`, and `User/` when not yet initialized)
+without creating stray config directories. Running applications may need a
+restart to pick up newly merged settings. When `theme-adapter` is rebuilt from
+this branch, failed `post-apply.sh` runs set `post_apply_pending` in
+`state.json` so the next refresh retries automatically even if base colors did
+not change, and templates referencing `{theme_name}` receive `""` instead of a
+literal placeholder when `--theme` is omitted.
 
 Preview without touching disk:
 

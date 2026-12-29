@@ -50,7 +50,8 @@ func writeColorsFile(t *testing.T, dir, mode, bg, fg, accent string) string {
 }
 
 // Intent: antigravity and devin opt-in folders honor --only/--skip selection,
-// emit exact sidecar paths in dry-run, and write nothing when dry-run is set.
+// emit exact sidecar paths in dry-run, write nothing when dry-run is set, and
+// leave no literal {theme_name} placeholder when ThemeName is omitted.
 func TestAgentIDEAdaptersDryRunAndSelection(t *testing.T) {
 	reg := repoAdaptersDir(t)
 	root := t.TempDir()
@@ -71,7 +72,6 @@ func TestAgentIDEAdaptersDryRunAndSelection(t *testing.T) {
 		RegistryDir: reg,
 		StateFile:   state,
 		HomeDir:     home,
-		ThemeName:   "nightforge",
 		ColorsFile:  colorsFile,
 		Only:        map[string]bool{"antigravity": true, "devin": true},
 		DryRun:      true,
@@ -106,7 +106,6 @@ func TestAgentIDEAdaptersDryRunAndSelection(t *testing.T) {
 		RegistryDir: reg,
 		StateFile:   state,
 		HomeDir:     home,
-		ThemeName:   "nightforge",
 		ColorsFile:  colorsFile,
 		Only:        map[string]bool{"antigravity": true, "devin": true},
 		Skip:        map[string]bool{"antigravity": true},
@@ -123,7 +122,6 @@ func TestAgentIDEAdaptersDryRunAndSelection(t *testing.T) {
 		RegistryDir: reg,
 		StateFile:   state,
 		HomeDir:     home,
-		ThemeName:   "nightforge",
 		ColorsFile:  colorsFile,
 		Only:        map[string]bool{"nonexistent": true},
 		DryRun:      true,
@@ -136,9 +134,50 @@ func TestAgentIDEAdaptersDryRunAndSelection(t *testing.T) {
 	}
 }
 
-// Intent: antigravity adapter writes an owned sidecar and safely merges only
-// theme keys into ~/.gemini/config/config.json (0600) and app_storage.json
-// (0644), preserving unrelated fields and refusing malformed targets.
+// Intent: {theme_name} defaults to empty string when --theme is omitted so
+// templates never emit a literal "{theme_name}" placeholder.
+func TestThemeNameDefaultsEmptyWhenOmitted(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	reg := filepath.Join(root, "reg")
+	state := filepath.Join(root, "state.json")
+	appDir := filepath.Join(home, ".config", "demo")
+	adapterDir := filepath.Join(reg, "demo")
+	for _, dir := range []string{appDir, adapterDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	colorsFile := writeColorsFile(t, root, "dark", "#121519", "#E6ECF2", "#5294A3")
+	if err := os.WriteFile(filepath.Join(adapterDir, "config.json"), []byte(`{"enabled":true,"template":"t.json","destination":"~/.config/demo/t.json"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(adapterDir, "t.json"), []byte(`{"theme":"{theme_name}","bg":"{background}"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rep, err := Run(context.Background(), Options{
+		RegistryDir: reg,
+		StateFile:   state,
+		HomeDir:     home,
+		ColorsFile:  colorsFile,
+	})
+	if err != nil || rep.HasErrors() {
+		t.Fatalf("apply failed: err=%v actions=%+v", err, rep.Actions)
+	}
+	got, err := os.ReadFile(filepath.Join(appDir, "t.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != `{"theme":"","bg":"#121519"}` {
+		t.Fatalf("expected empty theme_name, got %q", got)
+	}
+}
+
+// Intent: antigravity adapter writes an owned sidecar (with no literal
+// {theme_name}) and safely merges only theme keys into ~/.gemini/config/config.json
+// (0600) and app_storage.json (0644), preserving unrelated fields and refusing
+// malformed targets.
 func TestAgentIDEAdaptersAntigravityApplyAndAdverse(t *testing.T) {
 	requireJQ(t)
 	reg := repoAdaptersDir(t)
@@ -182,13 +221,12 @@ func TestAgentIDEAdaptersAntigravityApplyAndAdverse(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Dark apply.
+	// Dark apply without ThemeName.
 	darkColors := writeColorsFile(t, root, "dark", "#14181C", "#E8EEF2", "#5294A3")
 	rep, err := Run(context.Background(), Options{
 		RegistryDir: reg,
 		StateFile:   state,
 		HomeDir:     home,
-		ThemeName:   "nightforge",
 		ColorsFile:  darkColors,
 		Only:        map[string]bool{"antigravity": true},
 	})
@@ -200,6 +238,9 @@ func TestAgentIDEAdaptersAntigravityApplyAndAdverse(t *testing.T) {
 	sidecarBytes, err := os.ReadFile(sidecar)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if strings.Contains(string(sidecarBytes), "{theme_name}") {
+		t.Fatalf("sidecar kept literal {theme_name}: %s", sidecarBytes)
 	}
 	var sc map[string]string
 	if err := json.Unmarshal(sidecarBytes, &sc); err != nil {
@@ -321,7 +362,8 @@ func TestAgentIDEAdaptersAntigravityApplyAndAdverse(t *testing.T) {
 		t.Fatalf("app_storage.json mutated despite invalid config.json: %+v", stAfter)
 	}
 
-	// Absent config.json is skipped without creating a stray file.
+	// Absent config.json retries pending post-apply with unchanged colors.toml
+	// and skips creating a stray config.json.
 	if err := os.Remove(cfgPath); err != nil {
 		t.Fatal(err)
 	}
@@ -329,12 +371,12 @@ func TestAgentIDEAdaptersAntigravityApplyAndAdverse(t *testing.T) {
 		RegistryDir: reg,
 		StateFile:   state,
 		HomeDir:     home,
-		ThemeName:   "absent-cfg",
-		ColorsFile:  writeColorsFile(t, root, "dark", "#101214", "#F0F0F0", "#3399FF"),
+		ThemeName:   "badtest",
+		ColorsFile:  nextColors,
 		Only:        map[string]bool{"antigravity": true},
 	})
 	if err != nil || rep.HasErrors() {
-		t.Fatalf("expected clean apply with absent config.json: err=%v actions=%+v", err, rep.Actions)
+		t.Fatalf("expected pending retry to succeed with absent config.json: err=%v actions=%+v", err, rep.Actions)
 	}
 	if _, err := os.Stat(cfgPath); !os.IsNotExist(err) {
 		t.Fatalf("post-apply unexpectedly created %s", cfgPath)
@@ -342,8 +384,10 @@ func TestAgentIDEAdaptersAntigravityApplyAndAdverse(t *testing.T) {
 }
 
 // Intent: devin adapter installs the generated VS Code color theme extension,
-// updates extensions.json and .obsolete, and sets workbench.colorTheme while
-// keeping JSONC comments and existing settings.
+// retries cleanly when vscode-theme.json appears with unchanged colors.toml,
+// handles JSONC comments containing braces or commented-out keys, updates
+// extensions.json and .obsolete, and sets preferredDark/LightColorTheme when
+// window.autoDetectColorScheme is true without changing that setting.
 func TestAgentIDEAdaptersDevinApplyAndAdverse(t *testing.T) {
 	requireJQ(t)
 	reg := repoAdaptersDir(t)
@@ -362,7 +406,7 @@ func TestAgentIDEAdaptersDevinApplyAndAdverse(t *testing.T) {
 	}
 
 	settingsPath := filepath.Join(userDir, "settings.json")
-	initialSettings := "{\n  // keep this JSONC comment\n  \"window.autoDetectColorScheme\": true,\n}\n"
+	initialSettings := "// leading comment with { brace\n/* block { comment */\n{\n  // \"workbench.colorTheme\": \"CommentedOut\",\n  \"window.autoDetectColorScheme\": true,\n  \"workbench.preferredDarkColorTheme\": \"Devin Dark\",\n}\n"
 	if err := os.WriteFile(settingsPath, []byte(initialSettings), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -376,40 +420,65 @@ func TestAgentIDEAdaptersDevinApplyAndAdverse(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Adverse: missing vscode-theme.json skips extension writes cleanly.
-	colorsMissing := writeColorsFile(t, root, "light", "#EEE8DA", "#263D40", "#795334")
+	// Adverse: missing vscode-theme.json records post_apply_pending without touching settings.json.
+	colorsLight := writeColorsFile(t, root, "light", "#EEE8DA", "#263D40", "#795334")
 	rep, err := Run(context.Background(), Options{
 		RegistryDir: reg,
 		StateFile:   state,
 		HomeDir:     home,
-		ThemeName:   "haven",
-		ColorsFile:  colorsMissing,
+		ColorsFile:  colorsLight,
 		Only:        map[string]bool{"devin": true},
 	})
-	if err != nil || rep.HasErrors() {
-		t.Fatalf("missing vscode-theme.json should skip cleanly: err=%v actions=%+v", err, rep.Actions)
+	if err != nil {
+		t.Fatalf("unexpected runner error: %v", err)
+	}
+	if !rep.HasErrors() {
+		t.Fatalf("expected post-apply error when vscode-theme.json is missing, got %+v", rep.Actions)
 	}
 	gotSettings, _ := os.ReadFile(settingsPath)
 	if string(gotSettings) != initialSettings {
 		t.Fatalf("settings.json altered without vscode-theme.json: %q", gotSettings)
 	}
+	st, err := loadState(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Managed["devin"].PostApplyPending {
+		t.Fatalf("expected PostApplyPending=true in state, got %+v", st.Managed["devin"])
+	}
 
-	// Light vscode-theme.json apply.
+	// Light vscode-theme.json appears while colors.toml stays IDENTICAL: retry must run.
 	lightTheme := `{"name":"Omarchy","type":"light","colors":{"editor.background":"#EEE8DA"}}`
 	if err := os.WriteFile(filepath.Join(omarchyThemeDir, "vscode-theme.json"), []byte(lightTheme), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	colorsLight := writeColorsFile(t, root, "light", "#EDE7D9", "#263D40", "#795334")
 	rep, err = Run(context.Background(), Options{
 		RegistryDir: reg,
 		StateFile:   state,
 		HomeDir:     home,
-		ThemeName:   "haven",
 		ColorsFile:  colorsLight,
 		Only:        map[string]bool{"devin": true},
 	})
 	if err != nil || rep.HasErrors() {
-		t.Fatalf("devin light apply failed: err=%v actions=%+v", err, rep.Actions)
+		t.Fatalf("devin light retry with unchanged colors.toml failed: err=%v actions=%+v", err, rep.Actions)
+	}
+	if !rep.Actions[0].PostApply {
+		t.Fatalf("expected retry action to set PostApply=true, got %+v", rep.Actions[0])
+	}
+	st, err = loadState(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Managed["devin"].PostApplyPending {
+		t.Fatalf("expected PostApplyPending cleared after retry, got %+v", st.Managed["devin"])
+	}
+
+	sidecarBytes, err := os.ReadFile(filepath.Join(home, ".config", "Devin", "omarchy-theme.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(sidecarBytes), "{theme_name}") {
+		t.Fatalf("devin sidecar kept literal {theme_name}: %s", sidecarBytes)
 	}
 
 	pkgBytes, err := os.ReadFile(filepath.Join(extBase, "omarchy-theme", "package.json"))
@@ -459,10 +528,29 @@ func TestAgentIDEAdaptersDevinApplyAndAdverse(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(gotSettings)
-	if !strings.Contains(s, `// keep this JSONC comment`) ||
+	if !strings.Contains(s, `// leading comment with { brace`) ||
+		!strings.Contains(s, `/* block { comment */`) ||
+		!strings.Contains(s, `// "workbench.colorTheme": "CommentedOut"`) ||
 		!strings.Contains(s, `"window.autoDetectColorScheme": true`) ||
-		!strings.Contains(s, `"workbench.colorTheme": "Omarchy"`) {
+		!strings.Contains(s, "\n  \"workbench.colorTheme\": \"Omarchy\",") ||
+		!strings.Contains(s, `"workbench.preferredDarkColorTheme": "Omarchy"`) ||
+		!strings.Contains(s, `"workbench.preferredLightColorTheme": "Omarchy"`) {
 		t.Fatalf("unexpected settings.json: %q", s)
+	}
+
+	// Third run with nothing changed is idempotent and skips post-apply.
+	repUnchanged, err := Run(context.Background(), Options{
+		RegistryDir: reg,
+		StateFile:   state,
+		HomeDir:     home,
+		ColorsFile:  colorsLight,
+		Only:        map[string]bool{"devin": true},
+	})
+	if err != nil || repUnchanged.HasErrors() {
+		t.Fatalf("unchanged run failed: err=%v actions=%+v", err, repUnchanged.Actions)
+	}
+	if repUnchanged.Actions[0].Status != StatusUnchanged || repUnchanged.Actions[0].PostApply {
+		t.Fatalf("expected unchanged without post-apply, got %+v", repUnchanged.Actions[0])
 	}
 
 	// Dark apply updates uiTheme to vs-dark and bumps version.
@@ -498,8 +586,32 @@ func TestAgentIDEAdaptersDevinApplyAndAdverse(t *testing.T) {
 		t.Fatalf("expected vs-dark and updated version, got %+v (prev %s)", pkgDark, pkg.Version)
 	}
 
-	// Adverse: malformed settings.json fails without truncating the file.
-	badSettings := []byte("not-json-at-all")
+	// autoDetectColorScheme=false sets only workbench.colorTheme, not preferred*.
+	manualSettings := "{\n  \"window.autoDetectColorScheme\": false,\n  \"editor.fontSize\": 14\n}\n"
+	if err := os.WriteFile(settingsPath, []byte(manualSettings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err = Run(context.Background(), Options{
+		RegistryDir: reg,
+		StateFile:   state,
+		HomeDir:     home,
+		ThemeName:   "manual-scheme",
+		ColorsFile:  writeColorsFile(t, root, "dark", "#111317", "#E6ECF2", "#5294A3"),
+		Only:        map[string]bool{"devin": true},
+	})
+	if err != nil || rep.HasErrors() {
+		t.Fatalf("devin manual scheme apply failed: err=%v actions=%+v", err, rep.Actions)
+	}
+	gotManual, _ := os.ReadFile(settingsPath)
+	ms := string(gotManual)
+	if !strings.Contains(ms, `"workbench.colorTheme": "Omarchy"`) ||
+		strings.Contains(ms, `"workbench.preferredDarkColorTheme"`) ||
+		strings.Contains(ms, `"workbench.preferredLightColorTheme"`) {
+		t.Fatalf("unexpected manual-scheme settings.json: %q", ms)
+	}
+
+	// Adverse: comment-only / malformed settings.json fails without altering bytes.
+	badSettings := []byte("// { not real json }\n")
 	if err := os.WriteFile(settingsPath, badSettings, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -515,7 +627,7 @@ func TestAgentIDEAdaptersDevinApplyAndAdverse(t *testing.T) {
 		t.Fatalf("unexpected runner error: %v", err)
 	}
 	if !rep.HasErrors() {
-		t.Fatalf("expected post-apply error on malformed settings.json, got %+v", rep.Actions)
+		t.Fatalf("expected post-apply error on comment-only settings.json, got %+v", rep.Actions)
 	}
 	afterBad, _ := os.ReadFile(settingsPath)
 	if string(afterBad) != string(badSettings) {

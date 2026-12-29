@@ -12,8 +12,10 @@ fi
 
 generated_theme="$HOME/.local/state/omarchy/current/theme/vscode-theme.json"
 if [[ ! -f "$generated_theme" ]]; then
-  echo "devin post-apply: skipping (missing $generated_theme)" >&2
-  exit 0
+  # Exit non-zero so theme-adapter marks post_apply_pending and retries on the
+  # next refresh even when base colors.toml values are unchanged.
+  echo "devin post-apply: missing $generated_theme" >&2
+  exit 1
 fi
 
 if ! jq -e 'type == "object"' "$generated_theme" >/dev/null 2>&1; then
@@ -30,6 +32,129 @@ obsolete_file="$ext_base/.obsolete"
 user_dir="$HOME/.config/Devin/User"
 settings_path="$user_dir/settings.json"
 
+# Strip JSONC // and /* */ comments while preserving double-quoted strings and
+# newlines so key checks and brace matching never trigger inside comments.
+jsonc_strip() {
+  awk '
+  BEGIN { in_str=0; esc=0; in_block=0 }
+  {
+    line = $0
+    n = length(line)
+    out = ""
+    i = 1
+    while (i <= n) {
+      c = substr(line, i, 1)
+      nxt = (i < n) ? substr(line, i + 1, 1) : ""
+      if (in_block) {
+        if (c == "*" && nxt == "/") { in_block = 0; i += 2; continue }
+        i++
+        continue
+      }
+      if (in_str) {
+        out = out c
+        if (esc) { esc = 0 }
+        else if (c == "\\") { esc = 1 }
+        else if (c == "\"") { in_str = 0 }
+        i++
+        continue
+      }
+      if (c == "/" && nxt == "/") { break }
+      if (c == "/" && nxt == "*") { in_block = 1; i += 2; continue }
+      if (c == "\"") { in_str = 1 }
+      out = out c
+      i++
+    }
+    print out
+  }' "$1"
+}
+
+jsonc_set_key() {
+  local file="$1"
+  local key="$2"
+  local val="$3"
+  awk -v key="$key" -v val="$val" '
+  BEGIN {
+    raw = ""
+  }
+  {
+    raw = raw $0 "\n"
+  }
+  END {
+    # Remove trailing newline only if input file did not end with one (handled below).
+    n = length(raw)
+    # First pass: locate active key value span or first code opening brace.
+    in_str = 0; esc = 0; in_line = 0; in_block = 0
+    first_brace = 0
+    has_other_key = 0
+    found_val_start = 0
+    found_val_end = 0
+    qkey = "\"" key "\""
+    qlen = length(qkey)
+
+    for (i = 1; i <= n; i++) {
+      c = substr(raw, i, 1)
+      nxt = (i < n) ? substr(raw, i + 1, 1) : ""
+      if (in_line) {
+        if (c == "\n") in_line = 0
+        continue
+      }
+      if (in_block) {
+        if (c == "*" && nxt == "/") { in_block = 0; i++ }
+        continue
+      }
+      if (in_str) {
+        if (esc) { esc = 0 }
+        else if (c == "\\") { esc = 1 }
+        else if (c == "\"") { in_str = 0 }
+        continue
+      }
+      if (c == "/" && nxt == "/") { in_line = 1; i++; continue }
+      if (c == "/" && nxt == "*") { in_block = 1; i++; continue }
+      if (c == "{" && first_brace == 0) { first_brace = i; continue }
+      if (c == "\"") {
+        if (first_brace > 0) has_other_key = 1
+        if (found_val_start == 0 && substr(raw, i, qlen) == qkey) {
+          j = i + qlen
+          while (j <= n && substr(raw, j, 1) ~ /[ \t\r\n]/) j++
+          if (substr(raw, j, 1) == ":") {
+            j++
+            while (j <= n && substr(raw, j, 1) ~ /[ \t\r\n]/) j++
+            if (substr(raw, j, 1) == "\"") {
+              k = j + 1
+              kesc = 0
+              while (k <= n) {
+                kc = substr(raw, k, 1)
+                if (kesc) { kesc = 0 }
+                else if (kc == "\\") { kesc = 1 }
+                else if (kc == "\"") { break }
+                k++
+              }
+              if (k <= n) {
+                found_val_start = j + 1
+                found_val_end = k - 1
+              }
+            }
+          }
+        }
+        in_str = 1
+      }
+    }
+
+    if (found_val_start > 0) {
+      printf "%s%s%s", substr(raw, 1, found_val_start - 1), val, substr(raw, found_val_end + 1)
+    } else if (first_brace > 0) {
+      if (has_other_key) {
+        insert = "\n  \"" key "\": \"" val "\","
+      } else {
+        insert = "\n  \"" key "\": \"" val "\"\n"
+      }
+      printf "%s%s%s", substr(raw, 1, first_brace), insert, substr(raw, first_brace + 1)
+    } else {
+      exit 1
+    }
+  }' "$file"
+}
+
 # Validate existing files before mutating anything.
 if [[ -f "$extensions_file" ]]; then
   if ! jq -e 'type == "array"' "$extensions_file" >/dev/null 2>&1; then
@@ -45,7 +170,8 @@ if [[ -f "$obsolete_file" ]]; then
 fi
 if [[ -f "$settings_path" ]]; then
   resolved_settings="$(readlink -f "$settings_path")"
-  if ! grep -q '{' "$resolved_settings" || ! grep -q '}' "$resolved_settings"; then
+  stripped_settings="$(jsonc_strip "$resolved_settings")"
+  if [[ "$stripped_settings" != *"{"* || "$stripped_settings" != *"}"* ]]; then
     echo "devin post-apply: malformed settings file $settings_path" >&2
     exit 1
   fi
@@ -193,21 +319,32 @@ if [[ -d "$user_dir" ]]; then
     resolved_settings="$(readlink -f "$settings_path")"
     s_dir="$(dirname "$resolved_settings")"
     s_perm="$(stat -c '%a' "$resolved_settings" 2>/dev/null || printf '644')"
-    s_tmp="$(mktemp "$s_dir/.omarchy-settings.XXXXXX")"
-    if grep -q '"workbench\.colorTheme"' "$resolved_settings"; then
-      sed -E '/^[[:space:]]*\/\//! s|("workbench\.colorTheme"[[:space:]]*:[[:space:]]*")[^"]*(")|\1Omarchy\2|' \
-        "$resolved_settings" >"$s_tmp"
-    elif jq -e 'type == "object" and length == 0' "$resolved_settings" >/dev/null 2>&1; then
-      printf '{\n  "workbench.colorTheme": "Omarchy"\n}\n' >"$s_tmp"
-    else
-      sed -E '0,/\{/{s/\{/\{\n  "workbench.colorTheme": "Omarchy",/}' \
-        "$resolved_settings" >"$s_tmp"
+    s_work="$(mktemp "$s_dir/.omarchy-settings.work.XXXXXX")"
+    s_next="$(mktemp "$s_dir/.omarchy-settings.next.XXXXXX")"
+    cp "$resolved_settings" "$s_work"
+
+    keys=("workbench.colorTheme")
+    # When autoDetectColorScheme is enabled, Devin Desktop reads preferredDarkColorTheme
+    # / preferredLightColorTheme instead of workbench.colorTheme, so keep both on Omarchy
+    # without altering the user's autoDetectColorScheme preference.
+    if grep -Eq '"window\.autoDetectColorScheme"[[:space:]]*:[[:space:]]*true([[:space:],}]|$)' <<<"$stripped_settings"; then
+      keys+=("workbench.preferredDarkColorTheme" "workbench.preferredLightColorTheme")
     fi
-    chmod "$s_perm" "$s_tmp"
-    if cmp -s "$resolved_settings" "$s_tmp"; then
-      rm -f "$s_tmp"
+
+    for key in "${keys[@]}"; do
+      if ! jsonc_set_key "$s_work" "$key" "Omarchy" >"$s_next"; then
+        rm -f "$s_work" "$s_next"
+        echo "devin post-apply: failed to update $key in $settings_path" >&2
+        exit 1
+      fi
+      mv "$s_next" "$s_work"
+    done
+
+    chmod "$s_perm" "$s_work"
+    if cmp -s "$resolved_settings" "$s_work"; then
+      rm -f "$s_work"
     else
-      mv "$s_tmp" "$resolved_settings"
+      mv "$s_work" "$resolved_settings"
     fi
   fi
 fi
