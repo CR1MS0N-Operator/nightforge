@@ -1,28 +1,31 @@
 # === Ghostty Configuration - NightForge ===
-# Matugen-themed (auto-synced via matugen-sync.sh)
+# Aether-themed (system-wide via Omarchy)
 # Font: JetBrainsMono Nerd Font Mono
 
 # === Font ===
-font-size = 16
-font-family = "JetBrainsMono Nerd Font Mono"
+font-family = OpenMono Nerd
+font-feature = cv01
+font-feature = cv04
+# No ligatures:
+# font-feature = -calt
 
 # === Window ===
 window-decoration = false
 window-padding-x = 12
 window-padding-y = 12
-background-opacity = 0.95
-background-blur-radius = 20
+background-opacity = 0.45
+background-blur-radius = 0
 
 # === Cursor ===
 cursor-style = block
 cursor-style-blink = false
 
-# === Scrollback (tmux handles real scrollback) ===
-scrollback-limit = 10000
+# === Scrollback (tmux/herdr handles real scrollback) ===
+scrollback-limit = 100000
 
 # === Behavior ===
 mouse-hide-while-typing = true
-copy-on-select = false
+copy-on-select = true
 confirm-close-surface = false
 gtk-single-instance = true
 
@@ -41,22 +44,16 @@ keybind = ctrl+minus=decrease_font_size:1
 keybind = ctrl+zero=reset_font_size
 keybind = shift+enter=text:\n
 
-# === Splits (use sparingly — tmux handles panes) ===
+# === Splits (use sparingly — herdr handles panes) ===
 unfocused-split-opacity = 0.7
 unfocused-split-fill = #0D0F1A
 
 # === Tab bar ===
 gtk-titlebar = false
 
-# === Fragment Shader ===
-fragment-shader = "$HOME/.config/ghostty/shaders/space.glsl"
+# === System-wide theme (Aether/Omarchy) ===
+config-file = ?"~/.local/state/omarchy/current/theme/ghostty.conf"
 
-# === Theme (Matugen auto-generated) ===
-# Colors are synced by ~/.local/bin/matugen-sync.sh
-# Manual override (commented out by default):
-# theme = dankcolors
-
-# === MATUGEN COLORS (auto-injected by matugen-sync.sh) ===
-# background = <surface>
-# foreground = <onSurface>
-# cursor-color = <primary>
+# === Performance ===
+mouse-scroll-multiplier = 0.95
+async-backend = epoll
