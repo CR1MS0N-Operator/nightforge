@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "template": "omarchy.conf.tpl",
+  "destination": "~/.config/imv/omarchy.conf",
+  "app_config_dir": "~/.config/imv"
+}
