@@ -26,12 +26,20 @@ Authority: decision #289 and `~/Documents/ai-lab-vault/AGENTS.md` § "Language p
 
 ## Agent Architecture (current)
 
-| Role | Scope |
-|------|-------|
-| **Hermes** | Primary orchestrator — planning, proposals, decisions, coordination |
-| **pi** | Brain — planning, proposals, decisions, roadmap |
-| **OMP** | Executor — implements approved plans, code, docs, verification |
-| **zero** | Offsec / cron — quick fixes, scheduled maintenance tasks |
+Active harness stack (`ai-lab-vault` #410/#415; Hermes, Devin, and Droid are retired):
+**OMP**, **DSH**, **Antigravity**, **Infinitary**, and **Pi**.
+
+Local-model policy (`SCR-1388`):
+
+- **Workshop vs. eval/training:** OMP is the local-model workshop and agentic
+  harness for Qwen4 plus free and CPU-only small, decision, audio, and video
+  models. Evaluation and training stay in `inference-optimisation`, separate
+  from that workshop.
+- **Bounded LFM3:** Infinitary and cloud harnesses may call LFM3 only for
+  bounded tasks with clear checks and cloud fallback, not for arbitrary tasks.
+- **Concurrency & thermals:** Keep local runs within Qwen4 concurrency limits
+  (single-slot, `parallel = 1`) and the **91 °C pause, below-80 °C restart**
+  thermal rule.
 
 The served harness API has **no** `GET /api/v1/routes` endpoint. Do not
 hardcode model claims in docs; treat routing claims as unverified until a
