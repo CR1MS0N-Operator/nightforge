@@ -101,7 +101,7 @@ graph TB
 
     subgraph Runtime["Live Omarchy session"]
         BOOT["Omarchy bootstrap + defaults"]
-        NF["NightForge overrides<br/>monitors/input/bindings/looknfeel/windowrules/autostart"]
+        NF["NightForge overrides<br/>monitors/input/bindings/looknfeel/windows/autostart"]
         SHELL["Omarchy shell, bar, menus,<br/>screenshot/capture tools"]
         THEME["Omarchy theme generation"]
     end
@@ -126,12 +126,13 @@ Important files:
 
 - `dotfiles/hypr/.config/hypr/hyprland.lua` loads Omarchy's bootstrap and
   defaults, then NightForge's `monitors`, `input`, `bindings`, `looknfeel`,
-  `windowrules`, and `autostart` modules.
+  `windows`, and `autostart` modules.
 - `dotfiles/hypr/.config/hypr/bindings.lua` adds a small operator-specific
   layer for browser launch, container inspection, and wallpaper rotation. Per
   the documentation OPSEC policy, the exact bindings are not duplicated here.
-- `dotfiles/hypr/.config/hypr/windowrules.lua` adds generic settings-dialog
-  floating plus workspace assignments for browser, Obsidian, and Steam.
+- `dotfiles/hypr/.config/hypr/windows.lua` adds dialog floating, per-app
+  opacity fades (including Infinitary at 0.92), and opaque pins for security
+  windows; workspace assignment is machine-local and not in this file.
 - `dotfiles/omarchy-user/.config/omarchy/themes/nightforge/colors.toml` keeps
   the crimson NightForge identity inside Omarchy's theme system.
 - `dotfiles/omarchy-user/.config/omarchy/extensions/omarchy-menu.jsonc` adds
