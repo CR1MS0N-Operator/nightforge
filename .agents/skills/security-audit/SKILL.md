@@ -108,10 +108,13 @@ audit-review assemble --kit ~/security-audit/runs/review-<run-id>
 local-agent-audit --archive-reviewer ~/security-audit/runs/review-<run-id>/reviewer-report-local-smol-s0.md
 ```
 
-- `label` reads the endpoint from `SECURITY_AUDIT_LLM_URL` (default the local
-  lane, `http://127.0.0.1:12434/v1`), the key from `SECURITY_AUDIT_LLM_KEY_FILE`,
-  refuses a non-loopback endpoint unless `--allow-remote` is given (and then
-  only over https), and never follows a redirect.
+- `label` reads the endpoint from `SECURITY_AUDIT_LLM_URL` (default the direct
+  local lane, `http://127.0.0.1:12434/v1`, rather than `agent-lake-proxy` on
+  `:12435/v1` so audit evidence naming credential locations is not persisted to
+  the Agent Lake trace store; override `SECURITY_AUDIT_LLM_URL` to opt in), the
+  key from `SECURITY_AUDIT_LLM_KEY_FILE`, refuses a non-loopback endpoint unless
+  `--allow-remote` is given (and then only over https), and never follows a
+  redirect.
 - `hint:` lines are computed in Go and name the label: a credential match in a
   test, fixture or repo documentation path is UNVERIFIED, because the evidence
   never shows the value. A path alone never makes a match CLEAN.
