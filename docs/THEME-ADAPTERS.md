@@ -168,3 +168,71 @@ in:
   `~/.config/gtk-{3,4}.0/gtk.css`; leave existing rules (such as Nautilus
   overrides) intact. Some third-party themes include an optional static
   `gtk.css`, which Omarchy does not load automatically.
+
+## Agents & IDEs Adapters (`antigravity`, `devin`)
+
+Opt-in adapter folders live under
+`dotfiles/omarchy-user/.config/nightforge/theme-adapters/`:
+
+| Folder | App architecture | Managed sidecar | `post-apply.sh` target |
+| --- | --- | --- | --- |
+| `antigravity` | Standalone Electron app (not a VS Code fork) | `~/.config/Antigravity/omarchy-theme.json` | Merges `userSettings.themeMode` and `customThemeSeedsDark`/`customThemeSeedsLight` in `~/.gemini/config/config.json` (preserving mode `0600` and all other keys) plus `hubSurfaceBackgroundColor` in `~/.config/Antigravity/app_storage.json` |
+| `devin` | VS Code/Electron fork (`dataFolderName: ".devin"`) | `~/.config/Devin/omarchy-theme.json` | Installs `local.omarchy-theme` into `~/.devin/extensions/omarchy-theme/`, updates `~/.devin/extensions/extensions.json`, clears stale `.obsolete` entries, and sets `"workbench.colorTheme": "Omarchy"` in `~/.config/Devin/User/settings.json` (preserving JSONC comments) |
+
+Both adapters keep coverage configurable with `--only` and `--skip`, require
+`jq`, validate existing target files before writing, and skip absent target
+files without creating stray config directories. Running applications may need a
+restart to pick up newly merged settings.
+
+Preview without touching disk:
+
+```bash
+theme-adapter --only antigravity,devin --dry-run --format json
+```
+
+To enable locally, copy the desired folder(s) into
+`~/.config/nightforge/theme-adapters/` (or pass
+`--registry dotfiles/omarchy-user/.config/nightforge/theme-adapters` for dry-runs),
+then run `omarchy-theme-refresh`. Setting `"enabled": false` or removing the
+folder stops future syncing and removes only the `theme-adapter`-owned sidecar
+(`omarchy-theme.json`); previously merged keys in `config.json`,
+`app_storage.json`, `extensions.json`, and `User/settings.json` stay untouched.
+
+### Non-Overlap with `50-infinitary-sync`
+
+The two `theme-set.d` hooks are completely disjoint:
+
+- `50-infinitary-sync` runs `~/.local/bin/infinitary-theme-sync` and logs to
+  `~/.local/state/nightforge/infinitary-theme-sync.log`. It only updates the
+  Infinitary desktop app theme and references zero paths under
+  `~/.config/Antigravity`, `~/.gemini`, `~/.config/Devin`, or `~/.devin`.
+- `60-theme-adapters` runs `~/.local/bin/theme-adapter` and logs to
+  `~/.local/state/nightforge/theme-adapter.log`. The `antigravity` and `devin`
+  adapter folders touch zero Infinitary config files and zero Aether
+  `custom/infinitary` files.
+
+### Upstream PR Path
+
+- **Devin (`omarchy-theme-set-vscode`):** `devin-desktop` (`1.149.1` VS Code
+  base, `dataFolderName: ".devin"`) is a genuine VS Code fork missed by
+  `/usr/bin/omarchy-theme-set-vscode`, which currently handles `code`,
+  `code-insiders`, `codium`, and `/usr/bin/cursor`. Upstream PR target:
+  `https://github.com/omacom/omarchy` — add:
+
+  ```bash
+  if ! omarchy-toggle-enabled skip-devin-theme-changes; then
+    set_theme "devin-desktop" "$HOME/.config/Devin/User/settings.json" "$HOME/.devin/extensions"
+  fi
+  ```
+
+  Once merged and shipped in Omarchy, disable or remove the local `devin`
+  adapter folder.
+- **Antigravity (separate retint script, not `omarchy-theme-set-vscode`):**
+  Current Antigravity Desktop (`2.43.1-1`) is a standalone Electron app with no
+  `~/.config/Antigravity/User/settings.json` or `~/.antigravity/extensions/`.
+  Its upstream Omarchy path is a dedicated `omarchy-theme-set-antigravity`
+  retint script in `https://github.com/omacom/omarchy` that updates
+  `userSettings.themeMode` / `customThemeSeeds{Dark,Light}` in
+  `~/.gemini/config/config.json` (mode `0600`) and
+  `hubSurfaceBackgroundColor` in `~/.config/Antigravity/app_storage.json` — or
+  native file-based custom theme support in Antigravity itself.
