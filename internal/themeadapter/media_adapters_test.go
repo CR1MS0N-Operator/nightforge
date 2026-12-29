@@ -117,12 +117,13 @@ func TestMediaAdaptersApplyFilterAndSkipAbsent(t *testing.T) {
 		t.Fatalf("filtered adapters = %v, want [cava satty]", gotFiltered)
 	}
 
-	// Real apply writes all 4 files atomically with substituted colors and leaves user files untouched.
+	// Real apply without --theme writes all 4 files atomically with no unresolved
+	// placeholders (including {theme_name}) and leaves existing user files untouched.
 	applyRep, err := Run(context.Background(), Options{
 		RegistryDir: regDir,
 		StateFile:   stateFile,
 		HomeDir:     home,
-		ThemeName:   "gilded",
+		ThemeName:   "",
 		ColorCmd:    "",
 		ColorsFile:  colorsFile,
 		Only:        map[string]bool{"cava": true, "satty": true, "mpv": true, "imv": true},
@@ -203,7 +204,7 @@ func TestMediaAdaptersApplyFilterAndSkipAbsent(t *testing.T) {
 		RegistryDir: regDir,
 		StateFile:   stateFile,
 		HomeDir:     home,
-		ThemeName:   "gilded",
+		ThemeName:   "",
 		ColorCmd:    "",
 		ColorsFile:  colorsFile,
 		Only:        map[string]bool{"cava": true, "satty": true, "mpv": true, "imv": true},

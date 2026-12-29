@@ -12,7 +12,7 @@ intentionally rejects during containment checks.
 | Adapter | Destination | App Opt-In |
 | --- | --- | --- |
 | `cava` | `~/.config/cava/themes/omarchy` | Set `theme = 'omarchy'` under `[color]` in `~/.config/cava/config`. `post-apply.sh` sends `SIGUSR2` to running `cava` processes. |
-| `satty` | `~/.config/satty/omarchy.css` | Add `@import url("omarchy.css");` at the top of `~/.config/satty/overrides.css`. Separate file preserves existing unmanaged `overrides.css`. |
+| `satty` | `~/.config/satty/omarchy.css` | Add `@import url("omarchy.css");` to `~/.config/satty/overrides.css` and remove or comment out its duplicate hardcoded `.toolbar`, `.toolbutton`, and `.toolbutton:checked`/`.toolbutton:hover` blocks (equal specificity later in the file overrides the import). Separate file preserves existing unmanaged `overrides.css`. |
 | `mpv` | `~/.config/mpv/omarchy.conf` | Add `include=~~/omarchy.conf` to `~/.config/mpv/mpv.conf`. |
 | `imv` | `~/.config/imv/omarchy.conf` | Copy/merge the `[options]` block into `~/.config/imv/config` (`imv` has no `include` directive and expects 6-digit hex without `#`). Separate file preserves existing `[binds]`. |
 
