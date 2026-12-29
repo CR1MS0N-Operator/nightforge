@@ -128,3 +128,41 @@ Optional environment overrides accepted by the hook:
 - Runs adapters in sorted folder order; a failing `post-apply.sh` is reported
   without stopping remaining adapters.
 - Refuses to overwrite unmanaged existing files unless `--replace-existing` is set.
+
+## Zen Browser Opt-In Adapter
+
+The Zen Browser adapter template lives at
+`dotfiles/theme-adapters/.config/nightforge/theme-adapters/zen/` (outside
+`dotfiles/omarchy-user/` so regular files are copied instead of stow
+`--no-folding` leaf symlinks, which `resolveContainedFile` intentionally
+rejects).
+
+It ships with `"enabled": false` and a `PROFILE_DIR` placeholder so no local
+profile identifier is committed and no browser profile is modified until opted
+in:
+
+1. Copy the folder into `~/.config/nightforge/theme-adapters/zen/`.
+2. Replace `PROFILE_DIR` in `config.json` with the active profile directory
+   from `~/.config/zen/profiles.ini` and set `"enabled": true`.
+3. Enable `toolkit.legacyUserProfileCustomizations.stylesheets` in
+   `about:config` or the profile's `user.js`, then restart Zen Browser.
+   Existing `zen-themes.css` (Zen Mods) is never modified.
+4. Preview with `theme-adapter --only zen --dry-run --format json`.
+
+## Browser Policy and GTK Notes
+
+- **Managed browser policy lag:** `wallpaper-reel.service` runs with
+  `NoNewPrivileges=yes`. When its `wallpaper-reel-changed.d/10-theme-sync` hook
+  runs `omarchy theme set`, `sudo` inside `omarchy-theme-set-browser-policy`
+  (and `omarchy-theme-set-splash-colors`) cannot elevate to root, so
+  `/etc/{brave,chromium}/policies/managed/color.json` stay at their previous
+  value until `omarchy-theme-refresh` runs outside that service's
+  `NoNewPrivileges` cgroup. The passwordless sudoers rule itself
+  (`/etc/sudoers.d/omarchy-theme-browser`) permits the six-hex-digit policy
+  update normally.
+- **GTK `gtk.css` import:** Omarchy does not ship a `gtk.css.tpl` template or
+  generate a `gtk.css` inside `~/.local/state/omarchy/current/theme/`. Do not
+  add an `@import` targeting a nonexistent Omarchy `gtk.css` to
+  `~/.config/gtk-{3,4}.0/gtk.css`; leave existing rules (such as Nautilus
+  overrides) intact. Some third-party themes include an optional static
+  `gtk.css`, which Omarchy does not load automatically.

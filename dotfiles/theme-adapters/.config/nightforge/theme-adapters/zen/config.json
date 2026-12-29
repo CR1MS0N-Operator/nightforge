@@ -1,0 +1,6 @@
+{
+  "enabled": false,
+  "template": "userChrome.css.tpl",
+  "destination": "~/.config/zen/PROFILE_DIR/chrome/userChrome.css",
+  "app_config_dir": "~/.config/zen/PROFILE_DIR/chrome"
+}
