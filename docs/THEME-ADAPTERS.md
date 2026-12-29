@@ -144,10 +144,12 @@ in:
 1. Copy the folder into `~/.config/nightforge/theme-adapters/zen/`.
 2. Replace `PROFILE_DIR` in `config.json` with the active profile directory
    from `~/.config/zen/profiles.ini` and set `"enabled": true`.
-3. Enable `toolkit.legacyUserProfileCustomizations.stylesheets` in
-   `about:config` or the profile's `user.js`, then restart Zen Browser.
-   Existing `zen-themes.css` (Zen Mods) is never modified.
-4. Preview with `theme-adapter --only zen --dry-run --format json`.
+3. Preview with `theme-adapter --only zen --dry-run --format json`.
+4. Run `omarchy-theme-refresh` (or `theme-adapter --only zen`) to generate
+   `userChrome.css`. Existing `zen-themes.css` (Zen Mods) is never modified.
+5. Enable `toolkit.legacyUserProfileCustomizations.stylesheets` in
+   `about:config` or the profile's `user.js`, then restart Zen Browser so it
+   loads `userChrome.css`.
 
 ## Browser Policy and GTK Notes
 
