@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "template": "omarchy-theme.json.tpl",
+  "destination": "~/.config/Devin/omarchy-theme.json",
+  "app_config_dir": "~/.config/Devin",
+  "post_apply": "post-apply.sh"
+}

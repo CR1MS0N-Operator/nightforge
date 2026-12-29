@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "template": "omarchy-theme.json.tpl",
+  "destination": "~/.config/Antigravity/omarchy-theme.json",
+  "app_config_dir": "~/.config/Antigravity",
+  "post_apply": "post-apply.sh"
+}
