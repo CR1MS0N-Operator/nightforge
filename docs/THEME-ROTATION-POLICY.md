@@ -15,8 +15,14 @@ re-syncing Infinitary through `~/.config/omarchy/hooks/theme-set.d/`
 
 ## How Both Modes Work
 
-`10-theme-sync` sources `~/.config/omarchy/wallpaper-reel-theme-sync.env` (or
-`$REEL_THEME_SYNC_CONFIG`) on every event and has no dedicated hold flag. It
+`10-theme-sync` (versioned at
+`dotfiles/omarchy-user/.config/omarchy/hooks/wallpaper-reel-changed.d/10-theme-sync`)
+sources `~/.config/omarchy/wallpaper-reel-theme-sync.env` (or
+`$REEL_THEME_SYNC_CONFIG`) on every event and has no dedicated hold flag. When
+invoked under `NoNewPrivileges=yes` (such as from `wallpaper-reel.service`), it
+detaches `omarchy theme set` through a transient `systemd-run --user` service
+so Omarchy's passwordless browser-policy and boot-splash retints run with
+`NoNewPrivs=0` without weakening `wallpaper-reel.service`. It
 checks `REEL_THEME_SYNC_OUTPUT` before inspecting the media path, acquiring
 locks, extracting video frames, calling `aether --generate`, or running
 `omarchy theme set`:
