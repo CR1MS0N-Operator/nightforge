@@ -2,11 +2,6 @@
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 
--- Load config modules (options, keymaps, autocmds)
-require("config.options")
-require("config.keymaps")
-require("config.autocmds")
-
 -- Bootstrap lazy.nvim
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not vim.loop.fs_stat(lazypath) then
@@ -18,7 +13,11 @@ if not vim.loop.fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 
-require("lazy").setup("plugins", {
+require("lazy").setup({
+  spec = {
+    { "LazyVim/LazyVim", import = "lazyvim.plugins" },
+    { import = "plugins" },
+  },
   rocks = { enabled = false },
 })
 
@@ -29,4 +28,3 @@ vim.lsp.config('lua_ls', {
 })
 
 vim.lsp.enable({ 'pyright', 'bashls', 'lua_ls' })
-require("matugen-theme")

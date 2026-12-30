@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -47,6 +48,17 @@ func (e *Env) run(timeout time.Duration, stderr bool, name string, args ...strin
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	c := exec.CommandContext(ctx, name, args...)
+	// Scanner commands may be shell wrappers or spawn helper children. Kill the
+	// whole process group on timeout; otherwise a child inheriting stdout can
+	// keep the pipe open and make CombinedOutput wait long after the scanner
+	// itself was killed.
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	c.Cancel = func() error {
+		if c.Process == nil {
+			return nil
+		}
+		return syscall.Kill(-c.Process.Pid, syscall.SIGKILL)
+	}
 	c.Env = append(os.Environ(), "LC_ALL=C", "NO_COLOR=1")
 	var b []byte
 	if stderr {

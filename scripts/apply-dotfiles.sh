@@ -1,6 +1,6 @@
 #!/bin/bash
 # apply-dotfiles.sh - canonical NightForge dotfile deployment
-# Usage: scripts/apply-dotfiles.sh [--dry-run] [--uninstall]
+# Usage: scripts/apply-dotfiles.sh [--dry-run] [--check] [--uninstall]
 
 set -euo pipefail
 
@@ -12,9 +12,10 @@ ACTION="stow"
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN="-n" ;;
+        --check) ACTION="check" ;;
         --uninstall) ACTION="unstow" ;;
         -h|--help)
-            echo "Usage: $0 [--dry-run] [--uninstall]"
+            echo "Usage: $0 [--dry-run] [--check] [--uninstall]"
             exit 0
             ;;
         *)
@@ -30,28 +31,22 @@ PACKAGES=(
     "btop"
     "fish"
     "fontconfig"
-    "fuzzel"
     "ghostty"
     "gtk-3.0"
     "gtk-4.0"
-    "gtklock"
     "hypr"
     "kitty"
-    "mako"
     "nvim"
     "omarchy-user"
     "opencode"
     "operator-terminal"
     "qt6ct"
-    "rofi"
-    "satty"
     "scripts"
     "ssh-agent"
     "starship"
-    "swaylock"
-    "swayosd"
     "systemd"
     "tmux"
+    "tern"
     "zsh"
 )
 
@@ -83,15 +78,6 @@ reclaim_collisions() {
         target="$HOME/$rel"
         # Skip symlinks (stow owns and rewrites them) and anything absent.
         [[ -e "$target" && ! -L "$target" ]] || continue
-        # Skip content stow already owns through a symlinked parent directory
-        # (a tree-folded deployment): the path then resolves inside this
-        # checkout, so the "collision" is our own file — backing it up would
-        # move it out of the repo. Restow rebuilds the structure on its own.
-        local resolved
-        resolved="$(readlink -f "$target")"
-        case "$resolved" in
-            "$DOTFILES_DIR"/*) continue ;;
-        esac
         # Skip directories: stow shares real dirs with other packages.
         [[ -d "$target" ]] && continue
         if [[ -n "$DRY_RUN" ]]; then
@@ -99,39 +85,53 @@ reclaim_collisions() {
         else
             mkdir -p "$backup_dir/$(dirname "$rel")"
             mv "$target" "$backup_dir/$rel"
-            echo "$target" >> "$backup_dir/MANIFEST"
             echo "[!] Backed up replaced config: $target -> $backup_dir/$rel"
         fi
     done < <(find "$pkg" -type f -print0)
 }
 
-# Restore the files deployment displaced, after unstowing. Newest backup
-# first, one restore per path, and only where the path is still vacant —
-# anything the operator or Omarchy has since written stays put.
-restore_originals() {
-    [[ -d "$BACKUP_ROOT" ]] || return 0
-    local dir manifest target stored
-    local -A restored=()
-    while IFS= read -r dir; do
-        manifest="$BACKUP_ROOT/$dir/MANIFEST"
-        [[ -f "$manifest" ]] || continue
-        while IFS= read -r target; do
-            [[ -n "$target" ]] || continue
-            [[ -z "${restored[$target]:-}" ]] || continue
-            stored="$BACKUP_ROOT/$dir/${target#"$HOME"/}"
-            if [[ ! -e "$target" && -f "$stored" ]]; then
-                if [[ -n "$DRY_RUN" ]]; then
-                    echo "[dry-run] would restore original: $target"
+check_drift() {
+    local ok=0 unlinked=0 missing=0 drift=0
+    local pkg src rel target resolved_src resolved_tgt
+    cd "$DOTFILES_DIR"
+    for pkg in "${PACKAGES[@]}"; do
+        [[ -d "$pkg" ]] || continue
+        while IFS= read -r -d '' src; do
+            rel="${src#$pkg/}"
+            target="$HOME/$rel"
+            resolved_src="$(readlink -f "$DOTFILES_DIR/$src")"
+            if [[ -L "$target" ]]; then
+                resolved_tgt="$(readlink -f "$target" 2>/dev/null || true)"
+                if [[ "$resolved_tgt" == "$resolved_src" ]]; then
+                    ok=$((ok + 1))
                 else
-                    mkdir -p "$(dirname "$target")"
-                    mv "$stored" "$target"
-                    echo "[+] Restored original: $target"
+                    echo "[DRIFT]    $target (symlink -> $resolved_tgt, expected $resolved_src)"
+                    drift=$((drift + 1))
                 fi
-                restored[$target]=1
+            elif [[ ! -e "$target" ]]; then
+                echo "[MISSING]  $target (package: $pkg)"
+                missing=$((missing + 1))
+            elif cmp -s "$resolved_src" "$target"; then
+                echo "[UNLINKED] $target (identical regular file; package: $pkg)"
+                unlinked=$((unlinked + 1))
+            else
+                echo "[DRIFT]    $target (differs from $pkg/$rel)"
+                drift=$((drift + 1))
             fi
-        done < "$manifest"
-    done < <(ls -1 "$BACKUP_ROOT" 2>/dev/null | sort -r)
+        done < <(find "$pkg" -type f -print0)
+    done
+    echo ""
+    echo "Summary: stowed=$ok unlinked_identical=$unlinked missing=$missing drift=$drift"
+    if [[ $drift -gt 0 || $missing -gt 0 ]]; then
+        return 1
+    fi
+    return 0
 }
+
+if [[ "$ACTION" == "check" ]]; then
+    check_drift
+    exit $?
+fi
 
 cd "$DOTFILES_DIR"
 for pkg in "${PACKAGES[@]}"; do
@@ -147,9 +147,5 @@ for pkg in "${PACKAGES[@]}"; do
         stow -v -R --no-folding $DRY_RUN -t "$HOME" "$pkg"
     fi
 done
-
-if [[ "$ACTION" == "unstow" ]]; then
-    restore_originals
-fi
 
 echo "[+] Dotfiles $ACTION complete."

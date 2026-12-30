@@ -19,10 +19,9 @@ type Endpoint struct {
 	URL  string `json:"url"`
 }
 
-// DefaultEndpoints are the NightForge loopback services (docs/SECURITY.md,
-// 10-layer-stack/README.md). Override with --probe.
+// DefaultEndpoints are the optional local loopback services checked by auditctl.
+// Override with --probe.
 var DefaultEndpoints = []Endpoint{
-	{"tether-harness", "http://127.0.0.1:9191/api/v1/health"},
 	{"langfuse", "http://127.0.0.1:50598/"},
 	{"prometheus", "http://127.0.0.1:31745/"},
 	{"grafana", "http://127.0.0.1:31746/"},
@@ -45,6 +44,7 @@ func systemChecks() []Check {
 		{"sys.firmware", "Firmware (fwupd) state", "system", "", checkFirmware},
 		{"sys.kernel-cmdline", "Kernel command line hardening", "system", "", checkKernelCmdline},
 		{"sys.sysctl", "Kernel sysctl hardening", "system", "", checkSysctl},
+		{"sys.host-profile", "Declarative NightForge Host Profile drift (system/profile.json)", "system", "", checkHostProfile},
 		{"sys.security-tooling", "Host security tooling (AppArmor, auditd, ...)", "system", "", checkSecurityTooling},
 		{"sys.package-updates", "Pending package and vulnerability updates", "system", "", checkPackageUpdates},
 	}
@@ -63,6 +63,7 @@ var secretPaths = []struct {
 	{".docker/config.json", 0o600}, {".config/gh/hosts.yml", 0o600},
 	{".git-credentials", 0o600}, {".npmrc", 0o600}, {".pypirc", 0o600},
 	{".cargo/credentials.toml", 0o600}, {".config/rclone/rclone.conf", 0o600},
+	{".config/tether/dashboard-token", 0o600},
 	{".kube/config", 0o600}, {".config/bws/config", 0o600},
 	{".config/op/config", 0o600}, {".gnupg", 0o700}, {".ssh", 0o700},
 	{".password-store", 0o700}, {".local/share/keyrings", 0o700},
@@ -600,10 +601,29 @@ func checkLoopbackServices(e *Env, r *Result) {
 				fmt.Sprintf("Access-Control-Allow-Origin: %s for Origin https://evil.example", acao),
 				"allowlist only the local origins the UI uses")
 		}
-		if resp.StatusCode == http.StatusOK && ep.Name != "tether-harness" && ep.Name != "node-exporter" {
+		authReq, err := http.NewRequest(http.MethodGet, ep.URL, nil)
+		if err != nil {
+			continue
+		}
+		authResp, err := client.Do(authReq)
+		if err != nil {
+			r.evidence("%s no-origin auth probe unreachable after CORS probe (%s)", ep.Name, ep.URL)
+			r.add(SevLow, "Loopback service authentication probe failed", ep.Name,
+				fmt.Sprintf("GET %s without Origin failed after the CORS probe succeeded: %v", ep.URL, err),
+				"re-run the audit when the local service is stable; do not treat partial evidence as authenticated")
+			continue
+		}
+		r.evidence("%s no-origin %s -> %d", ep.Name, ep.URL, authResp.StatusCode)
+		authResp.Body.Close()
+		if authResp.StatusCode == http.StatusOK {
 			r.add(SevLow, "Loopback service answers unauthenticated requests", ep.Name,
 				fmt.Sprintf("GET %s returned 200 without credentials", ep.URL),
-				"require auth on the service, or accept it as loopback-only exposure and document it")
+				"require authentication, or prevent other host users from reaching the service")
+		}
+		if authResp.StatusCode >= http.StatusInternalServerError {
+			r.add(SevLow, "Loopback service authentication probe is inconclusive", ep.Name,
+				fmt.Sprintf("GET %s returned %d without credentials", ep.URL, authResp.StatusCode),
+				"restore the service and re-run the audit; do not treat a server error as proof of authentication")
 		}
 	}
 	if reached == 0 {

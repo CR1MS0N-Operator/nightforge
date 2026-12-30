@@ -1,8 +1,8 @@
 # ADR 0003: Treat harnessd/TETHER as supporting legacy, not a headline project
 
-- Status: Accepted
+- Status: Superseded by [ADR 0008](0008-retire-tether-and-harnessd.md)
 - Date: 2026-12-06
-- Implementation evidence: [cmd/harnessd](../../cmd/harnessd/), [internal/api](../../internal/api/), [scripts/harness](../../scripts/harness/), [docs/REFERENCE.md](../REFERENCE.md)
+- Implementation evidence (retired per ADR 0008): `cmd/harnessd/`, `internal/api/`, `scripts/harness/`, [docs/REFERENCE.md](../REFERENCE.md)
 
 ## Context
 
@@ -47,9 +47,11 @@ Negative / cost:
 
 ## Evidence and notes
 
-- The actual route list is in `internal/api/routes.go` and mirrored in
-  [docs/REFERENCE.md](../REFERENCE.md#api).
-- The architectural boundary is stated in
-  [ARCHITECTURE.md](../../ARCHITECTURE.md#4-supporting-component-harnessdtether-dashboard).
-- The dashboard is loopback-only by default and has no `/metrics` endpoint.
-- This ADR does not remove the code; it only governs presentation and investment.
+- The actual route list was in `internal/api/routes.go` and mirrored in
+  [docs/REFERENCE.md](../REFERENCE.md); both were retired per
+  [ADR 0008](0008-retire-tether-and-harnessd.md).
+- The architectural boundary was stated in
+  [ARCHITECTURE.md](../../ARCHITECTURE.md); the dashboard section was removed
+  with the dashboard per ADR 0008.
+- The dashboard was loopback-only by default and had no `/metrics` endpoint.
+- This ADR did not remove the code; ADR 0008 later retired it.

@@ -2,150 +2,25 @@
 
 [Back to the overview](../README.md) · [Installation](INSTALL.md) · [Architecture](../ARCHITECTURE.md)
 
-Operational detail moved from the repository overview. The API section follows
-`cmd/harnessd/main.go` and its served router, `internal/api/routes.go`.
+Current technical notes for the desktop stack, container profiles, operator
+terminal, and performance baseline. The TETHER dashboard (`cmd/harnessd`), its
+API and pipeline scripts, the experimental Rust harness, and the in-repo
+observability stack were retired per
+[ADR 0008](adr/0008-retire-tether-and-harnessd.md).
 
-## harnessd dashboard (TETHER legacy implementation)
+## Repository command-line tools
 
-TETHER is a supporting legacy component in this repository, not a current
-NightForge headline project. This section remains because the Go backend,
-embedded frontend, scripts, and data contracts still exist.
+All first-party tools are Go CLIs using the standard library only.
 
-Build the Go binary; no database or separate frontend build is required. The
-service depends only on `go-chi/chi/v5` plus the standard library and replaces
-the former `nightforged` daemon. See [configuration](../internal/config/config.go)
-for the default address and JSON configuration file.
-
-- **Daemon:** `cmd/harnessd/main.go` — loads config and starts the served router
-- **Router:** `internal/api/routes.go` — `chi` router, API + SSE + static web
-  UI, CORS / request-logging / recovery middleware
-- **Handlers:** `internal/api/handlers.go` — one function per endpoint
-- **Collector:** `internal/collector/` — health snapshots, ports, services,
-  failures, proposals, gates, cost
-- **Frontend:** `web/index.html` — inline CSS/JS, embedded via `embed.go`
-
-### API
-
-The routes below are the ones the served router (`internal/api`) actually
-registers. The API has no `/api/v1/routes` endpoint.
-
-| Endpoint | Returns |
-|----------|---------|
-| `GET /api/v1/health` | Latest health snapshot (parsed from `system-health.log`) |
-| `GET /api/v1/services` | Discovered services (herdr, agents) |
-| `GET /api/v1/ports` | Listening TCP ports with service names |
-| `GET /api/v1/tasks` | Known agent tasks |
-| `GET /api/v1/analysis` | Failure/proposal analysis |
-| `GET /api/v1/logs` | Recent harness logs |
-| `GET /api/v1/usage` | Token usage + cost |
-| `GET /api/v1/layers` | 10-layer harness status |
-| `GET /api/v1/layers/l4/failures` | Mined failure sessions |
-| `GET /api/v1/layers/l5/proposals` | Proposal engine output |
-| `GET /api/v1/layers/l6/gates` | Validation gate state |
-| `GET /api/v1/layers/l7/snapshots` | Versioned snapshots |
-| `GET /api/v1/alerts` | Harness alerts |
-| `GET /api/v1/history` | Health snapshot history |
-| `GET /api/v1/discovery` | Service discovery status |
-| `GET /api/v1/config` | Effective control-plane config |
-| `GET /api/v1/notifications` | Pending notifications |
-| `POST /api/v1/notifications/read` | Mark notifications read |
-| `DELETE /api/v1/notifications` | Clear notifications |
-| `GET /api/v1/events` | SSE event stream |
-
-> **No `/metrics` endpoint is served.** `cmd/harnessd` builds
-> `internal/api.NewRouter()`, which registers no `/metrics` route, so a
-> Prometheus scrape of `:9191/metrics` returns 404. That target was removed
-> from `prometheus.yml` on 2026-10-19 (bead `nightforge-aaj`). Registering
-> `/metrics` on the served router is a code change, still open.
-
-### Data Store (`data/`)
-
-Pipeline outputs resolve under `NIGHTFORGE_DATA_DIR` when set. Otherwise harnessd
-uses `data_dir` from `~/.config/tether/config.json`, falling back to
-`$HOME/nightforge/data`; the harness scripts use the env var or that default.
-
-| Path | Contents |
-|------|----------|
-| `data/history/` | Health snapshots, one JSONL per day |
-| `data/snapshots/` | Versioned state snapshots (baselines) |
-| `data/proposals/` | Proposal engine output (`proposals.json`) |
-| `data/gates/` | Validation gate state (`gates.json`) |
-| `data/failures/` | Failure-mining classification (`failures.json`) |
-| `data/tokens/` | Token/cost tracking (`current.json`) |
-| `data/cost/` | Per-session cost aggregates |
-
-### Pipeline Scripts (`scripts/harness/`)
-
-| Script | Role |
-|--------|------|
-| `pipeline-runner.sh` | Orchestrates the layer pipelines |
-| `failure-miner.sh` | L4 — failure classification |
-| `proposal-engine.sh` | L5 — proposal generation |
-| `gate-check.sh` | L6 — validation gate rules (5 rules) |
-| `snapshot-config.sh` / `rollback.sh` | L7 — versioning + rollback |
-| `token-tracker.sh` | Token usage → `data/tokens/current.json` (30min cron) |
-| `pi-session-parser.sh` | Cost data from OMP/Pi session JSONL |
-
-### TETHER design architecture (Two-Stack)
-
-TETHER defines two separate 10-layer stacks — a self-improving backend loop
-and an operator-facing frontend. The tables below describe the two-stack design
-milestones, not a coverage claim for the current scripts. See the [stack README](../10-layer-stack/README.md)
-for implementation status and its layer-numbering notice.
-
-**Backend (self-improving loop):**
-
-| Layer | Name | Status |
-|-------|------|--------|
-| L1 | Stable Substrate | **implemented** |
-| L2 | Trace Log | design |
-| L3 | External State | design |
-| L4 | Failure Mining | design |
-| L5 | Proposal Engine | design |
-| L6 | Validation Gates | design |
-| L7 | Versioning/Rollback | design |
-| L8 | Routing & Variants | design |
-| L9 | Benefit Measurement | design |
-| L10 | Weight Update | design |
-
-**Frontend (operator experience):**
-
-| Layer | Name | Status |
-|-------|------|--------|
-| F1 | Stable Interface | **implemented** |
-| F2 | Agent Visibility | design |
-| F3 | Context Awareness | design |
-| F4 | Behavioral Detection | design |
-| F5 | Intervention Controls | design |
-| F6 | Policy Enforcement | design |
-| F7 | State Management | design |
-| F8 | Task Routing | design |
-| F9 | Performance Measurement | design |
-| F10 | Learning Integration | design |
-
-Run with `systemctl --user status harnessd` on the workstation when the legacy dashboard is deployed.
-See [ARCHITECTURE.md](../ARCHITECTURE.md) for the full design and
-[scripts/harness/](../scripts/harness/) for the pipeline implementation.
-
----
-
-## Observability Stack
-
-Host-metrics stack in
-[`10-layer-stack/observability-stack/`](../10-layer-stack/observability-stack/):
-Prometheus, Grafana and node-exporter. **Not started automatically** — the
-operator creates `.env` and starts it (see the
-[stack README](../10-layer-stack/README.md) for ports and the startup
-procedure).
-
-**Trace/LLM observability is not in this repository.** Langfuse is operated
-separately, outside the repository. The duplicate Langfuse and the OTel
-Collector that fed it were retired on
-2026-10-19 — see
-[`PORT-REGISTRY-PROPOSAL.md`](../10-layer-stack/observability-stack/PORT-REGISTRY-PROPOSAL.md).
-
----
-
+| Tool | Role |
+|------|------|
+| `cmd/auditctl` | Read-only host and repository security audit |
+| `cmd/local-agent-audit` | Deterministic local-agent audit wrapper with provenance and baseline diffing |
+| `cmd/audit-review` | Deterministic audit-review kit, labeling, assembly, and scoring |
+| `cmd/containerctl` | Rootless Podman Capability Pack CLI |
+| `cmd/theme-adapter` | Opt-in folder registry runner for apps Omarchy does not theme natively; see [Theme adapters](THEME-ADAPTERS.md) |
+| `cmd/rotation-policy` | Wallpaper Reel theme-sync follow/hold mode switch; see [Rotation policy](THEME-ROTATION-POLICY.md) |
+| `cmd/infinitary-theme-sync` | Maps the live Omarchy/Aether palette onto Infinitary theme seeds through the theme hook |
 
 ## Desktop Stack
 
@@ -237,5 +112,3 @@ Run `./scripts/benchmark/system-baseline.sh` for a full baseline
 4. **Local-first.** All tooling runs locally; export/import for air-gapped ops.
 5. **Maintainable over clever.** Boring tech (bash, Lua, Go, Rust) with
    documented trade-offs.
-
----

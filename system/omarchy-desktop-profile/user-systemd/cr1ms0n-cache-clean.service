@@ -1,0 +1,6 @@
+[Unit]
+Description=Weekly cleanup of large regenerable user caches (trivy, yay, ms-playwright)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c 'rm -rf "$HOME/.cache/trivy" "$HOME/.cache/yay" "$HOME/.cache/ms-playwright"'

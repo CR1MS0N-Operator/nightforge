@@ -1,0 +1,4 @@
+title = "nightforge gitleaks config"
+
+[extend]
+useDefault = true

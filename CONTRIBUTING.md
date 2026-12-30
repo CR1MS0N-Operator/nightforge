@@ -2,36 +2,33 @@
 
 ## Scope
 
-NightForge is a single-operator workstation repository: desktop environment
-(Hyprland/Omarchy dotfiles), Podman container profiles, the
-`harnessd` monitoring dashboard, and the observability stack
-(`10-layer-stack/observability-stack/`). Keep changes conservative, evidence-based,
-and scoped to what the task asks for.
+NightForge is a single-operator workstation repository: the declarative Host
+Profile (`system/`), Hyprland/Omarchy and terminal dotfiles (`dotfiles/`),
+rootless Podman Capability Packs (`modules/container/` + `cmd/containerctl`),
+read-only security audit CLIs (`cmd/auditctl`, `cmd/local-agent-audit`,
+`cmd/audit-review`), and theme tooling. TETHER/`cmd/harnessd`, the pipeline
+scripts, the experimental Rust `harness/`, and the in-repo observability stack
+were retired per [ADR 0008](docs/adr/0008-retire-tether-and-harnessd.md). Keep
+changes conservative, evidence-based, and scoped to what the task asks for.
 
 ## Prerequisites
 
-- Go 1.26+ (`go.mod` declares `go 1.26.5`; the harness depends only on
-  `go-chi/chi/v5` + stdlib)
+- Go 1.26+ (`go.mod` declares `go 1.26.5`; all first-party Go tools use the
+  standard library only, with zero external modules)
 - `bash`, `git`
-- Optional: `podman` (container profiles), `stow` (dotfile deployment),
-  `docker` + `docker compose` (observability stack)
+- Optional: `podman` (container profiles), `stow` (dotfile deployment)
 
-## Build & Run (harnessd)
+## Build & Validate
+
+All tools are on-demand CLIs; no dashboard or hosted service ships in this
+repository.
 
 ```bash
-go build ./cmd/harnessd/
+go build ./...
 go vet ./...
-./harnessd                # serves http://127.0.0.1:9191
+go test -race ./...
+go run ./cmd/docscheck
 ```
-
-Verify:
-
-```bash
-curl -s http://127.0.0.1:9191/api/v1/health
-```
-
-The daemon runs as a systemd user service on the workstation
-(`~/.config/systemd/user/harnessd.service`, deployed outside this repo).
 
 ## Shell / Script Work
 
@@ -65,7 +62,7 @@ The daemon runs as a systemd user service on the workstation
 - Micro-commits: one logical change per commit, meaningful messages
 - Stage **only your own files**. Never stage or modify these operator-owned
   paths: `data/` (telemetry), `dotfiles/omarchy/` (deploy state),
-  `docs/plans/`, `harnessd.bak`
+  `docs/plans/`
 - No push without explicit approval
 
 ## Constraints

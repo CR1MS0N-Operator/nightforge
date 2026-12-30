@@ -1,6 +1,7 @@
 -- Written by `omacast setup hyprland`. Safe to edit; rerunning setup keeps it.
 -- Alt+Space reaches the plugin's global shortcut directly, so no process
 -- starts per keypress. Omarchy's own menu stays on Super+Space.
+hl.unbind("ALT + SPACE") -- Omarchy default: Toggle dictation
 o.bind("ALT + SPACE", "omacast launcher", hl.dsp.global("omacast:toggle"), { submap_universal = true })
 -- While the launcher is open, the plugin puts Hyprland in this submap so Super+J/K
 -- (and every other Super key Hyprland would grab) reach omacast as arrow keys.

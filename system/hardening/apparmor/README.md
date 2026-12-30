@@ -7,12 +7,12 @@ NightForge's own long-running user services, so they are profiled from what they
 actually do on this machine instead of from a guess.
 
 Services to profile (they run unconfined today):
-`llamacpp-lane`, `no-mistakes-daemon`, `owed`, `hyprmoncfgd`, `cr1ms0n-egress-broker`, `harnessd`.
+`llamacpp-lane`, `no-mistakes-daemon`, `owed`, `hyprmoncfgd`, `cr1ms0n-egress-broker`.
 
 ## Workflow, per service
 
 ```bash
-svc=harnessd
+svc=owed
 bin=$(systemctl --user show -p ExecStart "$svc" | sed -n 's/.*path=\([^ ;]*\).*/\1/p'); echo "$bin"
 sudo aa-autodep "$bin"            # minimal profile in /etc/apparmor.d/, loaded in complain mode
 systemctl --user restart "$svc"

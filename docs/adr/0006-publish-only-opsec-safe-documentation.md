@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-08-01
-- Implementation evidence: [SECURITY.md](../../SECURITY.md), [docs/KEYBINDS.md](../KEYBINDS.md), [.beads/hooks/pre-commit](../../.beads/hooks/pre-commit)
+- Implementation evidence: [SECURITY.md](../../SECURITY.md), [docs/KEYBINDS.md](../KEYBINDS.md), `.beads/hooks/pre-commit` (operator-private vault path, not tracked here)
 
 ## Context
 
