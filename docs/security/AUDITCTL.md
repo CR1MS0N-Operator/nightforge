@@ -138,7 +138,7 @@ System (once per host): secret-bearing files and permissions (S1, S2, S8, S9),
 plaintext tokens in the home directory, agent/MCP config permissions, SSH keys,
 agent and known_hosts, effective sshd config and unit failure reason, firewall
 (ufw/nftables), shell history, keyring, auth and CORS on loopback services
-(harness, Langfuse, Prometheus, Grafana, node-exporter), container stack
+(Langfuse, Prometheus, Grafana, node-exporter), container stack
 defaults and resource limits, CPU vulnerability mitigations, fwupd, kernel
 command line, sysctl, AppArmor/auditd/USBGuard/AIDE/arch-audit/Tetragon/bubblewrap,
 and pending package and CVE updates.

@@ -15,7 +15,7 @@ Examples:
 Env:
   IMG        Image to run (default: localhost/offsec-toolbox:0.1.0)
   LOOT_MODE  rw|ro (default: rw)
-  NET_MODE   Rootless network backend (default: pasta)
+  NET_MODE   Rootless network backend (default: bridge)
 
 Notes:
   - Mounts the workstation directory contract into /work/*
@@ -36,7 +36,7 @@ NOTES="${HOME}/notes"
 EXPLOITDEV="${HOME}/exploitdev"
 PROJECTS="${HOME}/projects"
 LOOT_MODE="${LOOT_MODE:-rw}"     # rw | ro
-NET_MODE="${NET_MODE:-pasta}"    # matches your podman info (rootlessNetworkCmd: pasta)
+NET_MODE="${NET_MODE:-bridge}"   # isolated runtime network; host networking is intentionally rejected
 
 die(){ echo "[!] $*" >&2; exit 1; }
 
@@ -49,6 +49,11 @@ case "$LOOT_MODE" in
   *) die "Invalid LOOT_MODE=$LOOT_MODE (use rw or ro)" ;;
 esac
 
+case "$NET_MODE" in
+  bridge|pasta|slirp4netns|none) ;;
+  *) die "Invalid NET_MODE=$NET_MODE (use bridge, pasta, slirp4netns, or none; host networking is not allowed)" ;;
+esac
+
 # Default command (IMPORTANT: array, not a single string)
 CMD=(bash -l)
 if [[ $# -gt 0 ]]; then
@@ -59,7 +64,9 @@ exec podman run --rm -it \
   --name offsec-toolbox \
   --network "$NET_MODE" \
   --userns=keep-id \
-  -e TERM="$TERM" \
+  --security-opt=no-new-privileges \
+  --cap-drop=ALL \
+  -e TERM="${TERM:-xterm-256color}" \
   -e COLORTERM="${COLORTERM:-truecolor}" \
   -v "${ENGAGE}:/work/engage:rw" \
   -v "${LOOT}:/work/loot:${LOOT_MODE}" \

@@ -4,7 +4,7 @@ Start here. This index is the in-repository wiki: it maps the documentation,
 identifies the canonical source for each topic, and separates current operating
 truth from legacy design notes and point-in-time evidence.
 
-Last reviewed against `main`: 2026-12-13.
+Last reviewed against `main`: 2026-12-30.
 
 ## Choose the right path
 
@@ -69,6 +69,7 @@ Status meanings:
 | [Operator terminal](OPERATOR-TERMINAL.md) | Current | Terminal startup module framework |
 | [Keybindings](KEYBINDS.md) | Canonical | OPSEC-safe keybinding policy and live reference command |
 | [Troubleshooting](../TROUBLESHOOTING.md) | Current | Symptom-driven fixes for owned desktop pieces |
+| [Technical reference](REFERENCE.md) | Current reference | Desktop stack, container profiles, operator terminal, performance notes, design principles |
 
 ### Containers and reconnaissance
 
@@ -92,16 +93,6 @@ Status meanings:
 | [Workstation audit](99-workstation-audit.md) | Historical | Early workstation audit and taxonomy |
 | [Host audit](HOST-AUDIT.md) | Historical | Earlier host audit evidence and recommendations |
 
-### harnessd, observability, and experimental systems
-
-| Document | Status | Use |
-|---|---|---|
-| [Technical reference](REFERENCE.md) | Canonical reference | Served harnessd API, data layout, pipeline scripts, desktop stack details |
-| [harnessd architecture section](../ARCHITECTURE.md#4-supporting-component-harnessdtether-dashboard) | Legacy | Operational truth for the dashboard code that remains |
-| [10-layer stack README](../10-layer-stack/README.md) | Current | Optional host-metrics stack and its boundaries |
-| [Harness handbook](../harness/handbook.md) | Experimental | Rust GN harness ideas; not a statement of implemented behavior |
-| [Harness architecture](../harness/docs/understand/architecture.md) | Experimental | Design context for the Rust harness |
-
 ### Media, inventory, and point-in-time evidence
 
 | Document | Status | Use |
@@ -116,6 +107,8 @@ Status meanings:
 | `docs/migration-prompts/` | Historical | S226 migration planning prompts |
 | [Archived pre-consolidation roadmap](archive/ROADMAP-2026-12-13.md) | Historical | Earlier phase-based roadmap preserved for context |
 | `docs/archive/` | Historical templates | Sanitized handoff templates and archived point-in-time documents |
+| [Harness dashboard solution](solutions/operations/harness-dashboard.md) | Historical | TETHER dashboard implementation record, retired by ADR 0008 |
+| `docs/plans/` | Historical status notes | Point-in-time implementation status; may mention retired components |
 
 ## Repository surface map
 
@@ -125,11 +118,9 @@ Status meanings:
 | `dotfiles/`, `scripts/apply-dotfiles.sh` | GNU Stow-deployed user configuration | [System configuration](SYSTEM-CONFIGURATION.md) |
 | `scripts/engagement/`, `scripts/tmux-*.sh` | Engagement directories and workspaces | [Workflows](WORKFLOWS.md) |
 | `modules/container/`, `cmd/containerctl/` | Rootless Podman profiles | [Container architecture](CONTAINER.md) |
-| `cmd/auditctl/`, `cmd/local-agent-audit/`, `internal/audit/` | Reproducible audit evidence | [auditctl guide](security/AUDITCTL.md) |
+| `cmd/auditctl/`, `cmd/local-agent-audit/`, `cmd/audit-review/`, `internal/audit/` | Reproducible audit evidence and review | [auditctl guide](security/AUDITCTL.md) |
 | `system/hardening/` | Reviewed host-hardening inputs | [Host hardening](security/HOST-HARDENING.md) |
-| `cmd/harnessd/`, `internal/api/`, `internal/collector/`, `web/` | Legacy supporting dashboard | [Technical reference](REFERENCE.md) |
-| `10-layer-stack/observability-stack/` | Optional loopback host metrics | [Stack README](../10-layer-stack/README.md) |
-| `harness/` | Experimental Rust GN harness | [Architecture guide](guides/architecture-guide.md#experimental-and-legacy-components) |
+| `cmd/theme-adapter/`, `cmd/rotation-policy/`, `cmd/infinitary-theme-sync/`, `internal/themeadapter/` | Theme adapter registry, rotation policy, Infinitary sync | [Theme adapters](THEME-ADAPTERS.md), [Rotation policy](THEME-ROTATION-POLICY.md) |
 
 ## Diagrams
 
@@ -157,7 +148,9 @@ Before merging documentation changes:
    ```bash
    git diff --check
    go vet ./...
-   go build ./cmd/harnessd/
+   go build ./...
+   go test ./...
+   go run ./cmd/docscheck
    ```
 
 For behavior changes, follow [CONTRIBUTING](../CONTRIBUTING.md) and keep docs

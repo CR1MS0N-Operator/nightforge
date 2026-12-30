@@ -1,8 +1,8 @@
 # ADR 0005: Limit in-repo observability to operator-started host metrics
 
-- Status: Accepted
+- Status: Superseded by [ADR 0008](0008-retire-tether-and-harnessd.md)
 - Date: 2026-10-19
-- Implementation evidence: [10-layer-stack](../../10-layer-stack/), [10-layer-stack README](../../10-layer-stack/README.md), [PORT-REGISTRY-PROPOSAL](../../10-layer-stack/observability-stack/PORT-REGISTRY-PROPOSAL.md)
+- Implementation evidence (retired per ADR 0008): `10-layer-stack/`, `10-layer-stack/README.md`, `10-layer-stack/observability-stack/PORT-REGISTRY-PROPOSAL.md`
 
 ## Context
 
@@ -50,9 +50,10 @@ Negative / cost:
 
 ## Evidence and notes
 
-- Compose configuration lives in `10-layer-stack/observability-stack/`.
-- Startup and port details are in `10-layer-stack/README.md`.
-- The retirement decision and port history are in
+- Compose configuration lived in `10-layer-stack/observability-stack/`.
+- Startup and port details lived in `10-layer-stack/README.md`.
+- The retirement decision and port history were in
   `10-layer-stack/observability-stack/PORT-REGISTRY-PROPOSAL.md`.
-- harnessd does not expose `/metrics`; scraping it is not part of the current
-  stack.
+- These paths were removed from NightForge per
+  [ADR 0008](0008-retire-tether-and-harnessd.md).
+- `harnessd` did not expose `/metrics`; scraping it was not part of that stack.

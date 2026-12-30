@@ -29,7 +29,7 @@ vulnerabilities.
 - No hardcoded credentials, API keys, or tokens in this repository
 - Secrets use environment-variable references or placeholder values
 - `.gitignore` blocks secret-bearing files (`*.env`, `.env.*`) and build
-  artifacts (`harnessd`, `nightforged`, `*.tar`, `target/`)
+  artifacts (`*.tar`, `*.log`, `artifacts/`, `data/`)
 - RFC1918 private IPv4 ranges appear only in documentation examples
 - Session handoffs (`docs/archive/`) are sanitized templates only — never
   commit operational data in handoff notes
@@ -42,16 +42,14 @@ vulnerabilities.
 
 ## Network Posture
 
-- `harnessd` binds **127.0.0.1:9191** only — no remote access
-- Go daemon makes zero external network calls (only `go-chi/chi/v5` + stdlib)
-- CORS middleware allows local development origins only (`GET`, `OPTIONS`)
-- Observability stack services bind loopback only (31745, 31746, 31750, see
-  `10-layer-stack/README.md`) — **not started automatically**; operator
-  populates `.env` before first run. The only secret is the Grafana admin
-  password, and it is declared `${GRAFANA_ADMIN_PASSWORD:?...}` so compose
-  fails at parse time rather than starting with a placeholder credential.
-- Trace/LLM telemetry goes to the canonical Langfuse on `127.0.0.1:50598`,
-  which runs outside this repository
+- No hosted service or daemon ships in this repository; first-party tools are
+  on-demand CLIs.
+- The Go module uses the Go standard library only (zero external modules).
+- No dashboard port or in-repo observability stack remains after the TETHER
+  dashboard and `harnessd` retirement per
+  [ADR 0008](docs/adr/0008-retire-tether-and-harnessd.md).
+- Trace/LLM telemetry belongs to separately operated infrastructure outside
+  this repository; nothing here starts or proxies it.
 
 ## Container Security
 

@@ -4,7 +4,7 @@ This roadmap is scoped to work the NightForge repository can own. It is not a
 release promise and it does not include roadmaps for C4, Lantern/ACLGuard,
 V3IL, Azrael Security, or other separate operator projects.
 
-Status snapshot: 2026-12-13. Completed historical phases remain in
+Status snapshot: 2026-12-30. Completed historical phases remain in
 [CHANGELOG.md](CHANGELOG.md); this file tracks forward work only.
 [docs/ROADMAP.md](docs/ROADMAP.md) is a compatibility redirect here.
 
@@ -94,33 +94,20 @@ boundary should be chosen deliberately instead of drifting.
 
 ## Next
 
-### 5. Add repeatable validation for documentation and installable surfaces
+### 5. Extend repeatable validation for documentation and installable surfaces
 
-Current state: CI covers Go build/vet/tests, govulncheck, and shell syntax. It
-does not validate Markdown links, Mermaid/SVG correctness, profile manifest
-references, or installer dry-run behavior.
+Current state: CI covers Go build/vet/tests, govulncheck, shell syntax, and
+repo-relative Markdown link and SVG well-formedness validation
+(`cmd/docscheck`, run by `go test ./...` and the CI Go job). It does not yet
+validate profile manifest references or installer dry-run behavior.
 
 Acceptance shape:
 
-- a lightweight CI or local validation path catches broken repo-relative doc
-  links and malformed SVG;
+- broken repo-relative doc links and malformed SVG fail CI (implemented);
 - installer/profile references are checked without changing the host;
-- validation remains fast enough for routine PRs.
+- remaining validation stays fast enough for routine PRs.
 
-### 6. Decide the maintenance mode for harnessd
-
-Current state: `harnessd` works as a legacy supporting dashboard, but it has
-no `/metrics` endpoint and no active consumer requiring new API surfaces.
-
-Acceptance shape:
-
-- either document it as maintenance-mode with no planned expansion, or name a
-  concrete consumer and implement only the needed surface;
-- if metrics are needed, `/metrics` is registered on the served router and
-  documented;
-- if not, observability docs stop implying future harnessd metrics work.
-
-### 7. Improve container hardening evidence
+### 6. Improve container hardening evidence
 
 Current state: rootless Podman, non-root image user, bridge networking, and a
 single mount are documented; runtime still adds `NET_RAW` and `NET_ADMIN`, and
@@ -133,7 +120,7 @@ Acceptance shape:
 - capture the package/source provenance model for initial builds;
 - keep offline export/import as the supported transfer mechanism.
 
-### 8. Reconcile historical security docs with the current audit pipeline
+### 7. Reconcile historical security docs with the current audit pipeline
 
 Current state: `auditctl` is the reproducible broad sweep, while older audit
 and firewall documents remain as historical or reference material.
@@ -148,7 +135,7 @@ Acceptance shape:
 
 ## Later
 
-### 9. Explore an archiso build only after live validation
+### 8. Explore an archiso build only after live validation
 
 Current state: archiso appears in historical planning, but the live
 Omarchy/Hyprland deployment is not yet fully validated.
@@ -159,18 +146,7 @@ Acceptance shape if started:
 - solo and team flavors are explicitly scoped;
 - persistence and update behavior are documented before any ISO is published.
 
-### 10. Decide the future of the Rust GN harness experiment
-
-Current state: `harness/` is experimental; implemented behavior is narrower
-than its handbook and design docs.
-
-Acceptance shape:
-
-- either define one concrete operator use case and implement it incrementally,
-  or mark the experiment paused/archived;
-- design docs are updated so aspiration is not confused with behavior.
-
-### 11. Define explicit handoff contracts with wider operator projects
+### 9. Define explicit handoff contracts with wider operator projects
 
 Current state: C4, Lantern/ACLGuard, V3IL, and Azrael Security are separate
 projects. NightForge docs mention contracts and planned handoffs, not bundled

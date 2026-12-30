@@ -18,13 +18,13 @@ NightForge sits between three kinds of external context:
 1. **Upstream inputs** — Arch packages, Omarchy, language toolchains, container
    base images, and security-tool sources.
 2. **Local operator surfaces** — the Arch/Hyprland desktop, rootless Podman,
-   engagement directories, local audit evidence, and optional loopback metrics.
+   engagement directories, and local audit evidence.
 3. **Separate operator projects** — C4, Lantern/ACLGuard, V3IL, and Azrael
    Security. NightForge can be the workstation substrate for work involving
    them, but their services and release artifacts are not bundled here.
 
-The canonical Langfuse tracing endpoint is outside this repository. The
-optional observability stack in this repository is limited to host metrics.
+Tracing infrastructure, including the canonical Langfuse endpoint, is
+operated outside this repository; no metrics or tracing stack is bundled here.
 
 ## Repository topology
 
@@ -38,10 +38,7 @@ optional observability stack in this repository is limited to host metrics.
 | `modules/container/`, `cmd/containerctl/` | Build, run, export, import rootless Podman profiles | One explicit `/work` mount at runtime |
 | `cmd/auditctl/`, `cmd/local-agent-audit/`, `internal/audit/` | Produce reproducible host/repository audit evidence | Read-only, non-root, owner-only output |
 | `system/hardening/` | Store reviewed hardening inputs | Nothing applies automatically |
-| `cmd/harnessd/`, `internal/api/`, `internal/collector/`, `web/` | Serve the legacy supporting dashboard | Loopback-only embedded Go service |
-| `scripts/harness/` | Produce pipeline evidence consumed by harnessd | Local JSON files; not a hosted service |
-| `10-layer-stack/observability-stack/` | Optional host metrics | Operator-started; loopback-only ports |
-| `harness/` | Experimental Rust GN harness | Not the Go dashboard and not production direction |
+| `cmd/theme-adapter/`, `cmd/rotation-policy/`, `cmd/infinitary-theme-sync/`, `internal/themeadapter/` | Run opt-in theme adapters and Wallpaper Reel rotation policy | Local user configuration only; edits only declared destinations |
 
 ## Primary data and control flows
 
@@ -108,23 +105,6 @@ The output directory is outside the repository by default. Secret findings
 contain rule names, locations, and line numbers, never secret values. Root-only
 inspection commands are listed for the operator but not executed.
 
-### harnessd dashboard flow
-
-`harnessd` is a legacy supporting component. It serves embedded static assets
-and a JSON API on `127.0.0.1:9191` by default. It reads local health and
-pipeline evidence; it does not provision that evidence, start the pipeline, or
-expose a `/metrics` endpoint.
-
-Pipeline data resolution is:
-
-1. `NIGHTFORGE_DATA_DIR`
-2. `data_dir` in `~/.config/tether/config.json`
-3. `$HOME/nightforge/data`
-
-The API surface is defined by `internal/api/routes.go` and enumerated in
-[REFERENCE.md](../REFERENCE.md#api). Treat any route not registered there as
-nonexistent until code changes land.
-
 ## Trust boundaries
 
 | Boundary | Current posture | Residual risk |
@@ -135,8 +115,6 @@ nonexistent until code changes land.
 | Container build | Rootless Podman build with host networking | Supply-chain and network exposure during initial build |
 | Container runtime | Non-root image user, explicit `/work` mount, bridge network | `NET_RAW`/`NET_ADMIN`; no automatic five-root contract; no `--userns=keep-id` |
 | Audit | Non-root, read-only, secret values redacted | Reports name sensitive file locations and must remain owner-only |
-| harnessd | Loopback listener, no database, embedded frontend | Depends on local evidence quality; no current metrics endpoint |
-| Optional metrics | Loopback Prometheus/Grafana/node-exporter, operator-started | Grafana password required; operator owns lifecycle |
 | Host hardening | Reviewed config inputs and manual commands | Root-level mistakes can break access; rollback belongs in operator runbook |
 
 ## Current subsystem status
@@ -149,33 +127,18 @@ nonexistent until code changes land.
 | Container profiles | Implemented with known gaps | Build/run/export/import exist; runtime contract is intentionally documented as narrower than older docs implied |
 | auditctl/local-agent audit | Implemented | Reproducible evidence, provenance, baseline diffing |
 | Host-hardening inputs | Implemented as inputs | Manual application only |
-| harnessd/TETHER dashboard | Legacy supporting component | Documented because code remains; not a headline direction |
-| Optional host metrics | Implemented, operator-started | Host metrics only |
-| GN Rust harness | Experimental | Design documents exceed implemented capability |
+| Theme tooling | Implemented | Opt-in adapter registry, rotation policy, and Infinitary sync hook |
 | Wider-project integrations | Boundary contracts/planned handoffs | Not bundled NightForge functionality |
 
-## Experimental and legacy components
+## Retired components
 
-### harnessd/TETHER
-
-TETHER's two-stack design remains useful historical context, but the current
-repository implements only the narrower dashboard and pipeline-evidence surface
-described in [REFERENCE.md](../REFERENCE.md). Do not cite the design tables as
-proof of implemented behavior.
-
-### GN harness
-
-`harness/` is an early Rust terminal/UI experiment. Its handbook describes
-aspirational capabilities such as registries, hooks, compaction, observability,
-and approval gates. The implemented runtime is narrower: configuration loading,
-panes, configured agent processes, and limited herdr interaction.
-
-### 10-layer stack naming
-
-The `10-layer-stack/` path and TETHER layer language are historical. The only
-currently supported observability component there is the operator-started
-host-metrics stack. Do not treat the directory name as evidence of a complete
-10-layer production system.
+The TETHER dashboard (`cmd/harnessd`, `internal/api`, embedded frontend),
+pipeline scripts (`scripts/harness/`, `cmd/token-rollup/`), the experimental
+Rust `harness/` crate, and the historical `10-layer-stack/` observability stack
+were removed from NightForge per
+[ADR 0008](../adr/0008-retire-tether-and-harnessd.md). Historical design
+material lives in the private operator vault and is not current repository
+behavior. `cr1ms0n-t3th3r` is the separate harness project.
 
 ## Known gaps and design tensions
 
@@ -187,12 +150,10 @@ host-metrics stack. Do not treat the directory name as evidence of a complete
    the narrow boundary deliberately.
 3. **User-namespace mapping** — the CLI does not pass `--userns=keep-id`; file
    ownership ergonomics and isolation trade-offs need a dedicated design.
-4. **harnessd metrics** — no `/metrics` route exists. Add it only if a real
-   consumer needs it; otherwise document the dashboard as maintenance-mode.
-5. **Documentation corpus cleanup** — older inventory/snapshot documents are
+4. **Documentation corpus cleanup** — older inventory/snapshot documents are
    historical evidence, not current truth, and should continue to be labeled
    or sanitized.
-6. **Offline repeatability** — export/import moves built images, but initial
+5. **Offline repeatability** — export/import moves built images, but initial
    builds still depend on live upstream package and source availability.
 
 ## How to change the architecture safely

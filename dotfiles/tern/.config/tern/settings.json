@@ -1,0 +1,59 @@
+{
+  "copy_on_select": true,
+  "cursor": {
+    "glide": 80,
+    "trail": "sparks",
+    "pulse": "ripple"
+  },
+  "crt_power_off": true,
+  "layout": "Studio",
+  "font_family": "OpenMono Nerd",
+  "ui_font": "OpenMono Kinky",
+  "code_font": "OpenMono Kinky ",
+  "widgets": [
+    {
+      "id": "agents"
+    },
+    {
+      "id": "usage:devin"
+    },
+    {
+      "id": "git"
+    },
+    {
+      "id": "lsp"
+    },
+    {
+      "id": "status"
+    },
+    {
+      "id": "spacer"
+    },
+    {
+      "id": "memory",
+      "style": "pressure"
+    },
+    {
+      "id": "cpu"
+    },
+    {
+      "id": "load"
+    },
+    {
+      "id": "disk"
+    },
+    {
+      "id": "network"
+    },
+    {
+      "id": "run",
+      "style": "history"
+    }
+  ],
+  "widget_look": "pills",
+  "material": "Glass",
+  "carly": {
+    "model": "magpie/opencode-go/deepseek-v4.1-flash"
+  },
+  "theme": "System"
+}

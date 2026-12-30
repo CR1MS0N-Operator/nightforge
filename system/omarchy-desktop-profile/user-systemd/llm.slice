@@ -1,0 +1,6 @@
+[Unit]
+Description=Local LLM inference slice (protected from app.slice oomd kills)
+
+[Slice]
+ManagedOOMMemoryPressure=auto
+MemoryLow=16G

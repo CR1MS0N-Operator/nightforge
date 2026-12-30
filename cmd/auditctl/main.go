@@ -172,6 +172,12 @@ func write(dir string, rep *audit.Report, diff *audit.Diff, min audit.Severity, 
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+	// MkdirAll does not tighten a pre-existing output directory. Evidence files
+	// are 0600 either way, but the directory itself can expose run names and
+	// timing metadata when left group/world-readable.
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return err
+	}
 	stamp := rep.StartedAt.Format("20060102T150405Z")
 	baselineName := ""
 	if diff != nil && baselineJSON != nil {

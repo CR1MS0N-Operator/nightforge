@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Initialize a new engagement and mark it as the current operator engagement.
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -43,7 +44,7 @@ if [[ -e "$ENGAGE_ROOT/current" && ! -L "$ENGAGE_ROOT/current" ]]; then
   ARCHIVE_ROOT="$ENGAGE_ROOT/.archive"
   ARCHIVE_DIR="$ARCHIVE_ROOT/current-$(date +%Y%m%d-%H%M%S)-$$"
   mkdir -p "$ARCHIVE_ROOT"
-  chmod 700 "$ARCHIVE_ROOT" 2>/dev/null || true
+  chmod 700 "$ARCHIVE_ROOT"
   mv "$ENGAGE_ROOT/current" "$ARCHIVE_DIR"
   echo "Migrated legacy current directory to: $ARCHIVE_DIR" >&2
 fi

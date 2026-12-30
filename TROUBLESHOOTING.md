@@ -50,14 +50,10 @@ journalctl --user -u wallpaper-rotate.service -n 50
 Wallpapers are read from `$NIGHTFORGE_WALLPAPER_DIR` (default
 `~/Pictures/wallpapers`).
 
-## TETHER dashboard
+## Retired TETHER dashboard
 
-```bash
-go build ./cmd/harnessd/
-./harnessd               # http://127.0.0.1:9191
-curl -s http://127.0.0.1:9191/api/v1/health
-```
-
-The health endpoint parses `$HOME/local-dashboard/logs/system-health.log` on
-each request. The served router has no `/metrics`, `/api/v1/routes`, or
-`/api/v1/cost` endpoint.
+The TETHER dashboard (`cmd/harnessd`), its pipeline scripts, and the in-repo
+observability stack were retired per
+[ADR 0008](docs/adr/0008-retire-tether-and-harnessd.md). Nothing in this
+repository builds or serves a dashboard. `cr1ms0n-t3th3r` is the separate
+offsec harness project.

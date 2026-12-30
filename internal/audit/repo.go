@@ -141,8 +141,11 @@ func checkRepoGitignore(e *Env, r *Result) {
 	}
 	if len(missing) > 0 {
 		sev := SevLow
-		if len(missing) > 0 && missing[0] == ".env" {
-			sev = SevMedium
+		for _, pat := range missing {
+			if pat == ".env" {
+				sev = SevMedium
+				break
+			}
 		}
 		r.add(sev, "Secret-bearing file names are not ignored", ".gitignore",
 			"not ignored: "+strings.Join(missing, " "),
@@ -322,7 +325,7 @@ func checkRepoDependencies(e *Env, r *Result) {
 		manifest, tool, install string
 		run                     func(dir string) (advs []advisory, detail string, err error)
 	}{
-		{"go.mod", "govulncheck", "go install golang.org/x/vuln/cmd/govulncheck@latest", func(dir string) ([]advisory, string, error) {
+		{"go.mod", "govulncheck", "go install golang.org/x/vuln/cmd/govulncheck@v1.11.0", func(dir string) ([]advisory, string, error) {
 			out, _, err := e.cmdOutT(depScanTimeout, "govulncheck", "-C", dir, "./...")
 			return idScan(`GO-\d{4}-\d+`, SevHigh, out, err)
 		}},
