@@ -53,7 +53,7 @@
   "widget_look": "pills",
   "material": "Glass",
   "carly": {
-    "model": "magpie/opencode-go/deepseek-v4.1-flash"
+    "model": "magpie/vercel-token-pass/deepseek/deepseek-v4.1-flash"
   },
   "theme": "System"
 }
