@@ -61,7 +61,8 @@ Use these checks after installation or when pulling a large update:
 ```bash
 git diff --check
 go vet ./...
-go build ./cmd/harnessd/
+go build ./...
+go run ./cmd/docscheck
 bash -n scripts/apply-dotfiles.sh
 ```
 
@@ -208,9 +209,7 @@ When pausing an engagement:
 | Dotfiles did not appear in `$HOME` | `scripts/apply-dotfiles.sh --dry-run` and GNU Stow output |
 | Container cannot find its base image | Build `toolbox`, then the derived profile |
 | Container cannot see expected files | Confirm the caller directory; only that directory becomes `/work` |
-| harnessd health endpoint is empty | Check whether `$HOME/local-dashboard/logs/system-health.log` exists locally |
 | Audit dependency checks fail offline | Skip `repo.dependencies` or run when advisory databases are reachable |
-| Optional metrics stack will not start | Confirm `.env` exists and includes the required Grafana admin password |
 
 See [TROUBLESHOOTING.md](../../TROUBLESHOOTING.md) for detail.
 

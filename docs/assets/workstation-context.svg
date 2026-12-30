@@ -41,10 +41,8 @@
   <text x="446" y="248" fill="#e2e8f0" font-size="9">engagement directory contract</text>
   <text x="446" y="265" fill="#e2e8f0" font-size="9">operator terminal + tmux workspaces</text>
   <text x="446" y="282" fill="#e2e8f0" font-size="9">read-only audit + hardening inputs</text>
-  <text x="446" y="299" fill="#e2e8f0" font-size="9">optional loopback host metrics</text>
-  <text x="446" y="316" fill="#e2e8f0" font-size="9"></text>
-  <text x="446" y="333" fill="#e2e8f0" font-size="9">legacy/supporting:</text>
-  <text x="446" y="350" fill="#e2e8f0" font-size="9">harnessd dashboard + pipeline evidence</text>
+  <text x="446" y="299" fill="#e2e8f0" font-size="9">theme tooling + rotation policy</text>
+  <text x="446" y="316" fill="#e2e8f0" font-size="9">on-demand CLI tools · no hosted services</text>
   <text x="600" y="477" fill="#94a3b8" font-size="9" text-anchor="middle">single-operator · local-first · reproducible</text>
   <rect x="860" y="135" width="270" height="150" rx="9" fill="rgba(15,23,42,0.72)" stroke="#fbbf24" stroke-width="1.5"/>
   <text x="876" y="161" fill="#fbbf24" font-size="12" font-weight="700">WIDER OPERATOR PROJECTS</text>
@@ -61,7 +59,7 @@
   <rect x="860" y="460" width="270" height="128" rx="9" fill="rgba(15,23,42,0.72)" stroke="#fb7185" stroke-width="1.5"/>
   <text x="876" y="486" fill="#fb7185" font-size="12" font-weight="700">OWNER-ONLY LOCAL DATA</text>
   <text x="876" y="509" fill="#e2e8f0" font-size="9">audit reports + provenance</text>
-  <text x="876" y="526" fill="#e2e8f0" font-size="9">telemetry + pipeline output</text>
+  <text x="876" y="526" fill="#e2e8f0" font-size="9">telemetry + local evidence</text>
   <text x="876" y="543" fill="#e2e8f0" font-size="9">loot + engagement artifacts</text>
   <text x="876" y="560" fill="#e2e8f0" font-size="9">raw recordings + screenshots</text>
   <text x="876" y="577" fill="#e2e8f0" font-size="9">never committed</text>
@@ -81,5 +79,5 @@
   <text x="779" y="470" fill="#fb7185" font-size="8">writes locally</text>
   <text x="600" y="635" fill="#e2e8f0" font-size="11" font-weight="700" text-anchor="middle">Trust rule: public docs explain contracts; operational evidence stays local.</text>
   <text x="600" y="653" fill="#64748b" font-size="9" text-anchor="middle">The wider projects are not bundled features of this repository.</text>
-  <text x="56" y="696" fill="#475569" font-size="9">NightForge documentation suite · system context · 2026-12-13</text>
+  <text x="56" y="696" fill="#475569" font-size="9">NightForge documentation suite · system context · 2026-12-30</text>
 </svg>

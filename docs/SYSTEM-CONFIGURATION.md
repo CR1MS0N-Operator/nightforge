@@ -153,21 +153,6 @@ and `NET_ADMIN`, runs as the image's non-root `operator` user, and mounts only
 currently pass `--userns=keep-id` or automatically mount all five workflow
 roots.
 
-## Existing harnessd dashboard
-
-The repository still ships the legacy/supporting `harnessd` dashboard. It
-listens on `127.0.0.1:9191` and serves embedded assets from `web/`.
-Its API surface is defined by `internal/api/routes.go`; see
-[the technical reference](REFERENCE.md#api) for exact routes. Pipeline data
-resolves through `NIGHTFORGE_DATA_DIR`, then
-`~/.config/tether/config.json`, then `$HOME/nightforge/data`.
-
-Notable runtime facts:
-
-- health is parsed from `$HOME/local-dashboard/logs/system-health.log` on request
-- pipeline outputs are produced by scripts under `scripts/harness/`
-- the served router has no `/metrics` endpoint and no `/api/v1/routes` endpoint
-
 ## Security audit and host hardening
 
 `auditctl` performs the reproducible read-only host/repository audit.
@@ -182,13 +167,9 @@ AppArmor, sudo timestamp, PATH ordering, btop capabilities, core dumps,
 private TMPDIR, and blocky DNS-over-TLS forwarding. Nothing in this repository
 applies those root-level changes automatically.
 
-## Observability
-
-The optional host-metrics stack is `10-layer-stack/observability-stack/`:
-Prometheus, Grafana, and node-exporter on loopback ports 31745, 31746, and
-31750. It is not started automatically and requires a Grafana admin password
-in `.env`. Langfuse tracing is external to this repository at
-`127.0.0.1:50598`.
+The TETHER dashboard (`cmd/harnessd`), its pipeline scripts, and the in-repo
+observability stack were retired per
+[ADR 0008](adr/0008-retire-tether-and-harnessd.md).
 
 ## Backup guidance
 
@@ -199,7 +180,6 @@ minimum:
 - `~/.config/hypr/`
 - `~/.config/omarchy/`
 - shell/editor/terminal configuration deployed from `dotfiles/`
-- `~/.config/tether/config.json` when present
 - engagement metadata you intentionally retain
 
 Do not back up or copy audit evidence, telemetry, loot, or secrets into the

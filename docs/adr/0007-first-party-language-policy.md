@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-01
-- Implementation evidence: [AGENTS.md](../../AGENTS.md), [cmd](../../cmd/), [harness](../../harness/)
+- Implementation evidence: [AGENTS.md](../../AGENTS.md), [cmd](../../cmd/)
 
 ## Context
 
@@ -53,7 +53,8 @@ Negative / cost:
 
 - The authoritative operator-facing statement is in [AGENTS.md](../../AGENTS.md).
 - Go tools include `containerctl`, `auditctl`, `local-agent-audit`,
-  `harnessd`, and `token-rollup`.
-- The experimental Rust GN harness lives in `harness/`.
-- `harnessd` remains Go because it predates the policy and because this ADR is
-  not a rewrite mandate.
+  `audit-review`, and the theme tools.
+- The experimental Rust GN harness lived in `harness/`; it was retired per
+  [ADR 0008](0008-retire-tether-and-harnessd.md).
+- `harnessd` and `token-rollup` predated the policy and were retired by
+  ADR 0008 without being rewritten.

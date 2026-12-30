@@ -33,9 +33,9 @@ Local-model policy (`SCR-1388`):
   (single-slot, `parallel = 1`) and the **91 °C pause, below-80 °C restart**
   thermal rule.
 
-The served harness API has **no** `GET /api/v1/routes` endpoint. Do not
-hardcode model claims in docs; treat routing claims as unverified until a
-served routing surface exists.
+NightForge has no served harness API; `cmd/harnessd` and its routes were
+retired per ADR 0008. Do not hardcode model claims in docs; treat routing
+claims as unverified until a served routing surface exists.
 
 ## Commands
 
@@ -44,6 +44,7 @@ test -z "$(gofmt -l .)"
 go build ./...
 go vet ./...
 go test -race ./...
+go run ./cmd/docscheck
 govulncheck ./...
 ./scripts/apply-dotfiles.sh --check
 ```

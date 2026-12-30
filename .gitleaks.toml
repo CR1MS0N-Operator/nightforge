@@ -2,15 +2,3 @@ title = "nightforge gitleaks config"
 
 [extend]
 useDefault = true
-
-[[allowlists]]
-description = "Documentation placeholder credentials in observability-stack"
-paths = [
-  '''^10-layer-stack/observability-stack/TROUBLESHOOTING\.md$''',
-  '''^10-layer-stack/observability-stack/\.env\.example$''',
-]
-regexes = [
-  '''OLD_PASSWORD''',
-  '''REPLACE_BEFORE_START''',
-  '''REPLACE_WITH_64_HEX_CHAR_KEY''',
-]
