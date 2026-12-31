@@ -245,7 +245,7 @@ func checkRepoWorkflows(e *Env, r *Result) {
 		if unpinned > 0 {
 			r.add(SevLow, "First-party actions pinned to a mutable ref", rp,
 				fmt.Sprintf("%d actions/* or github/* reference(s) use a tag", unpinned),
-				"pin to SHAs and let Dependabot keep them current")
+				"pin to SHAs and let Renovate keep them current")
 		}
 		if strings.Contains(body, "pull_request_target") {
 			r.add(SevHigh, "Workflow uses pull_request_target", rp,
@@ -436,7 +436,7 @@ func checkRepoPolicy(e *Env, r *Result) {
 		r.add(SevLow, "No SECURITY.md", "SECURITY.md", "no disclosure policy for the repository", "add SECURITY.md with a private reporting route")
 	}
 	if !exists(filepath.Join(e.Repo, ".github", "dependabot.yml")) && !exists(filepath.Join(e.Repo, "renovate.json")) {
-		r.add(SevLow, "No automated dependency updates", ".github/dependabot.yml",
-			"neither Dependabot nor Renovate is configured", "add .github/dependabot.yml for each ecosystem and github-actions")
+		r.add(SevLow, "No automated dependency updates", "renovate.json",
+			"neither Dependabot nor Renovate is configured", "add renovate.json extending config:recommended")
 	}
 }

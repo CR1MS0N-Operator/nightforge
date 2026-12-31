@@ -147,7 +147,7 @@ Repository (once per repo): credentials in tracked files and in the last 2000
 commits, `.gitignore` coverage, file modes, credentials in remotes, GitHub
 Actions hardening (pinning, `pull_request_target`, script injection, token
 permissions), Dockerfile/compose hardening, dependency CVEs (govulncheck,
-cargo-audit, npm audit when installed) and SECURITY.md/Dependabot.
+cargo-audit, npm audit when installed) and SECURITY.md/Renovate configuration.
 
 A check whose tool or file is missing reports `skip` with the reason, never a
 silent pass.
